@@ -30,6 +30,13 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     var lines = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
     if (!lines.length) return { headers: [], rows: [] };
+    var logAt = lines.findIndex(function (l) { return /^##\\s*Log\\s*$/i.test(l.trim()); });
+    var special = logAt >= 0;
+    if (special) {
+      var endAt = lines.findIndex(function (l, i) { return i > logAt && /^##\\s*/.test(l.trim()); });
+      lines = lines.slice(logAt + 1, endAt < 0 ? lines.length : endAt);
+    }
+    if (!lines.length) return { headers: [], rows: [], special: special };
     var delim = detectDelim(lines[0]);
     function split(line) {
       var out = [], cur = '', q = false;
@@ -49,7 +56,7 @@
     }
     var headers = split(lines[0]);
     var rows = lines.slice(1).map(split);
-    return { headers: headers, rows: rows, delim: delim };
+    return { headers: headers, rows: rows, delim: delim, special: special };
   }
   function guess(headers, names) {
     for (var i = 0; i < headers.length; i++) {
@@ -60,10 +67,10 @@
   }
   var MAPS = {
     refuel: {
-      date: ['date', 'tarih', 'datum'], odo: ['odometer', 'km', 'sayaç', 'sayac', 'mileage'],
-      liters: ['liters', 'litre', 'volume', 'l'], price: ['price', 'fiyat', 'birim'],
-      total: ['total', 'tutar', 'cost', 'toplam'], station: ['station', 'istasyon', 'brand'],
-      fuel: ['fuel', 'yakıt', 'yakit'], note: ['note', 'not', 'comment'], time: ['time', 'saat']
+      date: ['date', 'tarih', 'datum', 'data'], odo: ['odometer', 'km', 'sayaç', 'sayac', 'mileage'],
+      liters: ['liters', 'litre', 'volume', 'fuel (litres)', 'l'], price: ['price', 'fiyat', 'birim'],
+      total: ['total', 'tutar', 'cost', 'toplam'], station: ['station', 'istasyon', 'brand', 'city'],
+      fuel: ['fuel', 'yakıt', 'yakit'], note: ['note', 'not', 'comment'], time: ['time', 'saat'], volumePrice: ['volumeprice'], full: ['full'], latitude: ['latitude'], longitude: ['longitude'], sourceGuid: ['guid']
     },
     expense: { date: ['date', 'tarih'], category: ['category', 'kategori', 'type'], amount: ['amount', 'tutar', 'cost'], note: ['note', 'not'] }
   };
@@ -107,7 +114,8 @@
   }
   function validateRow(row, m) {
     function cell(k) { return m[k] > -1 ? row[m[k]] : ''; }
-    var date = dateKey(cell('date'));
+    var rawDate = cell('date');
+    var date = dateKey(rawDate);
     if (!date) return { ok: false, err: 'tarih' };
     if (kind === 'expense') {
       var amount = num(cell('amount'));
@@ -115,11 +123,34 @@
       return { ok: true, rec: { date: date, category: cell('category') || 'Diğer', amount: amount, note: cell('note') || 'CSV içe aktarma' } };
     }
     var liters = num(cell('liters')), price = num(cell('price')), total = num(cell('total')), odo = num(cell('odo'));
+    var time = cell('time') || '';
+    if (parsed.special) {
+      var dt = String(rawDate || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);
+      if (dt) { date = dt[1]; time = dt[2]; }
+      var volumePrice = num(cell('volumePrice'));
+      if (total >= 0 && volumePrice >= 0) price = volumePrice;
+      else if (total >= 0 && liters > 0) price = total / liters;
+      var sourceFuel = String(cell('fuel') || '').trim();
+      var vehicle = st().vehicles.find(function (v) { return v.id === document.getElementById('csv-vehicle').value; });
+      var fuelType = sourceFuel === '110' ? 'Kurşunsuz 95' : (sourceFuel === '0' ? (vehicle && vehicle.fuelType === 'Dizel' ? 'Motorin (Dizel)' : 'Kurşunsuz 95') : sourceFuel);
+      var lat = num(cell('latitude')), lon = num(cell('longitude'));
+      var station = cell('station') || '';
+      return { ok: true, rec: {
+        date: date, time: time, odometer: isFinite(odo) ? odo : 0, liters: liters,
+        pricePerLiter: price, totalCost: total, station: station || 'Belirtilmedi',
+        stationLat: isFinite(lat) && lat !== 0 ? lat : null,
+        stationLon: isFinite(lon) && lon !== 0 ? lon : null,
+        stationAddress: station, stationSource: station ? 'import' : '',
+        stationOsmId: null, stationOsmType: null, weather: '',
+        fuelType: fuelType, note: cell('note') || '', fullTank: String(cell('full') || '1') === '1',
+        photos: [], importSourceGuid: cell('sourceGuid') || ''
+      } };
+    }
     if (!(liters > 0)) return { ok: false, err: 'litre' };
     if (!(total >= 0) && !(price >= 0)) return { ok: false, err: 'tutar/fiyat' };
     if (!(total >= 0)) total = liters * price;
     if (!(price >= 0)) price = liters > 0 ? total / liters : 0;
-    return { ok: true, rec: { date: date, time: cell('time') || '', odometer: isFinite(odo) ? odo : 0, liters: liters, pricePerLiter: price, totalCost: total, station: cell('station') || '', fuelType: cell('fuel') || '', note: cell('note') || 'CSV içe aktarma', fullTank: true, photos: [] } };
+    return { ok: true, rec: { date: date, time: time, odometer: isFinite(odo) ? odo : 0, liters: liters, pricePerLiter: price, totalCost: total, station: cell('station') || '', fuelType: cell('fuel') || '', note: cell('note') || 'CSV içe aktarma', fullTank: true, photos: [] } };
   }
   function doImport() {
     var s = st(); if (!s || !parsed) return;
@@ -129,7 +160,13 @@
       var v = validateRow(row, m); if (!v.ok) { skipped++; return; }
       var r = v.rec;
       if (kind === 'refuel') {
-        var dup = s.refuels.some(function (x) { return x.vehicleId === vid && x.date === r.date && Number(x.odometer) === Number(r.odometer) && Math.abs(Number(x.liters) - r.liters) < 0.001; });
+        var dup = s.refuels.some(function (x) {
+          var sameSource = r.importSourceGuid && x.importSourceGuid === r.importSourceGuid;
+          var sameDetails = x.vehicleId === vid && x.date === r.date && (x.time || '') === (r.time || '') &&
+            Number(x.odometer) === Number(r.odometer) && Math.abs(Number(x.liters) - r.liters) < 0.001 &&
+            Math.abs(Number(x.totalCost) - r.totalCost) < 0.02;
+          return sameSource || sameDetails;
+        });
         if (dup) { skipped++; return; }
         s.refuels.push(Object.assign({ id: 'csv' + Date.now() + '-' + i, vehicleId: vid }, r));
       } else {
@@ -137,7 +174,13 @@
       }
       added++;
     });
-    save(); if (window.renderAll) renderAll();
+    if (kind === 'refuel' && added) {
+      var target = s.vehicles.find(function (v) { return v.id === vid; });
+      if (target) target.odometer = Math.max(Number(target.odometer) || 0, ...s.refuels.filter(function (x) { return x.vehicleId === vid; }).map(function (x) { return Number(x.odometer) || 0; }));
+      s.refuels.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.odometer) - Number(a.odometer)); });
+    }
+    if (!save()) { toast('Kayıtlar cihazda saklanamadı; içe aktarma geri alındı.'); return; }
+    if (window.renderAll) renderAll();
     OktanoteUI.close('csv-modal');
     toast(added + ' kayıt içe aktarıldı' + (skipped ? ', ' + skipped + ' atlandı' : ''));
   }
