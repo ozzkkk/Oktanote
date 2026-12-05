@@ -30,10 +30,10 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     var lines = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
     if (!lines.length) return { headers: [], rows: [] };
-    var logAt = lines.findIndex(function (l) { return /^##\\s*Log\\s*$/i.test(l.trim()); });
+    var logAt = lines.findIndex(function (l) { return /^##\s*Log\s*$/i.test(l.trim()); });
     var special = logAt >= 0;
     if (special) {
-      var endAt = lines.findIndex(function (l, i) { return i > logAt && /^##\\s*/.test(l.trim()); });
+      var endAt = lines.findIndex(function (l, i) { return i > logAt && /^##\s*/.test(l.trim()); });
       lines = lines.slice(logAt + 1, endAt < 0 ? lines.length : endAt);
     }
     if (!lines.length) return { headers: [], rows: [], special: special };
@@ -131,7 +131,7 @@
     var time = cell('time') || '';
     if (parsed.special) {
       total = num(cell('price'));
-      var dt = String(rawDate || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);
+      var dt = String(rawDate || '').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
       if (dt) { date = dt[1]; time = dt[2]; }
       var volumePrice = num(cell('volumePrice'));
       if (total >= 0 && volumePrice >= 0) price = volumePrice;
