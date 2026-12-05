@@ -30,10 +30,11 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     var lines = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
     if (!lines.length) return { headers: [], rows: [] };
-    var logAt = lines.findIndex(function (l) { return /^##\s*Log\s*$/i.test(l.trim()); });
+    function sectionName(line) { return String(line || '').trim().replace(/^"|"$/g, '').trim(); }
+    var logAt = lines.findIndex(function (l) { return /^##\s*Log\s*$/i.test(sectionName(l)); });
     var special = logAt >= 0;
     if (special) {
-      var endAt = lines.findIndex(function (l, i) { return i > logAt && /^##\s*/.test(l.trim()); });
+      var endAt = lines.findIndex(function (l, i) { return i > logAt && /^##\s*/.test(sectionName(l)); });
       lines = lines.slice(logAt + 1, endAt < 0 ? lines.length : endAt);
     }
     if (!lines.length) return { headers: [], rows: [], special: special };
