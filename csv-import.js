@@ -162,6 +162,10 @@
     var s = st(); if (!s || !parsed) return;
     var vid = document.getElementById('csv-vehicle').value;
     var m = mapping(); var added = 0, skipped = 0;
+    var originalRefuels = s.refuels.slice();
+    var originalExpenses = s.expenses.slice();
+    var targetVehicle = s.vehicles.find(function (v) { return v.id === vid; });
+    var originalOdometer = targetVehicle ? targetVehicle.odometer : null;
     parsed.rows.forEach(function (row, i) {
       var v = validateRow(row, m); if (!v.ok) { skipped++; return; }
       var r = v.rec;
@@ -185,7 +189,13 @@
       if (target) target.odometer = Math.max(Number(target.odometer) || 0, ...s.refuels.filter(function (x) { return x.vehicleId === vid; }).map(function (x) { return Number(x.odometer) || 0; }));
       s.refuels.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.odometer) - Number(a.odometer)); });
     }
-    if (!save()) { toast('Kayıtlar cihazda saklanamadı; içe aktarma geri alındı.'); return; }
+    if (!save()) {
+      s.refuels = originalRefuels;
+      s.expenses = originalExpenses;
+      if (targetVehicle) targetVehicle.odometer = originalOdometer;
+      toast('Kayıtlar cihazda saklanamadı; içe aktarma geri alındı.');
+      return;
+    }
     if (window.renderAll) renderAll();
     OktanoteUI.close('csv-modal');
     toast(added + ' kayıt içe aktarıldı' + (skipped ? ', ' + skipped + ' atlandı' : ''));
