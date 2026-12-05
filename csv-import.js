@@ -77,7 +77,12 @@
   var parsed = null, kind = 'refuel';
   function open() {
     var s = st(); if (!s) return;
-    var vopts = s.vehicles.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === s.activeVehicleId ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('');
+    var preferred = s.vehicles.find(function (v) { return /toyota.*corolla.*cross|corolla.*cross/i.test([v.name, v.make, v.model].join(' ')); });
+    var selectedVehicleId = preferred ? preferred.id : s.activeVehicleId;
+    var vopts = s.vehicles.map(function (v) {
+      var label = [v.name, v.year].filter(Boolean).join(' ');
+      return '<option value="' + esc(v.id) + '"' + (v.id === selectedVehicleId ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
     var html = '<div class="space-y-3">' +
       '<p class="text-xs text-slate-500">Başka uygulamaların CSV dosyalarını içe aktarın. Sütunlar otomatik eşleştirilir; önizlemeden önce kaydedilmez.</p>' +
       '<div class="flex gap-2"><select id="csv-kind" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm"><option value="refuel">Dolum</option><option value="expense">Gider</option></select>' +
@@ -125,6 +130,7 @@
     var liters = num(cell('liters')), price = num(cell('price')), total = num(cell('total')), odo = num(cell('odo'));
     var time = cell('time') || '';
     if (parsed.special) {
+      total = num(cell('price'));
       var dt = String(rawDate || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);
       if (dt) { date = dt[1]; time = dt[2]; }
       var volumePrice = num(cell('volumePrice'));
