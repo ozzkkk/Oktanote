@@ -417,6 +417,26 @@
     }
   }
 
+
+  function fieldConfidence(field, votes, passCount) {
+    if (!field) return 0;
+    if (Number.isFinite(field.confidence)) return Math.max(0, Math.min(100, Math.round(field.confidence)));
+    let score = field.computed ? 55 : field.verified ? 90 : 68;
+    if (field.repaired) score = Math.min(score, 62);
+    if (field.corrected) score = Math.max(score, 76);
+    if (Number.isFinite(votes) && passCount > 0) score = score * 0.65 + Math.max(0, Math.min(1, votes / passCount)) * 35;
+    return Math.max(0, Math.min(100, Math.round(score)));
+  }
+  function attachFieldConfidence(fields, passCount) {
+    Object.keys(fields || {}).forEach(key => { const f = fields[key]; if (f) f.confidence = fieldConfidence(f, f.votes, passCount || 1); });
+    return fields;
+  }
+  function shouldReplaceWithCrop(oldField, newConfidence) {
+    if (!oldField) return true;
+    const oldConfidence = fieldConfidence(oldField, oldField.votes, 1);
+    return newConfidence >= Math.max(55, oldConfidence + 5);
+  }
+
   function recount(parsed) {
     parsed.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => parsed.fields[k]).length;
   }
@@ -447,8 +467,11 @@
           }
         }
         const old = parsed.fields.total;
-        if (val != null && !old) {
-          parsed.fields.total = { value: +val.toFixed(2), source: `Tutar bölgesi yeniden okundu: ${String(val).replace('.', ',')}`, verified: rr.conf >= 80, confidence: Math.round(rr.conf), crop: true };
+        const cropConfidence = Math.round(rr && rr.conf || 0);
+        const pairTotal = parsed.fields.liters && parsed.fields.price ? parsed.fields.liters.value * parsed.fields.price.value : null;
+        const agreesWithPair = pairTotal == null || (val != null && Math.abs(pairTotal - val) / Math.max(val, 1) <= 0.03);
+        if (val != null && agreesWithPair && shouldReplaceWithCrop(old, cropConfidence)) {
+          parsed.fields.total = { value: +val.toFixed(2), source: `Tutar bölgesi yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
       }
@@ -459,11 +482,14 @@
         const rr = await cropRecognize(worker, imageBlob, { x: qtyLine.left - 6, y: qtyLine.top - 8, w: qtyLine.width + 12, h: qtyLine.height + 16 }, NUMWL + 'Xx*LlIi');
         if (rr) {
           const qp = extractQtyPrice([rr.text]);
-          if (qp.liters && !parsed.fields.liters) {
-            parsed.fields.liters = { value: +qp.liters.value.toFixed(2), source: `Litre bölgesi yeniden okundu: ${rr.text}`, verified: rr.conf >= 80, confidence: Math.round(rr.conf) };
+          const cropConfidence = Math.round(rr.conf || 0);
+          if (qp.liters && shouldReplaceWithCrop(parsed.fields.liters, cropConfidence)) {
+            const old = parsed.fields.liters;
+            parsed.fields.liters = { value: +qp.liters.value.toFixed(2), source: `Litre bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.liters.value.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           }
-          if (qp.price && !parsed.fields.price) {
-            parsed.fields.price = { value: +qp.price.value.toFixed(2), source: `Fiyat bölgesi yeniden okundu: ${rr.text}`, verified: rr.conf >= 80, confidence: Math.round(rr.conf) };
+          if (qp.price && shouldReplaceWithCrop(parsed.fields.price, cropConfidence)) {
+            const old = parsed.fields.price;
+            parsed.fields.price = { value: +qp.price.value.toFixed(2), source: `Fiyat bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.price.value.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           }
           recount(parsed);
         }
@@ -611,6 +637,7 @@
     const valid = (results || []).filter(Boolean);
     if (!valid.length) return null;
     if (valid.length === 1) {
+      attachFieldConfidence(valid[0].fields || {}, 1);
       // Tek geçişte bile seçilmeyen ham adaylar gösterilir (v11.0).
       const r = valid[0], alts = {};
       ['liters', 'price', 'total'].forEach(k => {
@@ -672,14 +699,14 @@
     let consistent = false;
     if (best) {
       consistent = true;
-      fields.liters = Object.assign({}, best.l.field, { verified: true });
-      fields.price = Object.assign({}, best.p.field, { verified: true });
-      fields.total = Object.assign({}, best.t.field, { verified: true });
+      fields.liters = Object.assign({}, best.l.field, { verified: true, votes: best.l.votes });
+      fields.price = Object.assign({}, best.p.field, { verified: true, votes: best.p.votes });
+      fields.total = Object.assign({}, best.t.field, { verified: true, votes: best.t.votes });
     } else {
       // Tutarlı üçlü yoksa her alanda en çok oy alanı kullan
-      if (L[0]) fields.liters = L[0].field;
-      if (P[0]) fields.price = P[0].field;
-      if (T[0]) fields.total = T[0].field;
+      if (L[0]) fields.liters = Object.assign({}, L[0].field, { votes: L[0].votes });
+      if (P[0]) fields.price = Object.assign({}, P[0].field, { votes: P[0].votes });
+      if (T[0]) fields.total = Object.assign({}, T[0].field, { votes: T[0].votes });
       // Eksik alanı mevcutlardan hesapla
       if (!fields.price && fields.liters && fields.total) {
         fields.price = { value: +(fields.total.value / fields.liters.value).toFixed(2),
@@ -695,18 +722,19 @@
       }
     }
     if (D[0]) {
-      fields.date = Object.assign({}, D[0].field);
+      fields.date = Object.assign({}, D[0].field, { votes: D[0].votes });
       if (D.length > 1 && D[0].votes > D[1].votes) fields.date.verified = true;
     }
     if (F[0]) {
-      fields.fuelType = Object.assign({}, F[0].field);
+      fields.fuelType = Object.assign({}, F[0].field, { votes: F[0].votes });
       if (F[0].votes >= valid.length || (F.length > 1 && F[0].votes > F[1].votes)) fields.fuelType.verified = true;
     }
     if (TT[0]) {
-      fields.time = Object.assign({}, TT[0].field);
+      fields.time = Object.assign({}, TT[0].field, { votes: TT[0].votes });
       if (TT[0].votes >= valid.length || (TT.length > 1 && TT[0].votes > TT[1].votes)) fields.time.verified = true;
     }
 
+    attachFieldConfidence(fields, valid.length);
     const foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => fields[k]).length;
     const correctedCount = ['liters', 'price', 'total'].filter(k => fields[k] && fields[k].corrected).length;
     // v11.0 — ALTERNATİF OKUMALAR
@@ -1387,6 +1415,9 @@
     if (key === 'fuelType') return fuelFieldRow();
     const f = state.lastResult && state.lastResult.fields[key];
     const val = f ? (key === 'date' ? f.value : String(f.value).replace('.', ',')) : '';
+    const confidenceBadge = f && Number.isFinite(f.confidence)
+      ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : f.confidence >= 65 ? 'text-amber-700 bg-amber-50' : 'text-rose-700 bg-rose-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
+      : '';
     const badge = !f ? '<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">bulunamadı</span>'
       : f.corrected ? '<span class="text-[9px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">düzeltildi</span>'
       : f.repaired ? '<span class="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">onarıldı</span>'
@@ -1399,7 +1430,7 @@
       <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1">
         <div class="flex items-center justify-between">
           <label class="text-[11px] font-semibold text-slate-600" for="ocr-f-${key}">${label}</label>
-          ${badge}
+          <div class="flex items-center gap-1.5">${badge}${confidenceBadge}</div>
         </div>
         <div class="flex items-center gap-2">
           <input id="ocr-f-${key}" type="${type}" ${inputMode} value="${escapeAttr(val)}" step="${step || '0.01'}"
@@ -1617,7 +1648,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults,
+    mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop,
     parseReceipt, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
