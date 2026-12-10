@@ -1316,6 +1316,7 @@
       setProgress('Sonuçlar birleştiriliyor', 92);
       const merged = passes.length > 1 ? mergeResults(passes) : p1;
       reconcileNumeric(merged.fields);
+      attachFieldConfidence(merged.fields, merged.passes || passes.length);
       merged.correctedCount = ['liters', 'price', 'total'].filter(k => merged.fields[k] && merged.fields[k].corrected).length;
       merged.passes = passes.length;
       state.lastResult = merged;
