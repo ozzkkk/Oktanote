@@ -383,7 +383,7 @@ const sampleReceipt = [
   'Ultra Force 95   %20   *100,00',
   'TOPKDV *16,67',
   'TOPLAM *100,00'
-].join('\\n');
+].join('\n');
 const receiptTotal = ocrApi.parseReceipt(sampleReceipt).fields.total;
 ok('printed Opet Ultra Force product-line total is preferred over calculated amount', !!receiptTotal && receiptTotal.value === 100 && !receiptTotal.computed);
 
