@@ -457,21 +457,21 @@
         let rect = { x: lr.x + lr.w * 0.40, y: lr.y - 8, w: lr.w * 0.60 + 10, h: lr.h + 16 };
         let rr = await cropRecognize(worker, imageBlob, rect, NUMWL + '*xX');
         const idContext = (t) => CROP_SKIP.test(trUpper(t || '')) || /[0-9]{6,}/.test(String(t || ''));
-        let val = (rr && !idContext(rr.text) && !(parsed.fields.liters && parsed.fields.price)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
+        let val = (rr && !idContext(rr.text)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
         if (val == null) {
           const next = lines.filter(g => g.top > lr.y + lr.h * 0.5 && g.top < lr.y + lr.h * 3.5)
             .sort((a, b) => a.top - b.top)[0];
           if (next) {
             rr = await cropRecognize(worker, imageBlob, { x: next.left - 6, y: next.top - 8, w: next.width + 12, h: next.height + 16 }, NUMWL);
-            val = (rr && !idContext(rr.text) && !idContext(next.text) && !(parsed.fields.liters && parsed.fields.price)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
+            val = (rr && !idContext(rr.text) && !idContext(next.text)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
           }
         }
         const old = parsed.fields.total;
         const cropConfidence = Math.round(rr && rr.conf || 0);
         const pairTotal = parsed.fields.liters && parsed.fields.price ? parsed.fields.liters.value * parsed.fields.price.value : null;
         const agreesWithPair = pairTotal == null || (val != null && Math.abs(pairTotal - val) / Math.max(val, 1) <= 0.03);
-        if (val != null && agreesWithPair && shouldReplaceWithCrop(old, cropConfidence)) {
-          parsed.fields.total = { value: +val.toFixed(2), source: `Tutar bölgesi yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
+        if (val != null && ((old && old.computed) || agreesWithPair) && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
+          parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
       }
@@ -819,7 +819,7 @@
     if (qtyPrice.total) totals.push(qtyPrice.total);
     // Ürün satırındaki tutar (MOTORİN %20 *410,00) toplam için güçlü adaydır
     const productTotal = extractProductTotal(lines);
-    if (productTotal) totals.push(Object.assign({}, productTotal, { priority: 1 }));
+    if (productTotal) totals.push(Object.assign({}, productTotal, { priority: 0, sourceType: 'product-line' }));
     totals = voteTotals(totals);
 
     const date = extractDate(raw);
