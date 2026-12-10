@@ -377,6 +377,16 @@ ok('single-pass OCR attaches field confidence', (() => {
   const merged = ocrApi.mergeResults([{ fields: { liters: { value: 40 }, price: { value: 50 }, total: { value: 2000 } }, confidence: 78 }]);
   return merged.fields.liters.confidence > 0 && merged.fields.price.confidence > 0 && merged.fields.total.confidence > 0;
 })());
+const sampleReceipt = [
+  '03-09-2024                         13:54',
+  '2,260 LT X 44,21',
+  'Ultra Force 95   %20   *100,00',
+  'TOPKDV *16,67',
+  'TOPLAM *100,00'
+].join('\\n');
+const receiptTotal = ocrApi.parseReceipt(sampleReceipt).fields.total;
+ok('printed Opet Ultra Force product-line total is preferred over calculated amount', !!receiptTotal && receiptTotal.value === 100 && !receiptTotal.computed);
+
 
 process.exit(fail ? 1 : 0);
 
