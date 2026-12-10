@@ -142,8 +142,15 @@ async function handleNavigation(request) {
 }
 
 async function handleStatic(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
+  // Önce mevcut sürümün shell önbelleğine bak. caches.match(request)
+  // tüm önbellekleri taradığı için eski runtime girdisi yeni shell dosyasını
+  // gölgeleyebiliyordu (settings.js 12.9.5 olarak kalıyordu).
+  const shellCache = await caches.open(SHELL_CACHE);
+  const shellCached = await shellCache.match(request);
+  if (shellCached) return shellCached;
+  const runtimeCache = await caches.open(RUNTIME_CACHE);
+  const runtimeCached = await runtimeCache.match(request);
+  if (runtimeCached) return runtimeCached;
   try {
     const response = await fetch(request);
     if (response && response.ok && response.type === 'basic') {
