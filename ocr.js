@@ -218,7 +218,7 @@
     { value: 'LPG', re: /\bLPG\b|OTOGAZ|AUTOGAS|PROPAN|PROPANE/ },
     { value: 'Motorin (Dizel)', re: /MOTOR[Iİ]N|MOTORIN|D[Iİ]ZEL|DIZEL|DIESEL|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|V-?MAX/ },
     { value: 'Kurşunsuz 97/98', re: /(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|S[UÜ]PER|OKTAN|RON)\s*(?:97|98)|97\s*\/\s*98|S[UÜ]PER\s*PLUS/ },
-    { value: 'Kurşunsuz 95', re: /(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|SUPER|OKTAN|RON)\s*95|95\s*OKT(?:AN)?|RON\s*95|EURO\s*SUPER|K\s*[B6]NZ|KBENZ|6NZ|BNZ\s*95|\bBENZ[Iİ]N\b|\bKURSUNSUZ\b|\bKURŞUNSUZ\b/ }
+    { value: 'Kurşunsuz 95', re: /ULTRA\\s*FORCE\\s*95|(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|SUPER|OKTAN|RON)\\s*95|95\\s*OKT(?:AN)?|RON\\s*95|EURO\\s*SUPER|K\\s*[B6]NZ|KBENZ|6NZ|BNZ\\s*95|\\bBENZ[Iİ]N\\b|\\bKURSUNSUZ\\b|\\bKURŞUNSUZ\\b/ }
   ];
   function extractFuelType(lines) {
     let best = null;
@@ -599,7 +599,7 @@
 
   /* Ürün satırı: "MOTORİN %20 *410,00" — yakıt adı + KDV oranı + tutar.
    * TOPLAM satırı okunamadığında güçlü bir yedektir. */
-  const FUEL_WORDS = /MOTOR[Iİ]N|MOTORIN|BENZ[Iİ]N|KURSUNSUZ|KURŞUNSUZ|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|LPG|OTOGAZ|D[Iİ]ZEL|DIZEL|K\s*[B6]NZ|KBENZ|6NZ|BNZ|V-?MAX|FUELSAVE|POWER|NITRO/;
+  const FUEL_WORDS = /MOTOR[Iİ]N|MOTORIN|BENZ[Iİ]N|KURSUNSUZ|KURŞUNSUZ|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|LPG|OTOGAZ|D[Iİ]ZEL|DIZEL|K\\s*[B6]NZ|KBENZ|6NZ|BNZ|V-?MAX|FUELSAVE|POWER|NITRO|ULTRA\\s*FORCE/;
   function extractProductTotal(lines) {
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx];
