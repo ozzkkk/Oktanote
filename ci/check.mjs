@@ -190,7 +190,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app and service worker cache versions match', /APP_VERSION = '12\.9\.4'/.test(settings) && /CACHE_VERSION = '12\.9\.4'/.test(sw));
+ok('app and service worker cache versions match', /APP_VERSION = '12.9.5'/.test(settings) && /CACHE_VERSION = '12.9.5'/.test(sw));
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
@@ -363,6 +363,20 @@ ok('app-state budgets merge by individual budget ID', syncSource.includes('funct
 ok('different edits to the same budget remain conflicts', syncSource.includes('localChanged && remoteChanged && !same(l, r)'));
 ok('active vehicle selection is validated against merged vehicles', syncSource.includes('validIds.has(localActive)') && syncSource.includes('validIds.has(remoteActive)'));
 ok('app-state merge writes its merged state to the dedicated collection', syncSource.includes("collection: 'app_state', record_id: '__app_state__', data: app.value"));
+
+
+const ocrContext = { window: {}, document: { addEventListener: () => {} }, console, Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
+runInNewContext(readFileSync(join(root, 'ocr.js'), 'utf8'), ocrContext, { timeout: 5000 });
+const ocrApi = ocrContext.window.YakitOCR;
+ok('OCR confidence is bounded to 0-100', ocrApi.fieldConfidence({ confidence: 117 }) === 100 && ocrApi.fieldConfidence({ confidence: -4 }) === 0);
+ok('computed OCR values receive lower confidence than verified reads', ocrApi.fieldConfidence({ computed: true }) < ocrApi.fieldConfidence({ verified: true }));
+ok('repaired OCR dates receive conservative confidence', ocrApi.fieldConfidence({ repaired: true, verified: true }) <= 62);
+ok('better crop can replace a weak existing OCR value', ocrApi.shouldReplaceWithCrop({ confidence: 58 }, 70));
+ok('weaker crop cannot replace a stronger existing OCR value', !ocrApi.shouldReplaceWithCrop({ confidence: 88 }, 90));
+ok('single-pass OCR attaches field confidence', (() => {
+  const merged = ocrApi.mergeResults([{ fields: { liters: { value: 40 }, price: { value: 50 }, total: { value: 2000 } }, confidence: 78 }]);
+  return merged.fields.liters.confidence > 0 && merged.fields.price.confidence > 0 && merged.fields.total.confidence > 0;
+})());
 
 process.exit(fail ? 1 : 0);
 
