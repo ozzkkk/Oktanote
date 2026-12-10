@@ -391,7 +391,7 @@ const productFuel = ocrApi.extractFuelType(['Ultra Force 95   %20   *100,00']);
 ok('Opet Ultra Force 95 is detected as unleaded 95 fuel', !!productFuel && productFuel.value === 'Kurşunsuz 95');
 const parsedReceiptDateTime = ocrApi.parseReceipt(sampleReceipt);
 ok('receipt time is normalized to HH:mm', parsedReceiptDateTime.fields.time && parsedReceiptDateTime.fields.time.value === '13:54');
-ok('time input uses minute precision', /key === 'time' \? '60'/.test(ocr));
+ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSync(join(root, 'ocr.js'), 'utf8')));
 
 
 
