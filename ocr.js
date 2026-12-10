@@ -1414,7 +1414,7 @@
   function fieldRow(key, label, unit, step) {
     if (key === 'fuelType') return fuelFieldRow();
     const f = state.lastResult && state.lastResult.fields[key];
-    const val = f ? (key === 'date' ? f.value : String(f.value).replace('.', ',')) : '';
+    const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : String(f.value).replace('.', ',')) : '';
     const confidenceBadge = f && Number.isFinite(f.confidence)
       ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : f.confidence >= 65 ? 'text-amber-700 bg-amber-50' : 'text-rose-700 bg-rose-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
       : '';
@@ -1433,7 +1433,7 @@
           <div class="flex items-center gap-1.5">${badge}${confidenceBadge}</div>
         </div>
         <div class="flex items-center gap-2">
-          <input id="ocr-f-${key}" type="${type}" ${inputMode} value="${escapeAttr(val)}" step="${step || '0.01'}"
+          <input id="ocr-f-${key}" type="${type}" ${inputMode} value="${escapeAttr(val)}" step="${key === 'time' ? '60' : step || '0.01'}"
             class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-slate-800">
           ${unit ? `<span class="text-[11px] font-semibold text-slate-400 shrink-0">${unit}</span>` : ''}
         </div>

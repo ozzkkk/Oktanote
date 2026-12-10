@@ -387,6 +387,12 @@ const sampleReceipt = [
 ].join('\n');
 const receiptTotal = ocrApi.parseReceipt(sampleReceipt).fields.total;
 ok('printed Opet Ultra Force product-line total is preferred over calculated amount', !!receiptTotal && receiptTotal.value === 100 && !receiptTotal.computed);
+const productFuel = ocrApi.extractFuelType(['Ultra Force 95   %20   *100,00']);
+ok('Opet Ultra Force 95 is detected as unleaded 95 fuel', !!productFuel && productFuel.value === 'Kurşunsuz 95');
+const parsedReceiptDateTime = ocrApi.parseReceipt(sampleReceipt);
+ok('receipt time is normalized to HH:mm', parsedReceiptDateTime.fields.time && parsedReceiptDateTime.fields.time.value === '13:54');
+ok('time input uses minute precision', /key === 'time' \? '60'/.test(ocr));
+
 
 
 process.exit(fail ? 1 : 0);
