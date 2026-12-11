@@ -487,7 +487,7 @@ ok('OCR rejects a 60-kurus wrong total despite rounded arithmetic tolerance', !o
   'TOPLAM *165,65'
 ].join('\n')).consistent);
 ok('OCR recognizes Ultra Force Motorin as diesel', sampleOcrRoundReceipt.fields.fuelType && sampleOcrRoundReceipt.fields.fuelType.value === 'Motorin (Dizel)');
-ok('OCR reads 15:31 receipt time and 06-04-2024 date', sampleOcrRoundReceipt.fields.time && sampleOcrRoundReceipt.fields.time.value === '15:31' && sampleOcrRoundReceipt.fields.date && sampleOcrRoundReceipt.fields.date.value === '2024-04-06');
+ok('OCR reads 15:31 receipt time and 06-04-2024 date', sampleOcrRoundReceipt.fields.time && sampleOcrRoundReceipt.fields.time.value === '15:31' && sampleOcrRoundReceipt.fields.date && sampleOcrRoundReceipt.fields.date.value === '2024-04-06', JSON.stringify({ time: sampleOcrRoundReceipt.fields.time, date: sampleOcrRoundReceipt.fields.date }));
 const candidatePoolReceipt = ocrApi.mergeResults([
   { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } },
   { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [20.6] } },
