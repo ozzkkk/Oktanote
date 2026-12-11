@@ -216,7 +216,7 @@
   const REFUEL_FUEL_TYPES = ['Kurşunsuz 95', 'Kurşunsuz 97/98', 'Motorin (Dizel)', 'LPG'];
   const FUEL_TYPE_PATTERNS = [
     { value: 'LPG', re: /\bLPG\b|OTOGAZ|AUTOGAS|PROPAN|PROPANE/ },
-    { value: 'Motorin (Dizel)', re: /MOTOR[Iİ]N|MOTORIN|D[Iİ]ZEL|DIZEL|DIESEL|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|V-?MAX/ },
+    { value: 'Motorin (Dizel)', re: /MOTOR[Iİ]N|MOTORIN|D[Iİ]ZEL|DIZEL|DIESEL|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|V-?MAX|ULTRA\\s*FORCE\\s*MOT(?:O|OR[Iİ]N)/ },
     { value: 'Kurşunsuz 97/98', re: /(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|S[UÜ]PER|OKTAN|RON)\s*(?:97|98)|97\s*\/\s*98|S[UÜ]PER\s*PLUS/ },
     { value: 'Kurşunsuz 95', re: /ULTRA\s*FORCE\s*95|(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|SUPER|OKTAN|RON)\s*95|95\s*OKT(?:AN)?|RON\s*95|EURO\s*SUPER|K\s*[B6]NZ|KBENZ|6NZ|BNZ\s*95|\bBENZ[Iİ]N\b|\bKURSUNSUZ\b|\bKURŞUNSUZ\b/ },
   ];
@@ -539,7 +539,15 @@
    */
   function amountsMatchToCent(liters, price, total) {
     if (![liters, price, total].every(v => Number.isFinite(Number(v)))) return false;
-    return Math.round(Number(liters) * Number(price) * 100) === Math.round(Number(total) * 100);
+    const expected = Number(liters) * Number(price);
+    const printed = Number(total);
+    // Fişte litre ve TL/L üç ondalıkla, toplam ise kuruşla yuvarlanabilir.
+    // Tam kuruş eşleşmesi tercih edilir; aksi durumda yalnızca küçük ve
+    // sınırlandırılmış fark kabul edilir. 165,05 / 165,65 gibi OCR hataları
+    // (0,60 TL) bu sınırı aşar.
+    const diff = Math.abs(Math.round(expected * 100) / 100 - Math.round(printed * 100) / 100);
+    const tolerance = Math.min(0.50, Math.max(0.05, Math.abs(printed) * 0.0002));
+    return diff === 0 || diff <= tolerance;
   }
 
   function chooseConsistent(liters, prices, totals) {
@@ -715,13 +723,22 @@
           add(f, ri, weight, false);
         }
         // Bir geçişte seçilmeyen adaylar diğer geçişteki doğru alanlarla
-        // çapraz doğrulanabilsin. Özellikle ödeme satırındaki toplam burada kaybolmamalı.
-        if (key === 'total') {
-          ((r.candidates && r.candidates.total) || []).forEach(value => {
+        // çapraz doğrulanabilsin. Sayısal alanların tamamını havuza al;
+        // özellikle litre×fiyat satırında bir geçişin yanlış seçtiği litre,
+        // başka bir geçişte doğru okunmuş olabilir.
+        if (key === 'liters' || key === 'price' || key === 'total') {
+          const rawCandidates = (r.candidates && r.candidates[key]) || [];
+          rawCandidates.forEach((value, ci) => {
             const n = Number(value);
             if (!Number.isFinite(n)) return;
-            add({ value: n, source: 'Diğer OCR geçişinde bulunan toplam adayı',
-              sourceType: 'ocr-alternative', verified: false }, ri, 0.5, true);
+            const decimals = key === 'total' ? 2 : 3;
+            const selected = f && Number(f.value).toFixed(decimals) === n.toFixed(decimals);
+            if (selected) return; // aynı geçişteki seçili değeri ikinci kez sayma
+            const isQtyPrice = ci === 0 && (key === 'liters' || key === 'price');
+            add({ value: n,
+              source: isQtyPrice ? 'Diğer OCR geçişinde litre × fiyat satırından okundu' : 'Diğer OCR geçişinde bulunan sayısal aday',
+              sourceType: isQtyPrice ? 'qty-price-line-alternative' : 'ocr-alternative',
+              verified: false }, ri, isQtyPrice ? 0.75 : 0.5, true);
           });
         }
       });
@@ -747,8 +764,12 @@
           const expected = l.value * p.value;
           const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
           if (!amountsMatchToCent(l.value, p.value, t.value)) continue;
-          // Düşük hata + yüksek oy = iyi; tam eşleşme bonus alır
-          const score = (l.votes + p.votes + t.votes) + Math.min(5, t.votes || 1) * 0.5 - rel * 8;
+          // Matematiksel olarak yakın üçlü, oy sayısından önce gelir.
+          // Litre/fiyat satırından gelen adaylara küçük kaynak önceliği verilir.
+          const sourceBonus = (l.field.sourceType === 'qty-price-line-alternative' ? 0.35 : 0) +
+            (p.field.sourceType === 'qty-price-line-alternative' ? 0.35 : 0);
+          const score = (l.votes + p.votes + t.votes) + Math.min(5, t.votes || 1) * 0.5 -
+            rel * 8 + sourceBonus;
           if (!best || score > best.score) best = { l, p, t, score, rel };
         }
       }
