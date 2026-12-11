@@ -473,6 +473,27 @@ const sampleOcrOzkar = ocrApi.parseReceipt([
   'NAKIT *1.500,00'
 ].join('\n'));
 ok('OCR keeps Özkaradaşlan litre, unit price and total candidates', sampleOcrOzkar.fields.liters.value === 34.56 && sampleOcrOzkar.fields.price.value === 43.4 && sampleOcrOzkar.fields.total.value === 1500);
+const sampleOcrRoundReceipt = ocrApi.parseReceipt([
+  '06-04-2024 15:31',
+  '30,690 LT X 43,33',
+  'Ultra Force Motorin %20 *1.330,00',
+  'TOPLAM *1.330,00',
+  'NAKIT *1.330,00'
+].join('\\n'));
+ok('OCR accepts small printed rounding difference without broad percentage tolerance', sampleOcrRoundReceipt.consistent === true && sampleOcrRoundReceipt.fields.liters.value === 30.69 && sampleOcrRoundReceipt.fields.price.value === 43.33 && sampleOcrRoundReceipt.fields.total.value === 1330);
+ok('OCR rejects a 60-kurus wrong total despite rounded arithmetic tolerance', !ocrApi.parseReceipt([
+  '29,900 LT X 5,520',
+  'TOPLAM *165,65'
+].join('\\n')).consistent);
+ok('OCR recognizes Ultra Force Motorin as diesel', sampleOcrRoundReceipt.fields.fuelType && sampleOcrRoundReceipt.fields.fuelType.value === 'Motorin (Dizel)');
+ok('OCR reads 15:31 receipt time and 06-04-2024 date', sampleOcrRoundReceipt.fields.time && sampleOcrRoundReceipt.fields.time.value === '15:31' && sampleOcrRoundReceipt.fields.date && sampleOcrRoundReceipt.fields.date.value === '2024-04-06');
+const candidatePoolReceipt = ocrApi.mergeResults([
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } },
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [20.6] } },
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } }
+]);
+ok('OCR merge can recover the correct litre from an unselected pass candidate', candidatePoolReceipt.fields.liters.value === 30.69 && candidatePoolReceipt.fields.total.value === 1330);
+
 const protectedFields = { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } };
 ocrApi.reconcileNumeric(protectedFields);
 ok('cross-calculation never overwrites directly read numeric fields', protectedFields.liters.value === 29.9 && protectedFields.price.value === 5.52 && protectedFields.total.value === 165.65);
