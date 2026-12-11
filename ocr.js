@@ -946,9 +946,12 @@
     // Ham metinleri birleştir: kullanıcı hangi geçişte ne okunduğunu görebilsin
     const raw = valid.map((r, i) => `--- ${i + 1}. okuma ---\n${r.raw || ''}`).join('\n\n');
     const confidence = Math.round(valid.reduce((a, r) => a + (r.confidence || 0), 0) / valid.length);
+    // Farklı görüntü ön işleme geçişlerinde bulunan etiketli fiş satırlarını
+    // birleştir; tekrar eden toplam kanıtı tek bir geçişe bağlı kalmasın.
+    const mergedLines = [...new Set(valid.flatMap(r => Array.isArray(r.lines) ? r.lines : []))];
     return {
       fields, foundCount, correctedCount, consistent, raw, alternatives,
-      lines: valid[0].lines || [], confidence, passes: valid.length
+      lines: mergedLines, confidence, passes: valid.length
     };
   }
 
