@@ -390,6 +390,43 @@ ok('printed Opet Ultra Force product-line total is preferred over calculated amo
 const productFuel = ocrApi.extractFuelType(['Ultra Force 95   %20   *100,00']);
 ok('Opet Ultra Force 95 is detected as unleaded 95 fuel', !!productFuel && productFuel.value === 'Kurşunsuz 95');
 const parsedReceiptDateTime = ocrApi.parseReceipt(sampleReceipt);
+
+const sampleOcrSafak = ocrApi.parseReceipt([
+  '11-12-2006 09:31',
+  '35,050 LT X 76,00',
+  'BENZIN 95 %20 *2.663,80',
+  'TOPLAM *2.663,80',
+  'NAKIT *2.663,80'
+].join('\\n'));
+ok('OCR keeps 3-decimal litre precision from quantity-price row', sampleOcrSafak.fields.liters && sampleOcrSafak.fields.liters.value === 35.05);
+ok('OCR reads fuel and printed total from Safak receipt', sampleOcrSafak.fields.fuelType && sampleOcrSafak.fields.fuelType.value === 'Kurşunsuz 95' && sampleOcrSafak.fields.total && sampleOcrSafak.fields.total.value === 2663.8);
+const sampleOcrEyhen = ocrApi.parseReceipt([
+  '11-07-2025 01:09',
+  '84,15 LT X 51,22',
+  'MOTORIN %20 *4.309,74',
+  'TOPLAM *4.309,74',
+  'NAKIT *4.309,74'
+].join('\\n'));
+ok('OCR preserves correct Eyhen numeric values despite rounded-price arithmetic', sampleOcrEyhen.fields.liters.value === 84.15 && sampleOcrEyhen.fields.price.value === 51.22 && sampleOcrEyhen.fields.total.value === 4309.74);
+const sampleOcrOpet = ocrApi.parseReceipt([
+  '21-03-2020 13:57',
+  '29,900 LT X 5,520',
+  'ultra motorin %18 *165,05',
+  'TOPLAM *165,05',
+  'NAKIT *165,05'
+].join('\\n'));
+ok('OCR does not reconcile correct Opet unit price against a slightly misread total', sampleOcrOpet.fields.liters.value === 29.9 && sampleOcrOpet.fields.price.value === 5.52 && sampleOcrOpet.fields.total.value === 165.05);
+const sampleOcrOzkar = ocrApi.parseReceipt([
+  '24-08-2024 17:56',
+  '34,56 LT X 43,400',
+  'V/MAX DIESEL %20 *1.500,00',
+  'TOPLAM *1.500,00',
+  'NAKIT *1.500,00'
+].join('\\n'));
+ok('OCR keeps Özkaradaşlan litre, unit price and total candidates', sampleOcrOzkar.fields.liters.value === 34.56 && sampleOcrOzkar.fields.price.value === 43.4 && sampleOcrOzkar.fields.total.value === 1500);
+const protectedFields = { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } };
+ocrApi.reconcileNumeric(protectedFields);
+ok('cross-calculation never overwrites directly read numeric fields', protectedFields.liters.value === 29.9 && protectedFields.price.value === 5.52 && protectedFields.total.value === 165.65);
 ok('receipt time is normalized to HH:mm', parsedReceiptDateTime.fields.time && parsedReceiptDateTime.fields.time.value === '13:54');
 ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSync(join(root, 'ocr.js'), 'utf8')));
 
