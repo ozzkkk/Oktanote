@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.14', /var APP_VERSION = '12\.9\.15'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.15'/.test(sw));
+ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.16'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.16'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -496,6 +496,9 @@ ok('Opet QR extracts diesel fuel and 30.690 liters', opetQr && opetQr.fuelType =
 ok('Opet QR timestamp converts to Turkish receipt date and time', opetQr && opetQr.date === '2024-04-06' && opetQr.time === '15:31');
 const qrOverride = ocrApi.applyReceiptQr({ fields: { liters: { value: 20.6 }, date: { value: '2000-01-02' }, time: null, fuelType: null, price: { value: 43.33 }, total: { value: 1330 } } }, opetQr);
 ok('QR data overrides weak OCR fields but leaves price and total to OCR', qrOverride.fields.liters.value === 30.69 && qrOverride.fields.date.value === '2024-04-06' && qrOverride.fields.time.value === '15:31' && qrOverride.fields.fuelType.value === 'Motorin (Dizel)' && qrOverride.fields.price.value === 43.33 && qrOverride.fields.total.value === 1330);
+ok('QR verification count is separate from text OCR confidence', qrOverride.qrDetected === true && qrOverride.qrVerifiedFields === 4);
+ok('receipt total is formatted with Turkish thousands separator and two decimals', ocrApi.formatReceiptAmount(1330) === '1.330,00');
+ok('receipt total formatting preserves decimal kuruş', ocrApi.formatReceiptAmount(1330.6) === '1.330,60');
 const compactTimeResult = ocrApi.extractTime('06-04-2024 1510');
 ok('OCR reads compact 1510 as 15:10 only on a date line', compactTimeResult?.value === '15:10', JSON.stringify(compactTimeResult));
 const cropTimeWins = ocrApi.mergeResults([
