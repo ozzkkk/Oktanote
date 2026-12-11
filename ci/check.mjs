@@ -428,6 +428,12 @@ const sampleOcrOnlyWrongTotal = ocrApi.parseReceipt([
 ].join('\n'));
 ok('OCR does not mark an isolated 60-kurus total mismatch as verified', sampleOcrOnlyWrongTotal.consistent === false && sampleOcrOnlyWrongTotal.fields.total.verified !== true);
 
+const sampleOcrPaymentLine = ocrApi.parseReceipt([
+  '29,900 LT X 5,520',
+  'ultra motorin %18 *165,65',
+  'KIT #165,05'
+].join('\n'));
+ok('OCR prefers payment-line 165.05 over misread product-line 165.65', sampleOcrPaymentLine.fields.total.value === 165.05 && sampleOcrPaymentLine.consistent === true);
 const sampleOcrOpet = ocrApi.parseReceipt([
   '21-03-2020 13:57',
   '29,900 LT X 5,520',
