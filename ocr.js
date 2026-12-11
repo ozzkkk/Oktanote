@@ -861,17 +861,7 @@
       };
     }
 
-    // İnce ayar: OCR tek haneyi yanlış okuduysa (81,60 → 81,69) çapraz hesapla düzelt.
-    // Toplam ve litre genellikle daha uzun/doğrulanabilir alanlardır.
-    if (fields.liters && fields.price && fields.total && !fields.total.computed) {
-      const L = fields.liters.value, P = fields.price.value, T = fields.total.value;
-      const pick = pickReconcile(L, P, T);
-      if (pick && pick.field === 'L') {
-        fields.liters = { value: pick.value, source: `OCR "${String(L).replace('.', ',')}" okudu; toplam ÷ birim fiyat ile düzeltildi`, verified: true, corrected: true, ocrValue: L };
-      } else if (pick && pick.field === 'P') {
-        fields.price = { value: pick.value, source: `OCR "${String(P).replace('.', ',')}" okudu; toplam ÷ litre ile düzeltildi`, verified: true, corrected: true, ocrValue: P };
-      }
-    }
+    // Çapraz hesap yalnızca tutarlılığı kontrol eder; basılı alanları değiştirmez.
 
     const foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => fields[k]).length;
     const correctedCount = ['liters', 'price', 'total'].filter(k => fields[k] && fields[k].corrected).length;
