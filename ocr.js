@@ -608,6 +608,35 @@
   /* Ürün satırı: "MOTORİN %20 *410,00" — yakıt adı + KDV oranı + tutar.
    * TOPLAM satırı okunamadığında güçlü bir yedektir. */
   const FUEL_WORDS = /MOTOR[Iİ]N|MOTORIN|BENZ[Iİ]N|KURSUNSUZ|KURŞUNSUZ|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|LPG|OTOGAZ|D[Iİ]ZEL|DIZEL|K\\s*[B6]NZ|KBENZ|6NZ|BNZ|V-?MAX|FUELSAVE|POWER|NITRO|ULTRA\s*FORCE/;
+  // Bazı fişlerde OCR, NAKİT kelimesinin ilk harflerini düşürüp
+  // "KIT #165,05" gibi okuyabiliyor. Ödeme satırındaki tutarı ayrıca aday yap.
+  function extractPaymentTotal(lines, liters, price) {
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      const U = trUpper(line);
+      if (!/(?:NAK[Iİ]T|K[Iİ]T|KART[Iİ]?|KRED[Iİ])/.test(U)) continue;
+      if (KDV_LINE.test(U) || TOTAL_SKIP_LINE.test(U)) continue;
+      const re = /([0-9][0-9.,]*[.,][0-9]{2})/g;
+      const values = [];
+      let m;
+      while ((m = re.exec(U)) !== null) {
+        parseTrNumberCandidates(fixDigits(m[1])).forEach(v => {
+          if (v >= 5 && v <= 500000) values.push({ value: v, raw: m[1] });
+        });
+      }
+      if (!values.length) continue;
+      const expected = liters && price ? Number(liters.value) * Number(price.value) : null;
+      values.sort((a, b) => {
+        const am = expected == null ? 0 : (amountsMatchToCent(liters.value, price.value, a.value) ? 1 : 0);
+        const bm = expected == null ? 0 : (amountsMatchToCent(liters.value, price.value, b.value) ? 1 : 0);
+        return bm - am;
+      });
+      const chosen = values[0];
+      return { value: chosen.value, line: idx, priority: -1, raw: chosen.raw, text: line.trim(), sourceType: 'payment-line' };
+    }
+    return null;
+  }
+
   function extractProductTotal(lines) {
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx];
@@ -824,7 +853,10 @@
     if (qtyPrice.liters) liters.unshift(qtyPrice.liters);
     if (qtyPrice.price) prices.unshift(qtyPrice.price);
     if (qtyPrice.total) totals.push(qtyPrice.total);
-    // Ürün satırındaki tutar (MOTORİN %20 *410,00) toplam için güçlü adaydır
+    // Ödeme satırı (NAKİT/KART) ürün satırındaki OCR hatasına karşı ayrı kaynaktır.
+    const paymentTotal = extractPaymentTotal(lines, qtyPrice.liters, qtyPrice.price);
+    if (paymentTotal) totals.push(paymentTotal);
+    // Ürün satırındaki tutar (MOTORİN %20 *410,00) toplam için yedek adaydır.
     const productTotal = extractProductTotal(lines);
     if (productTotal) totals.push(Object.assign({}, productTotal, { priority: 0, sourceType: 'product-line' }));
     totals = voteTotals(totals);
