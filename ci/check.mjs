@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.19', /var APP_VERSION = '12\.9\.19'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.19'/.test(sw));
+ok('app version is explicitly bumped to 12.9.20', /var APP_VERSION = '12\.9\.20'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.20'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -497,6 +497,19 @@ ok('Opet QR timestamp converts to Turkish receipt date and time', opetQr && opet
 const qrOverride = ocrApi.applyReceiptQr({ fields: { liters: { value: 20.6 }, date: { value: '2000-01-02' }, time: null, fuelType: null, price: { value: 43.33 }, total: { value: 1330 } } }, opetQr);
 ok('QR data overrides weak OCR fields but leaves price and total to OCR', qrOverride.fields.liters.value === 30.69 && qrOverride.fields.date.value === '2024-04-06' && qrOverride.fields.time.value === '15:31' && qrOverride.fields.fuelType.value === 'Motorin (Dizel)' && qrOverride.fields.price.value === 43.33 && qrOverride.fields.total.value === 1330);
 ok('QR verification count is separate from text OCR confidence', qrOverride.qrDetected === true && qrOverride.qrVerifiedFields === 4);
+const qrReconciled = ocrApi.refreshNumericConsistency({ consistent: false, fields: {
+  liters: { value: 30.69, sourceType: 'qr-code' },
+  price: { value: 43.33 },
+  total: { value: 1330 }
+} });
+ok('QR-verified 30.690 L refreshes stale OCR mismatch when printed total is within rounding tolerance', qrReconciled.consistent === true);
+const qrMismatch = ocrApi.refreshNumericConsistency({ consistent: true, fields: {
+  liters: { value: 30.69, sourceType: 'qr-code' },
+  price: { value: 43.33 },
+  total: { value: 1329.20 }
+} });
+ok('QR reconciliation still flags a material printed-total mismatch', qrMismatch.consistent === false);
+
 ok('receipt total is formatted with Turkish thousands separator and two decimals', ocrApi.formatReceiptAmount(1330) === '1.330,00');
 ok('receipt total formatting preserves decimal kuruş', ocrApi.formatReceiptAmount(1330.6) === '1.330,60');
 const compactTimeResult = ocrApi.extractTime('06-04-2024 1510');
