@@ -927,7 +927,7 @@
       }
     }
     if (!timestamp && !fuelType && liters == null) return null;
-    return { raw, timestamp, date, time, fuelType, liters };
+    return { raw, timestamp, date, time, fuelType, liters, litersText: liters != null ? String(tokens.slice(fuelIndex + 1).find(t => /^\\d{1,4}[,.]\\d{1,3}$/.test(t)) || '').replace('.', ',') : null };
   }
 
   async function decodeReceiptQr(file) {
@@ -953,7 +953,7 @@
     const f = result.fields;
     const source = 'Karekod doğrulaması';
     const trusted = { source, sourceType: 'qr-code', verified: true, confidence: 100 };
-    if (qr.liters != null) f.liters = Object.assign({ value: qr.liters }, trusted);
+    if (qr.liters != null) f.liters = Object.assign({ value: qr.liters, displayValue: qr.litersText || String(qr.liters).replace('.', ',') }, trusted);
     if (qr.fuelType) f.fuelType = Object.assign({ value: qr.fuelType }, trusted);
     if (qr.date) f.date = Object.assign({ value: qr.date, datePriority: 0 }, trusted);
     if (qr.time) f.time = Object.assign({ value: qr.time, raw: qr.time }, trusted);
@@ -1589,7 +1589,7 @@
   function fieldRow(key, label, unit, step) {
     if (key === 'fuelType') return fuelFieldRow();
     const f = state.lastResult && state.lastResult.fields[key];
-    const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : String(f.value).replace('.', ',')) : '';
+    const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : (f.displayValue || String(f.value).replace('.', ','))) : '';
     const confidenceBadge = f && Number.isFinite(f.confidence)
       ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : f.confidence >= 65 ? 'text-amber-700 bg-amber-50' : 'text-rose-700 bg-rose-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
       : '';
