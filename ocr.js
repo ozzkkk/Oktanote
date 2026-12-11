@@ -438,7 +438,13 @@
 
   function fieldConfidence(field, votes, passCount) {
     if (!field) return 0;
-    if (Number.isFinite(field.confidence)) return Math.max(0, Math.min(100, Math.round(field.confidence)));
+    if (Number.isFinite(field.confidence)) {
+      // Farklı ön işleme geçişlerinde aynı basılı rakamın tekrar okunması,
+      // tek bir Tesseract confidence değerinden daha güçlü kanıttır.
+      // Geçişler ilişkili olduğundan katkıyı sınırlı tut.
+      const consensusBonus = Number.isFinite(votes) ? Math.min(16, Math.max(0, Math.floor(votes - 1)) * 4) : 0;
+      return Math.max(0, Math.min(100, Math.round(field.confidence + consensusBonus)));
+    }
     let score = field.computed ? 55 : field.verified ? 90 : 68;
     if (field.repaired) score = Math.min(score, 62);
     if (field.corrected) score = Math.max(score, 76);
@@ -467,6 +473,44 @@
       return newConfidence >= Math.max(75, oldField.confidence + 3);
     }
     return newConfidence >= 75;
+  }
+
+  function countPrintedTotalEvidence(lines, totalValue) {
+    if (!Array.isArray(lines) || !Number.isFinite(Number(totalValue))) return [];
+    const target = Math.round(Number(totalValue) * 100);
+    const roles = [
+      ['product', line => FUEL_WORDS.test(trUpper(line)) && !KDV_LINE.test(trUpper(line))],
+      ['total', line => /\\b(?:TOPLAM|GENEL\\s*TOPLAM|TUTAR)\\b/i.test(trUpper(line))],
+      ['payment', line => /(?:NAK[Iİ]T|K[Iİ]T|KART[Iİ]?|KRED[Iİ])/.test(trUpper(line))]
+    ];
+    const found = [];
+    for (const [role, matches] of roles) {
+      const line = lines.find(value => matches(value) && (() => {
+        const text = trUpper(value);
+        const tokens = text.match(/[0-9][0-9.,]*[.,][0-9]{2}/g) || [];
+        return tokens.some(token => parseTrNumberCandidates(fixDigits(token)).some(n => Math.round(n * 100) === target));
+      })());
+      if (line) found.push(role);
+    }
+    return found;
+  }
+
+  function applyPrintedTotalEvidence(result) {
+    const field = result && result.fields && result.fields.total;
+    if (!field || field.sourceType === 'qr-code' || field.computed) return result;
+    const lines = result.lines || [];
+    const evidence = countPrintedTotalEvidence(lines, field.value);
+    field.evidenceSources = evidence;
+    if (evidence.length) {
+      // Birden çok ayrı fiş satırında aynı tutar basılıysa, görüntü OCR
+      // güvenini kontrollü biçimde yükselt; matematik tek başına kanıt sayılmaz.
+      const evidenceFloor = 55 + evidence.length * 10;
+      field.confidence = Math.max(Number.isFinite(field.confidence) ? field.confidence : 0, evidenceFloor);
+      field.verified = evidence.length >= 2 && evidence.includes('total');
+      field.source = (field.source ? field.source + ' · ' : '') +
+        (evidence.length + ' ayrı fiş satırında aynı tutar doğrulandı');
+    }
+    return result;
   }
 
   function recount(parsed) {
@@ -1541,6 +1585,7 @@
       const merged = passes.length > 1 ? mergeResults(passes) : p1;
       reconcileNumeric(merged.fields);
       attachFieldConfidence(merged.fields, merged.passes || passes.length);
+      applyPrintedTotalEvidence(merged);
       applyReceiptQr(merged, qrData);
       // QR ile gelen basılı hacim ve zaman alanları, OCR oylamasından sonra uygulanır.
       merged.correctedCount = ['liters', 'price', 'total'].filter(k => merged.fields[k] && merged.fields[k].corrected).length;
@@ -1850,7 +1895,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
+    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
