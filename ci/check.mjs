@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.12', /var APP_VERSION = '12\.9\.13'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.13'/.test(sw));
+ok('app version is explicitly bumped to 12.9.14', /var APP_VERSION = '12\.9\.14'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.14'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -488,6 +488,15 @@ ok('OCR rejects a 60-kurus wrong total despite rounded arithmetic tolerance', !o
 ].join('\n')).consistent);
 ok('OCR recognizes Ultra Force Motorin as diesel', sampleOcrRoundReceipt.fields.fuelType && sampleOcrRoundReceipt.fields.fuelType.value === 'Motorin (Dizel)');
 ok('OCR reads 15:31 receipt time and 06-04-2024 date', sampleOcrRoundReceipt.fields.time && sampleOcrRoundReceipt.fields.time.value === '15:31' && sampleOcrRoundReceipt.fields.date && sampleOcrRoundReceipt.fields.date.value === '2024-04-06', JSON.stringify({ time: sampleOcrRoundReceipt.fields.time, date: sampleOcrRoundReceipt.fields.date }));
+ok('OCR does not turn a printed total fragment into a false date', !ocrApi.extractDate('TOPLAM *1.330,00') || ocrApi.extractDate('TOPLAM *1.330,00').key !== '2009-03-01');
+const cropTimeWins = ocrApi.mergeResults([
+  { fields: { time: { value: '15:10', source: 'Fiş satırından okundu', verified: false } } },
+  { fields: { time: { value: '13:10', source: 'Fiş satırından okundu', verified: false } } },
+  { fields: { time: { value: '15:10', source: 'Fiş satırından okundu', verified: false } } },
+  { fields: { time: { value: '15:10', source: 'Fiş satırından okundu', verified: false } } },
+  { fields: { time: { value: '15:31', source: 'Saat bölgesi yeniden okundu: 15:31', sourceType: 'time-crop', verified: true, confidence: 91 } } }
+]);
+ok('high-confidence cropped receipt time overrides repeated weak full-image misreads', cropTimeWins.fields.time.value === '15:31');
 const candidatePoolReceipt = ocrApi.mergeResults([
   { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } },
   { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [20.6] } },
