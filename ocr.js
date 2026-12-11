@@ -893,8 +893,8 @@
   function parseReceiptQrPayload(payload) {
     const raw = String(payload || '').trim();
     if (!raw) return null;
-    const tokens = raw.split(/[|;\\s]+/).filter(Boolean);
-    const timestampToken = (raw.match(/(?<!\\d)(?:1[3-9]\\d{8}|2\\d{9}|1[3-9]\\d{11}|2\\d{12})(?!\\d)/) || [])[0];
+    const tokens = raw.split(/[|;\s]+/).filter(Boolean);
+    const timestampToken = (raw.match(/(?<!\d)(?:1[3-9]\d{8}|2\d{9}|1[3-9]\d{11}|2\d{12})(?!\d)/) || [])[0];
     let timestamp = null, date = null, time = null;
     if (timestampToken) {
       const n = Number(timestampToken);
@@ -920,14 +920,14 @@
     }
     let liters = null;
     if (fuelIndex >= 0) {
-      const volumeToken = tokens.slice(fuelIndex + 1).find(t => /^\\d{1,4}[,.]\\d{1,3}$/.test(t));
+      const volumeToken = tokens.slice(fuelIndex + 1).find(t => /^\d{1,4}[,.]\d{1,3}$/.test(t));
       if (volumeToken) {
         const n = parseTrNumber(volumeToken);
         if (Number.isFinite(n) && n >= 0.5 && n <= 1500) liters = +n.toFixed(3);
       }
     }
     if (!timestamp && !fuelType && liters == null) return null;
-    return { raw, timestamp, date, time, fuelType, liters, litersText: liters != null ? String(tokens.slice(fuelIndex + 1).find(t => /^\\d{1,4}[,.]\\d{1,3}$/.test(t)) || '').replace('.', ',') : null };
+    return { raw, timestamp, date, time, fuelType, liters, litersText: liters != null ? String(tokens.slice(fuelIndex + 1).find(t => /^\d{1,4}[,.]\d{1,3}$/.test(t)) || '').replace('.', ',') : null };
   }
 
   async function decodeReceiptQr(file) {
@@ -960,7 +960,7 @@
     result.qrDetected = true;
     result.qrPayload = qr.raw;
     result.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => f[k]).length;
-    result.raw = (result.raw ? result.raw + '\\n\\n' : '') + '--- Karekod verisi ---\\n' + qr.raw;
+    result.raw = (result.raw ? result.raw + '\n\n' : '') + '--- Karekod verisi ---\n' + qr.raw;
     return result;
   }
 
