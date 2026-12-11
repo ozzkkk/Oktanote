@@ -894,22 +894,24 @@
     const raw = String(payload || '').trim();
     if (!raw) return null;
     const tokens = raw.split(/[|;\s]+/).filter(Boolean);
-    const timestampToken = (raw.match(/(?<!\d)(?:1[3-9]\d{8}|2\d{9}|1[3-9]\d{11}|2\d{12})(?!\d)/) || [])[0];
+    const timestampTokens = [...raw.matchAll(/(?<!\d)(?:1[3-9]\d{8}|2\d{9}|1[3-9]\d{11}|2\d{12})(?!\d)/g)];
     let timestamp = null, date = null, time = null;
-    if (timestampToken) {
-      const n = Number(timestampToken);
-      const ms = timestampToken.length === 13 ? n : n * 1000;
+    for (const match of timestampTokens) {
+      const token = match[0], n = Number(token);
+      const ms = token.length === 13 ? n : n * 1000;
       const d = new Date(ms);
-      if (Number.isFinite(d.getTime()) && d.getUTCFullYear() >= 2010 && d.getUTCFullYear() <= 2100) {
-        timestamp = Math.floor(ms / 1000);
-        const parts = new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit',
-          day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-        }).formatToParts(d);
-        const part = type => (parts.find(p => p.type === type) || {}).value || '';
-        date = part('year') + '-' + part('month') + '-' + part('day');
-        time = normalizeTime(part('hour'), part('minute'));
-      }
+      // VKN/istasyon kodları da 10 haneli olabilir. Yalnız gerçekçi fiş
+      // tarihine denk gelen Unix zamanını kabul et (diğer sayısal kodları ele).
+      if (!Number.isFinite(d.getTime()) || d.getUTCFullYear() < 2010 || d.getUTCFullYear() > new Date().getFullYear() + 2) continue;
+      timestamp = Math.floor(ms / 1000);
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit',
+        day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(d);
+      const part = type => (parts.find(p => p.type === type) || {}).value || '';
+      date = part('year') + '-' + part('month') + '-' + part('day');
+      time = normalizeTime(part('hour'), part('minute'));
+      break;
     }
     const fuelIndex = tokens.findIndex(t => /^(?:MOTOR[Iİ]N|D[Iİ]ZEL|BENZ[Iİ]N|GASOL[Iİ]NE|LPG|OTOGAZ)$/i.test(trUpper(t)));
     let fuelType = null;
