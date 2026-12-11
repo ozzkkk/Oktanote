@@ -414,6 +414,20 @@ const sampleOcrEyhen = ocrApi.parseReceipt([
   'NAKIT *4.309,74'
 ].join('\n'));
 ok('OCR preserves correct Eyhen numeric values despite rounded-price arithmetic', sampleOcrEyhen.fields.liters.value === 84.15 && sampleOcrEyhen.fields.price.value === 51.22 && sampleOcrEyhen.fields.total.value === 4309.74);
+const sampleOcrWrongTotal = ocrApi.parseReceipt([
+  '29,900 LT X 5,520',
+  'ultra motorin %18 *165,05',
+  'TOPLAM *165,65',
+  'NAKIT *165,05'
+].join('\n'));
+ok('OCR prefers the product-line total when another printed total is misread', sampleOcrWrongTotal.fields.total.value === 165.05);
+ok('OCR keeps the repeated printed 165.05 receipt total when one total line is misread', sampleOcrWrongTotal.fields.total.value === 165.05);
+const sampleOcrOnlyWrongTotal = ocrApi.parseReceipt([
+  '29,900 LT X 5,520',
+  'TOPLAM *165,65'
+].join('\n'));
+ok('OCR does not mark an isolated 60-kurus total mismatch as verified', sampleOcrOnlyWrongTotal.consistent === false && sampleOcrOnlyWrongTotal.fields.total.verified !== true);
+
 const sampleOcrOpet = ocrApi.parseReceipt([
   '21-03-2020 13:57',
   '29,900 LT X 5,520',
