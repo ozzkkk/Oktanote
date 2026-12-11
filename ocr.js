@@ -464,7 +464,14 @@
         const old = parsed.fields.total;
         const cropConfidence = Math.round(rr && rr.conf || 0);
         const pairTotal = parsed.fields.liters && parsed.fields.price ? parsed.fields.liters.value * parsed.fields.price.value : null;
-        if (val != null && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
+        const oldMatchesPair = old && !old.computed && pairTotal != null &&
+          amountsMatchToCent(parsed.fields.liters.value, parsed.fields.price.value, old.value);
+        const cropMatchesPair = val != null && pairTotal != null &&
+          amountsMatchToCent(parsed.fields.liters.value, parsed.fields.price.value, val);
+        // Metin OCR'ı matematikle kuruş hassasiyetinde uyuşuyorsa, uyuşmayan
+        // tek bir kırpma okuması daha yüksek güven puanıyla onu ezemez.
+        const cropConflictsWithTrustedText = oldMatchesPair && !cropMatchesPair;
+        if (val != null && !cropConflictsWithTrustedText && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
           parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
@@ -530,13 +537,20 @@
   /* Adayları çapraz doğrulayarak en tutarlı üçlüyü seçer:
    * litre × birim fiyat ≈ toplam
    */
+  function amountsMatchToCent(liters, price, total) {
+    if (![liters, price, total].every(v => Number.isFinite(Number(v)))) return false;
+    return Math.round(Number(liters) * Number(price) * 100) === Math.round(Number(total) * 100);
+  }
+
   function chooseConsistent(liters, prices, totals) {
     let best = null;
     const L = liters.slice(0, 8), P = prices.slice(0, 8), T = totals.slice(0, 8);
     for (const l of L) for (const p of P) for (const t of T) {
       const expected = l.value * p.value;
       const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
-      if (rel > 0.03) continue;
+      // Fişteki litre × birim fiyat, toplamla kuruş hassasiyetinde uyuşmalı.
+      // Yüzdesel tolerans 165,05 yerine 165,65 gibi yanlış okumaları kabul ediyordu.
+      if (!amountsMatchToCent(l.value, p.value, t.value)) continue;
       const score = rel * 100 + (l.priority + p.priority + t.priority) * 0.5 - Math.min(5, t.votes || 1) * 0.25;
       if (!best || score < best.score) best = { l, p, t, score, rel };
     }
@@ -675,13 +689,12 @@
 
     // En tutarlı (L, P, T) üçlüsünü bul: çarpım toplamı doğrulamalı ve oy yüksek olmalı
     let best = null;
-    const tol = 0.03;
     for (const l of L.slice(0, 4)) {
       for (const p of P.slice(0, 4)) {
         for (const t of T.slice(0, 4)) {
           const expected = l.value * p.value;
           const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
-          if (rel > tol) continue;
+          if (!amountsMatchToCent(l.value, p.value, t.value)) continue;
           // Düşük hata + yüksek oy = iyi; tam eşleşme bonus alır
           const score = (l.votes + p.votes + t.votes) + Math.min(5, t.votes || 1) * 0.5 - rel * 8;
           if (!best || score > best.score) best = { l, p, t, score, rel };
