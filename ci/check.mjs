@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.18'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.18'/.test(sw));
+ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.19'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.19'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -516,6 +516,24 @@ const candidatePoolReceipt = ocrApi.mergeResults([
 ]);
 ok('OCR merge can recover the correct litre from an unselected pass candidate', candidatePoolReceipt.fields.liters.value === 30.69 && candidatePoolReceipt.fields.total.value === 1330);
 
+
+const sampleOpetPhotoText = [
+  '06-04-2024 15:31',
+  '30,690 LT X 43,33',
+  'Ultra Force Motorin %20 *1.330,00',
+  'TOPLAM *1.330,00',
+  'K.KARTI/B.KARTI *1.330,00',
+  'TOPKDV *221,67'
+];
+const photoReceiptParsed = ocrApi.parseReceipt(sampleOpetPhotoText.join('\\n'));
+const photoTotalEvidence = ocrApi.countPrintedTotalEvidence(sampleOpetPhotoText, 1330);
+ok('Opet receipt fixture identifies three independent printed total locations', photoTotalEvidence.length === 3 && photoTotalEvidence.includes('product') && photoTotalEvidence.includes('total') && photoTotalEvidence.includes('payment'));
+const photoEvidenceResult = { fields: { total: { value: 1330, confidence: 51 } }, lines: sampleOpetPhotoText };
+ocrApi.applyPrintedTotalEvidence(photoEvidenceResult);
+ok('repeated printed Opet total raises confidence conservatively and marks corroborated', photoEvidenceResult.fields.total.confidence === 85 && photoEvidenceResult.fields.total.verified === true);
+ok('VAT line is not counted as a printed total confirmation', !ocrApi.countPrintedTotalEvidence(['TOPKDV *221,67'], 221.67).includes('total'));
+ok('same OCR confidence gains only bounded support from pass consensus', ocrApi.fieldConfidence({ confidence: 58 }, 4, 5) === 70);
+ok('Opet photo receipt text parses 30.690 L, 43.33 TL/L and 1,330 TL', photoReceiptParsed.fields.liters.value === 30.69 && photoReceiptParsed.fields.price.value === 43.33 && photoReceiptParsed.fields.total.value === 1330);
 
 const comboVerifiedPrice = { value: 43.33, verified: true, sourceType: 'qty-price-line' };
 ok('high-confidence numeric crop can replace a combination-verified full-image price', ocrApi.shouldReplaceNumericWithCrop(comboVerifiedPrice, 82));
