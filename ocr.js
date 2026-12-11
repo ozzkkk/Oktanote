@@ -888,6 +888,82 @@
     };
   }
 
+  // Opet ve uyumlu istasyon fişlerindeki QR verisini metin OCR'ından bağımsız çöz.
+  // Örnek payload: "2900675919 1712406704 166 MOTORIN 30,690"
+  function parseReceiptQrPayload(payload) {
+    const raw = String(payload || '').trim();
+    if (!raw) return null;
+    const tokens = raw.split(/[|;\\s]+/).filter(Boolean);
+    const timestampToken = (raw.match(/(?<!\\d)(?:1[3-9]\\d{8}|2\\d{9}|1[3-9]\\d{11}|2\\d{12})(?!\\d)/) || [])[0];
+    let timestamp = null, date = null, time = null;
+    if (timestampToken) {
+      const n = Number(timestampToken);
+      const ms = timestampToken.length === 13 ? n : n * 1000;
+      const d = new Date(ms);
+      if (Number.isFinite(d.getTime()) && d.getUTCFullYear() >= 2010 && d.getUTCFullYear() <= 2100) {
+        timestamp = Math.floor(ms / 1000);
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit',
+          day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(d);
+        const part = type => (parts.find(p => p.type === type) || {}).value || '';
+        date = part('year') + '-' + part('month') + '-' + part('day');
+        time = normalizeTime(part('hour'), part('minute'));
+      }
+    }
+    const fuelIndex = tokens.findIndex(t => /^(?:MOTOR[Iİ]N|D[Iİ]ZEL|BENZ[Iİ]N|GASOL[Iİ]NE|LPG|OTOGAZ)$/i.test(trUpper(t)));
+    let fuelType = null;
+    if (fuelIndex >= 0) {
+      const token = trUpper(tokens[fuelIndex]);
+      fuelType = /MOTOR[Iİ]N|D[Iİ]ZEL/.test(token) ? 'Motorin (Dizel)'
+        : /LPG|OTOGAZ/.test(token) ? 'LPG' : 'Benzin';
+    }
+    let liters = null;
+    if (fuelIndex >= 0) {
+      const volumeToken = tokens.slice(fuelIndex + 1).find(t => /^\\d{1,4}[,.]\\d{1,3}$/.test(t));
+      if (volumeToken) {
+        const n = parseTrNumber(volumeToken);
+        if (Number.isFinite(n) && n >= 0.5 && n <= 1500) liters = +n.toFixed(3);
+      }
+    }
+    if (!timestamp && !fuelType && liters == null) return null;
+    return { raw, timestamp, date, time, fuelType, liters };
+  }
+
+  async function decodeReceiptQr(file) {
+    try {
+      if (typeof window.BarcodeDetector !== 'function') return null;
+      const supported = await window.BarcodeDetector.getSupportedFormats();
+      if (!supported.includes('qr_code')) return null;
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const bitmap = await loadBitmap(file);
+      try {
+        const codes = await detector.detect(bitmap);
+        const code = (codes || []).find(x => x && x.rawValue);
+        return code ? parseReceiptQrPayload(code.rawValue) : null;
+      } finally { if (bitmap && bitmap.close) bitmap.close(); }
+    } catch (e) {
+      console.warn('Fiş karekodu okunamadı; metin OCR ile devam ediliyor:', e);
+      return null;
+    }
+  }
+
+  function applyReceiptQr(result, qr) {
+    if (!result || !result.fields || !qr) return result;
+    const f = result.fields;
+    const source = 'Karekod doğrulaması';
+    const trusted = { source, sourceType: 'qr-code', verified: true, confidence: 100 };
+    if (qr.liters != null) f.liters = Object.assign({ value: qr.liters }, trusted);
+    if (qr.fuelType) f.fuelType = Object.assign({ value: qr.fuelType }, trusted);
+    if (qr.date) f.date = Object.assign({ value: qr.date, datePriority: 0 }, trusted);
+    if (qr.time) f.time = Object.assign({ value: qr.time, raw: qr.time }, trusted);
+    result.qrDetected = true;
+    result.qrPayload = qr.raw;
+    result.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => f[k]).length;
+    result.raw = (result.raw ? result.raw + '\\n\\n' : '') + '--- Karekod verisi ---\\n' + qr.raw;
+    return result;
+  }
+
   function parseReceipt(text) {
     const raw = String(text || '');
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1341,6 +1417,8 @@
     if (state.busy) throw new Error('Devam eden bir tarama var.');
     state.busy = true;
     try {
+      setProgress('Fiş karekodu kontrol ediliyor', 3);
+      const qrData = await decodeReceiptQr(file);
       const worker = await ensureWorker();
       const pre = (window.YakitOCR && window.YakitOCR.preprocessImage) || preprocessImage;
       const passes = [];
@@ -1440,6 +1518,8 @@
       const merged = passes.length > 1 ? mergeResults(passes) : p1;
       reconcileNumeric(merged.fields);
       attachFieldConfidence(merged.fields, merged.passes || passes.length);
+      applyReceiptQr(merged, qrData);
+      // QR ile gelen basılı hacim ve zaman alanları, OCR oylamasından sonra uygulanır.
       merged.correctedCount = ['liters', 'price', 'total'].filter(k => merged.fields[k] && merged.fields[k].corrected).length;
       merged.passes = passes.length;
       state.lastResult = merged;
@@ -1744,7 +1824,7 @@
 
   window.YakitOCR = {
     mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop,
-    parseReceipt, parseTrNumber, parseTrNumberCandidates, extractDate,
+    parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
