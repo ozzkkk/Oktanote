@@ -204,6 +204,12 @@
       pwaSettingsExpanded
         ? '<div class="px-4 py-3 bg-slate-50 border-t border-slate-100 space-y-3">' +
             '<div class="flex items-center justify-between gap-2"><span class="text-[12px] font-semibold text-slate-700">Çevrimdışı durum</span><span id="pwa-sw-status" class="text-[10px] font-semibold text-slate-500">Kontrol ediliyor…</span></div>' +
+            '<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-2">' +
+              '<div class="flex items-center justify-between gap-2 text-[11px]"><span class="text-slate-500">Uygulama kodu</span><b id="pwa-app-version" class="text-slate-800">Kontrol ediliyor…</b></div>' +
+              '<div class="flex items-center justify-between gap-2 text-[11px]"><span class="text-slate-500">Etkin Service Worker</span><b id="pwa-worker-version" class="text-slate-800">Kontrol ediliyor…</b></div>' +
+              '<div id="pwa-version-result" class="text-[11px] text-slate-500">Sürüm eşleşmesi denetleniyor…</div>' +
+              '<button type="button" id="pwa-version-refresh-btn" class="w-full rounded-lg border border-slate-200 py-2 text-[11px] font-semibold text-slate-700">Sürüm bilgisini doğrula</button>' +
+            '</div>' +
             '<div id="pwa-cache-status" class="text-[11px] text-slate-400">Önbellek durumu okunuyor…</div>' +
             '<div class="flex items-center justify-between bg-white rounded-lg border border-slate-200 px-3 py-2"><span class="text-[11px] font-semibold text-slate-600">OCR motoru (çevrimdışı fiş okuma)</span><span id="ocr-cache-status" class="text-[10px] font-semibold text-slate-400">Kontrol ediliyor…</span></div>' +
             '<button type="button" id="ocr-precache-btn" class="w-full bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-xl text-[12px] font-semibold">OCR dosyalarını indir (~5,6 MB)</button>' +
@@ -224,6 +230,7 @@
     refreshLocalBackups();
     if (activeGroup === 'Uygulama hakkında' && pwaSettingsExpanded && window.YakitPWA) {
       window.YakitPWA.refreshStatus();
+      window.YakitPWA.refreshVersionStatus();
       window.YakitPWA.refreshOcrStatus();
     }
   }
@@ -557,6 +564,7 @@
         render();
         if (pwaSettingsExpanded && window.YakitPWA) {
           window.YakitPWA.refreshStatus();
+          window.YakitPWA.refreshVersionStatus();
           window.YakitPWA.refreshOcrStatus();
         }
         break;
