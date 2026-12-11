@@ -218,7 +218,7 @@
     { value: 'LPG', re: /\bLPG\b|OTOGAZ|AUTOGAS|PROPAN|PROPANE/ },
     { value: 'Motorin (Dizel)', re: /MOTOR[Iİ]N|MOTORIN|D[Iİ]ZEL|DIZEL|DIESEL|EURODI|EUROD[Iİ]|EXCELLIUM|OPT[Iİ]MUM|V-?MAX/ },
     { value: 'Kurşunsuz 97/98', re: /(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|S[UÜ]PER|OKTAN|RON)\s*(?:97|98)|97\s*\/\s*98|S[UÜ]PER\s*PLUS/ },
-    { value: 'Kurşunsuz 95', re: /ULTRA\s*FORCE\s*95|(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|SUPER|OKTAN|RON)\\s*95|95\\s*OKT(?:AN)?|RON\\s*95|EURO\\s*SUPER|K\\s*[B6]NZ|KBENZ|6NZ|BNZ\\s*95|\\bBENZ[Iİ]N\\b|\\bKURSUNSUZ\\b|\\bKURŞUNSUZ\\b/ }
+    { value: 'Kurşunsuz 95', re: /ULTRA\s*FORCE\s*95|(?:KURSUNSUZ|KURŞUNSUZ|BENZ[Iİ]N|GASOLINE|UNLEADED|SUPER|OKTAN|RON)\s*95|95\s*OKT(?:AN)?|RON\s*95|EURO\s*SUPER|K\s*[B6]NZ|KBENZ|6NZ|BNZ\s*95|\bBENZ[Iİ]N\b|\bKURSUNSUZ\b|\bKURŞUNSUZ\b/ },
   ];
   function extractFuelType(lines) {
     let best = null;
@@ -406,15 +406,10 @@
   }
 
   function reconcileNumeric(fields) {
-    const L = fields.liters && fields.liters.value, P = fields.price && fields.price.value, T = fields.total && fields.total.value;
-    if (fields.total && fields.total.computed) return;
-    const pick = pickReconcile(L, P, T);
-    if (!pick) return;
-    if (pick.field === 'L') {
-      fields.liters = { value: pick.value, source: `Toplam ÷ birim fiyat ile düzeltildi (${String(L).replace('.', ',')} → ${String(pick.value).replace('.', ',')})`, verified: true, corrected: true, ocrValue: L };
-    } else {
-      fields.price = { value: pick.value, source: `Toplam ÷ litre ile düzeltildi (${String(P).replace('.', ',')} → ${String(pick.value).replace('.', ',')})`, verified: true, corrected: true, ocrValue: P };
-    }
+    // Çapraz hesap yalnızca tutarlılığı denetler; fişte basılı litre/fiyatı
+    // veya toplamı sessizce değiştirmez. Yanlış okunan toplam, doğru birim
+    // fiyatı (ya da litreyi) matematiksel olarak "düzeltmemelidir".
+    return fields;
   }
 
 
@@ -469,8 +464,7 @@
         const old = parsed.fields.total;
         const cropConfidence = Math.round(rr && rr.conf || 0);
         const pairTotal = parsed.fields.liters && parsed.fields.price ? parsed.fields.liters.value * parsed.fields.price.value : null;
-        const agreesWithPair = pairTotal == null || (val != null && Math.abs(pairTotal - val) / Math.max(val, 1) <= 0.03);
-        if (val != null && ((old && old.computed) || agreesWithPair) && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
+        if (val != null && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
           parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
@@ -485,11 +479,11 @@
           const cropConfidence = Math.round(rr.conf || 0);
           if (qp.liters && shouldReplaceWithCrop(parsed.fields.liters, cropConfidence)) {
             const old = parsed.fields.liters;
-            parsed.fields.liters = { value: +qp.liters.value.toFixed(2), source: `Litre bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.liters.value.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
+            parsed.fields.liters = { value: +qp.liters.value.toFixed(3), source: `Litre bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.liters.value.toFixed(3) ? { corrected: true, ocrValue: old.value } : {}) };
           }
           if (qp.price && shouldReplaceWithCrop(parsed.fields.price, cropConfidence)) {
             const old = parsed.fields.price;
-            parsed.fields.price = { value: +qp.price.value.toFixed(2), source: `Fiyat bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.price.value.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
+            parsed.fields.price = { value: +qp.price.value.toFixed(3), source: `Fiyat bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.price.value.toFixed(3) ? { corrected: true, ocrValue: old.value } : {}) };
           }
           recount(parsed);
         }
@@ -518,7 +512,7 @@
     if (!totals.length) return totals;
     const groups = [];
     for (const t of totals) {
-      const g = groups.find(g => Math.abs(g.value - t.value) / Math.max(g.value, 1) <= 0.005);
+      const g = groups.find(g => Math.round(g.value * 100) === Math.round(t.value * 100));
       if (g) { g.items.push(t); g.votes += 1; g.bestPri = Math.min(g.bestPri, t.priority); }
       else groups.push({ value: t.value, items: [t], votes: 1, bestPri: t.priority });
     }
@@ -543,7 +537,7 @@
       const expected = l.value * p.value;
       const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
       if (rel > 0.03) continue;
-      const score = rel * 100 + (l.priority + p.priority + t.priority) * 0.5;
+      const score = rel * 100 + (l.priority + p.priority + t.priority) * 0.5 - Math.min(5, t.votes || 1) * 0.25;
       if (!best || score < best.score) best = { l, p, t, score, rel };
     }
     return best;
@@ -689,7 +683,7 @@
           const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
           if (rel > tol) continue;
           // Düşük hata + yüksek oy = iyi; tam eşleşme bonus alır
-          const score = (l.votes + p.votes + t.votes) * (1 - rel * 8);
+          const score = (l.votes + p.votes + t.votes) + Math.min(5, t.votes || 1) * 0.5 - rel * 8;
           if (!best || score > best.score) best = { l, p, t, score, rel };
         }
       }
@@ -834,8 +828,8 @@
     const T = combo ? combo.t : pick(totals);
 
     const fields = {
-      liters: L ? { value: +L.value.toFixed(2), source: L.text, verified: !!combo } : null,
-      price: P ? { value: +P.value.toFixed(2), source: P.text, verified: !!combo } : null,
+      liters: L ? { value: +L.value.toFixed(3), source: L.text, sourceType: L === qtyPrice.liters ? 'qty-price-line' : 'ocr-candidate', verified: !!combo } : null,
+      price: P ? { value: +P.value.toFixed(3), source: P.text, sourceType: P === qtyPrice.price ? 'qty-price-line' : 'ocr-candidate', verified: !!combo } : null,
       total: T ? { value: +T.value.toFixed(2), source: T.text, verified: !!combo } : null,
       date: date ? { value: date.key, source: date.repaired ? `OCR "${date.raw}" okudu; yıl onarıldı` : date.raw, verified: date.priority === 0 && !date.repaired, repaired: !!date.repaired, dirty: date.dirty || 0, datePriority: date.priority } : null,
       fuelType: fuelType ? { value: fuelType.value, source: fuelType.source, verified: fuelType.verified } : null,
@@ -867,17 +861,7 @@
       };
     }
 
-    // İnce ayar: OCR tek haneyi yanlış okuduysa (81,60 → 81,69) çapraz hesapla düzelt.
-    // Toplam ve litre genellikle daha uzun/doğrulanabilir alanlardır.
-    if (fields.liters && fields.price && fields.total && !fields.total.computed) {
-      const L = fields.liters.value, P = fields.price.value, T = fields.total.value;
-      const pick = pickReconcile(L, P, T);
-      if (pick && pick.field === 'L') {
-        fields.liters = { value: pick.value, source: `OCR "${String(L).replace('.', ',')}" okudu; toplam ÷ birim fiyat ile düzeltildi`, verified: true, corrected: true, ocrValue: L };
-      } else if (pick && pick.field === 'P') {
-        fields.price = { value: pick.value, source: `OCR "${String(P).replace('.', ',')}" okudu; toplam ÷ litre ile düzeltildi`, verified: true, corrected: true, ocrValue: P };
-      }
-    }
+    // Çapraz hesap yalnızca tutarlılığı kontrol eder; basılı alanları değiştirmez.
 
     const foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => fields[k]).length;
     const correctedCount = ['liters', 'price', 'total'].filter(k => fields[k] && fields[k].corrected).length;
