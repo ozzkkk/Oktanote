@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.17'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.17'/.test(sw));
+ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.18'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.18'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -515,6 +515,13 @@ const candidatePoolReceipt = ocrApi.mergeResults([
   { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } }
 ]);
 ok('OCR merge can recover the correct litre from an unselected pass candidate', candidatePoolReceipt.fields.liters.value === 30.69 && candidatePoolReceipt.fields.total.value === 1330);
+
+
+const comboVerifiedPrice = { value: 43.33, verified: true, sourceType: 'qty-price-line' };
+ok('high-confidence numeric crop can replace a combination-verified full-image price', ocrApi.shouldReplaceNumericWithCrop(comboVerifiedPrice, 82));
+ok('low-confidence numeric crop cannot replace a combination-verified price', !ocrApi.shouldReplaceNumericWithCrop(comboVerifiedPrice, 68));
+ok('QR-verified numeric values are protected from OCR crop replacement', !ocrApi.shouldReplaceNumericWithCrop({ value: 30.69, sourceType: 'qr-code', verified: true, confidence: 100 }, 99));
+ok('explicitly high-confidence numeric values require a stronger crop result', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 90 }, 82) && ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 70 }, 75));
 
 const protectedFields = { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } };
 ocrApi.reconcileNumeric(protectedFields);
