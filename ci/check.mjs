@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.14', /var APP_VERSION = '12\.9\.14'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.14'/.test(sw));
+ok('app version is explicitly bumped to 12.9.14', /var APP_VERSION = '12\.9\.15'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.15'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -492,7 +492,7 @@ ok('OCR does not turn a printed total fragment into a false date', !ocrApi.extra
 ok('OCR rejects malformed numeric date fragment 01.3309', !ocrApi.extractDate('01.3309'));
 ok('OCR does not interpret an unlabeled receipt code V:0100 as a date', !ocrApi.extractDate('V: 0100'));
 const opetQr = ocrApi.parseReceiptQrPayload('2900675919 1712406704 166 MOTORIN 30,690');
-ok('Opet QR extracts diesel fuel and 30.690 liters', opetQr && opetQr.fuelType === 'Motorin (Dizel)' && opetQr.liters === 30.69);
+ok('Opet QR extracts diesel fuel and 30.690 liters', opetQr && opetQr.fuelType === 'Motorin (Dizel)' && opetQr.liters === 30.69 && opetQr.litersText === '30,690');
 ok('Opet QR timestamp converts to Turkish receipt date and time', opetQr && opetQr.date === '2024-04-06' && opetQr.time === '15:31');
 const qrOverride = ocrApi.applyReceiptQr({ fields: { liters: { value: 20.6 }, date: { value: '2000-01-02' }, time: null, fuelType: null, price: { value: 43.33 }, total: { value: 1330 } } }, opetQr);
 ok('QR data overrides weak OCR fields but leaves price and total to OCR', qrOverride.fields.liters.value === 30.69 && qrOverride.fields.date.value === '2024-04-06' && qrOverride.fields.time.value === '15:31' && qrOverride.fields.fuelType.value === 'Motorin (Dizel)' && qrOverride.fields.price.value === 43.33 && qrOverride.fields.total.value === 1330);
