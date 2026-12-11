@@ -399,6 +399,12 @@ const sampleOcrSafak = ocrApi.parseReceipt([
   'NAKIT *2.663,80'
 ].join('\\n'));
 ok('OCR keeps 3-decimal litre precision from quantity-price row', sampleOcrSafak.fields.liters && sampleOcrSafak.fields.liters.value === 35.05);
+
+const precisionReceipt = ocrApi.parseReceipt([
+  '34,567 LT X 43,400',
+  'TOPLAM *1.500,00'
+].join('\\n'));
+ok('OCR retains three decimal places when the receipt prints them', precisionReceipt.fields.liters.value === 34.567 && precisionReceipt.fields.price.value === 43.4);
 ok('OCR reads fuel and printed total from Safak receipt', sampleOcrSafak.fields.fuelType && sampleOcrSafak.fields.fuelType.value === 'Kurşunsuz 95' && sampleOcrSafak.fields.total && sampleOcrSafak.fields.total.value === 2663.8);
 const sampleOcrEyhen = ocrApi.parseReceipt([
   '11-07-2025 01:09',
