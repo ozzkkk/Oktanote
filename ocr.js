@@ -455,6 +455,20 @@
     return newConfidence >= Math.max(55, oldConfidence + 5);
   }
 
+  // Sayısal alanlarda ilk tam-fiș geçişinin "verified" işareti matematiksel
+  // kombinasyon seçiminden gelebilir; bu, rakamların görüntüden kesin okunduğu
+  // anlamına gelmez. Bu yüzden yüksek güvenli hedefli kırpma, yalnız bu türetilmiş
+  // doğrulamayı aşabilir. Karekoddan gelen değerler asla OCR kırpmasıyla ezilmez.
+  function shouldReplaceNumericWithCrop(oldField, newConfidence) {
+    if (!oldField) return true;
+    if (oldField.sourceType === 'qr-code') return false;
+    if (oldField.computed) return true;
+    if (Number.isFinite(oldField.confidence)) {
+      return newConfidence >= Math.max(75, oldField.confidence + 3);
+    }
+    return newConfidence >= 75;
+  }
+
   function recount(parsed) {
     parsed.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => parsed.fields[k]).length;
   }
@@ -494,7 +508,7 @@
         // Metin OCR'ı matematikle kuruş hassasiyetinde uyuşuyorsa, uyuşmayan
         // tek bir kırpma okuması daha yüksek güven puanıyla onu ezemez.
         const cropConflictsWithTrustedText = oldMatchesPair && !cropMatchesPair;
-        if (val != null && !cropConflictsWithTrustedText && ((old && old.computed) || shouldReplaceWithCrop(old, cropConfidence))) {
+        if (val != null && !cropConflictsWithTrustedText && shouldReplaceNumericWithCrop(old, cropConfidence)) {
           parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
@@ -507,11 +521,11 @@
         if (rr) {
           const qp = extractQtyPrice([rr.text]);
           const cropConfidence = Math.round(rr.conf || 0);
-          if (qp.liters && shouldReplaceWithCrop(parsed.fields.liters, cropConfidence)) {
+          if (qp.liters && shouldReplaceNumericWithCrop(parsed.fields.liters, cropConfidence)) {
             const old = parsed.fields.liters;
             parsed.fields.liters = { value: +qp.liters.value.toFixed(3), source: `Litre bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.liters.value.toFixed(3) ? { corrected: true, ocrValue: old.value } : {}) };
           }
-          if (qp.price && shouldReplaceWithCrop(parsed.fields.price, cropConfidence)) {
+          if (qp.price && shouldReplaceNumericWithCrop(parsed.fields.price, cropConfidence)) {
             const old = parsed.fields.price;
             parsed.fields.price = { value: +qp.price.value.toFixed(3), source: `Fiyat bölgesi yeniden okundu: ${rr.text}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, ...(old && old.value !== +qp.price.value.toFixed(3) ? { corrected: true, ocrValue: old.value } : {}) };
           }
@@ -1836,7 +1850,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop,
+    mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
