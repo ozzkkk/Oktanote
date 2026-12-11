@@ -239,7 +239,7 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.16', /var APP_VERSION = '12\.9\.19'/.test(settings));
+ok('app version is explicitly bumped to 12.9.19', /var APP_VERSION = '12\.9\.19'/.test(settings));
 ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.19'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
@@ -525,7 +525,7 @@ const sampleOpetPhotoText = [
   'K.KARTI/B.KARTI *1.330,00',
   'TOPKDV *221,67'
 ];
-const photoReceiptParsed = ocrApi.parseReceipt(sampleOpetPhotoText.join('\\n'));
+const photoReceiptParsed = ocrApi.parseReceipt(sampleOpetPhotoText.join('\n'));
 const photoTotalEvidence = ocrApi.countPrintedTotalEvidence(sampleOpetPhotoText, 1330);
 ok('Opet receipt fixture identifies three independent printed total locations', photoTotalEvidence.length === 3 && photoTotalEvidence.includes('product') && photoTotalEvidence.includes('total') && photoTotalEvidence.includes('payment'));
 const photoEvidenceResult = { fields: { total: { value: 1330, confidence: 51 } }, lines: sampleOpetPhotoText };
