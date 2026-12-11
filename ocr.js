@@ -259,7 +259,10 @@
       const U = trUpper(line);
       const labeled = /SAAT|TIME|ZAMAN/.test(U);
       if (!labeled && (KDV_LINE.test(U) || /\bTOPLAM\b|\bNAK[Iİ]T\b|KART|\bLT\s*[X×*]|\bZ\s*NO\b|\bEKÜ\b|POMPA|TERM[Iİ]NAL|[İI]SYER[Iİ]|F[Iİ][SŞ]\s*NO|ONAY|KODU/.test(U))) return;
-      const hasDate = /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(U);
+      const dateMatch = U.match(/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/);
+      const hasDate = !!dateMatch;
+      const dateStart = dateMatch ? dateMatch.index : -1;
+      const dateEnd = dateMatch ? dateStart + dateMatch[0].length : -1;
       const pri = labeled ? 0 : hasDate ? 1 : 2;
       let m; TIME_TOKEN.lastIndex = 0;
       while ((m = TIME_TOKEN.exec(U)) !== null) {
@@ -273,6 +276,9 @@
       if (hasDate) {
         const compact = /(^|[^0-9])([01][0-9]|2[0-3])([0-5][0-9])(?=$|[^0-9])/g;
         while ((m = compact.exec(U)) !== null) {
+          // YYYY içindeki son dört rakam (örn. 2024) saat gibi görünse de
+          // tarih aralığının içindeyse aday olarak değerlendirme.
+          if (m.index >= dateStart && m.index < dateEnd) continue;
           const val = normalizeTime(m[2], m[3]);
           if (val) out.push({ value: val, source: line.trim(), raw: m[0].trim(), priority: pri, line: idx, verified: false });
         }
