@@ -206,8 +206,10 @@
       const re3 = new RegExp(D + SP + '([0-9]{4,6})\\b', 'g');
       while ((m = re3.exec(U))) {
         const tail = m[2];
+        // Dört haneli kuyruk (örn. "V:0100") fiş numarası/kod olabilir.
+        // Ayraçsız GGAAyyyy biçimi yalnızca açıkça tarih etiketli satırda kabul edilir.
         if (tail.length === 6) push(tail.slice(2), tail.slice(0, 2), m[1], m[0], pri);
-        else if (tail.length === 4) push('20' + tail.slice(2), tail.slice(0, 2), m[1], m[0], pri + 1);
+        else if (tail.length === 4 && labeled) push('20' + tail.slice(2), tail.slice(0, 2), m[1], m[0], pri + 1);
       }
     });
     // etiketli > etiketsiz, onarılmamış > onarılmış
