@@ -1034,6 +1034,16 @@
     return result;
   }
 
+  // QR doğrulaması OCR'ın seçtiği litreyi değiştirebilir. Bu nedenle
+  // litre × fiyat × basılı toplam tutarlılığını QR alanları uygulandıktan
+  // sonra yeniden hesapla; eski OCR üçlüsünün tutarsızlık bayrağını taşıma.
+  function refreshNumericConsistency(result) {
+    const f = result && result.fields;
+    if (!f || !f.liters || !f.price || !f.total || f.total.computed) return result;
+    result.consistent = amountsMatchToCent(f.liters.value, f.price.value, f.total.value);
+    return result;
+  }
+
   function parseReceipt(text) {
     const raw = String(text || '');
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1590,6 +1600,7 @@
       attachFieldConfidence(merged.fields, merged.passes || passes.length);
       applyPrintedTotalEvidence(merged);
       applyReceiptQr(merged, qrData);
+      refreshNumericConsistency(merged);
       // QR ile gelen basılı hacim ve zaman alanları, OCR oylamasından sonra uygulanır.
       merged.correctedCount = ['liters', 'price', 'total'].filter(k => merged.fields[k] && merged.fields[k].corrected).length;
       merged.passes = passes.length;
@@ -1898,7 +1909,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
+    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
