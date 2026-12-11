@@ -740,7 +740,10 @@
     let best = null;
     for (const l of L.slice(0, 4)) {
       for (const p of P.slice(0, 4)) {
-        for (const t of T.slice(0, 4)) {
+        // Toplam adayları içinde matematikle eşleşen tek doğru değer,
+        // OCR oy sıralamasında ilk dört dışında kalabilir. Hiçbir toplam
+        // adayını sırf oy sırası nedeniyle doğrulama dışı bırakma.
+        for (const t of T) {
           const expected = l.value * p.value;
           const rel = Math.abs(expected - t.value) / Math.max(t.value, 1);
           if (!amountsMatchToCent(l.value, p.value, t.value)) continue;
