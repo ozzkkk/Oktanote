@@ -357,7 +357,7 @@
   // Delegate events so the controls work even when created after DOMContentLoaded.
   document.addEventListener('click', (event) => {
     const target = event.target && event.target.closest
-      ? event.target.closest('#pwa-install-btn, #pwa-update-btn, #pwa-check-btn, #ocr-precache-btn')
+      ? event.target.closest('#pwa-install-btn, #pwa-update-btn, #pwa-check-btn, #pwa-version-refresh-btn, #ocr-precache-btn')
       : null;
     if (!target) return;
     if (target.id === 'pwa-install-btn') promptInstall();
