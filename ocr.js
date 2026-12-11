@@ -694,16 +694,36 @@
     // Alan başına adayları topla (değer → oy sayısı + en iyi kaynak)
     function gather(key) {
       const map = new Map();
-      valid.forEach((r, ri) => {
-        const f = r.fields && r.fields[key];
+      function add(f, ri, weight, candidateOnly) {
         if (!f || f.value == null) return;
-        // Hesaplanmış değerler gerçek OCR okumasından daha az güvenilir
-        const weight = f.computed ? 0.4 : (f.corrected ? 0.9 : 1);
         const numeric = key === 'liters' || key === 'price' || key === 'total';
         const k = numeric ? Number(f.value).toFixed(key === 'total' ? 2 : 3) : String(f.value);
         const prev = map.get(k);
-        if (prev) { prev.votes += weight; if (weight > prev.weight) { prev.field = f; prev.weight = weight; prev.pass = ri; } }
-        else map.set(k, { value: numeric ? Number(f.value) : f.value, field: f, votes: weight, weight, pass: ri });
+        if (prev) {
+          prev.votes += weight;
+          if (!candidateOnly && weight > prev.weight) { prev.field = f; prev.weight = weight; prev.pass = ri; }
+        } else {
+          map.set(k, { value: numeric ? Number(f.value) : f.value,
+            field: f, votes: weight, weight, pass: ri, candidateOnly: !!candidateOnly });
+        }
+      }
+      valid.forEach((r, ri) => {
+        const f = r.fields && r.fields[key];
+        if (f && f.value != null) {
+          // Hesaplanmış değerler gerçek OCR okumasından daha az güvenilir
+          const weight = f.computed ? 0.4 : (f.corrected ? 0.9 : 1);
+          add(f, ri, weight, false);
+        }
+        // Bir geçişte seçilmeyen adaylar diğer geçişteki doğru alanlarla
+        // çapraz doğrulanabilsin. Özellikle ödeme satırındaki toplam burada kaybolmamalı.
+        if (key === 'total') {
+          ((r.candidates && r.candidates.total) || []).forEach(value => {
+            const n = Number(value);
+            if (!Number.isFinite(n)) return;
+            add({ value: n, source: 'Diğer OCR geçişinde bulunan toplam adayı',
+              sourceType: 'ocr-alternative', verified: false }, ri, 0.5, true);
+          });
+        }
       });
       return [...map.values()].sort((a, b) => b.votes - a.votes);
     }
