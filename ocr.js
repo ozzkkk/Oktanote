@@ -174,8 +174,13 @@
         return v;
       };
       d = repairDay(d);
-      if (m < 1 || m > 12) { const mr = repairDay(m); if (mr >= 1 && mr <= 12) m = mr; }
+      // Ay alanı sayısal olarak 13–99 aralığındaysa başka bir rakama
+      // dönüştürme: ör. TOPLAM 1.330,00 içinden türeyen "01.3309"
+      // yanlışlıkla 01.03.2009 tarihine çevrilmemeli.
       if (m < 1 || m > 12 || d < 1 || d > 31) return;
+      // Ay/gün onarımı sonrasında takvimde gerçekten var olan tarihi doğrula.
+      const check = new Date(Date.UTC(yr.year, m - 1, d));
+      if (check.getUTCFullYear() !== yr.year || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return;
       const key = `${yr.year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const existing = out.find(o => o.key === key);
       if (existing) { existing.priority = Math.min(existing.priority, pri); existing.dirty = Math.min(existing.dirty, dirty); return; }
@@ -317,7 +322,7 @@
       const newConf = Number(rr && rr.data && rr.data.confidence) || 0;
       const oldSingle = old && /^\d:\d{2}$/.test(String(old.raw || old.value));
       if (!old || oldSingle || newConf >= oldConf + 5 || (t.value !== old.value && newConf > oldConf)) {
-        parsed.fields.time = { value: t.value, source: `Saat bölgesi yeniden okundu: ${t.value}`, verified: newConf >= 80, raw: t.raw, confidence: Math.round(newConf) };
+        parsed.fields.time = { value: t.value, source: `Saat bölgesi yeniden okundu: ${t.value}`, sourceType: 'time-crop', verified: newConf >= 80, raw: t.raw, confidence: Math.round(newConf) };
         parsed.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => parsed.fields[k]).length;
       }
     } catch (e) { console.warn('Saat doğrulama başarısız:', e); }
@@ -719,7 +724,12 @@
         const f = r.fields && r.fields[key];
         if (f && f.value != null) {
           // Hesaplanmış değerler gerçek OCR okumasından daha az güvenilir
-          const weight = f.computed ? 0.4 : (f.corrected ? 0.9 : 1);
+          // Saat bölgesinden hedefli kırpma ile yüksek güvenle okunan değer,
+          // tam fiş OCR'ındaki birkaç düşük güvenli hatalı okumadan üstün tutulur.
+          const verifiedTimeCrop = key === 'time' && f.sourceType === 'time-crop' &&
+            f.verified === true && Number(f.confidence) >= 80;
+          const weight = verifiedTimeCrop ? 6 + Math.min(1, Number(f.confidence) / 100) :
+            f.computed ? 0.4 : (f.corrected ? 0.9 : 1);
           add(f, ri, weight, false);
         }
         // Bir geçişte seçilmeyen adaylar diğer geçişteki doğru alanlarla
@@ -922,7 +932,7 @@
       total: T ? { value: +T.value.toFixed(2), source: T.text, verified: !!combo } : null,
       date: date ? { value: date.key, source: date.repaired ? `OCR "${date.raw}" okudu; yıl onarıldı` : date.raw, verified: date.priority === 0 && !date.repaired, repaired: !!date.repaired, dirty: date.dirty || 0, datePriority: date.priority } : null,
       fuelType: fuelType ? { value: fuelType.value, source: fuelType.source, verified: fuelType.verified } : null,
-      time: time ? { value: time.value, source: time.source, verified: time.verified, raw: time.raw } : null
+      time: time ? { value: time.value, source: time.source, verified: time.verified, raw: time.raw, timePriority: time.priority } : null
     };
 
     // Toplam yoksa litre×fiyattan hesapla (kullanıcıya "hesaplandı" olarak işaretlenir)
