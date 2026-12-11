@@ -438,6 +438,15 @@ const passProduct = ocrApi.parseReceipt([
 ].join('\n'));
 const mergedPayment = ocrApi.mergeResults([passPayment, passProduct]);
 ok('OCR merge retains a correct total candidate from a different pass', mergedPayment.fields.total.value === 165.05 && mergedPayment.consistent === true);
+const mergePassesWithLateCorrectTotal = [
+  { fields: { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } }, candidates: { total: [165.05] } },
+  ...[200, 201, 202, 203, 204, 205, 206, 207].map(v => ({
+    fields: { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } },
+    candidates: { total: [v] }
+  }))
+];
+const lateCorrectTotal = ocrApi.mergeResults(mergePassesWithLateCorrectTotal);
+ok('OCR checks totals beyond the four highest-vote candidates', lateCorrectTotal.fields.total.value === 165.05 && lateCorrectTotal.consistent === true);
 const sampleOcrPaymentLine = ocrApi.parseReceipt([
   '29,900 LT X 5,520',
   'ultra motorin %18 *165,65',
