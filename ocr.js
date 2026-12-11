@@ -480,7 +480,7 @@
     const target = Math.round(Number(totalValue) * 100);
     const roles = [
       ['product', line => FUEL_WORDS.test(trUpper(line)) && !KDV_LINE.test(trUpper(line))],
-      ['total', line => /\\b(?:TOPLAM|GENEL\\s*TOPLAM|TUTAR)\\b/i.test(trUpper(line))],
+      ['total', line => /\b(?:TOPLAM|GENEL\s*TOPLAM|TUTAR)\b/i.test(trUpper(line))],
       ['payment', line => /(?:NAK[Iİ]T|K[Iİ]T|KART[Iİ]?|KRED[Iİ])/.test(trUpper(line))]
     ];
     const found = [];
