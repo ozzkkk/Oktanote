@@ -496,7 +496,8 @@ ok('Opet QR extracts diesel fuel and 30.690 liters', opetQr && opetQr.fuelType =
 ok('Opet QR timestamp converts to Turkish receipt date and time', opetQr && opetQr.date === '2024-04-06' && opetQr.time === '15:31');
 const qrOverride = ocrApi.applyReceiptQr({ fields: { liters: { value: 20.6 }, date: { value: '2000-01-02' }, time: null, fuelType: null, price: { value: 43.33 }, total: { value: 1330 } } }, opetQr);
 ok('QR data overrides weak OCR fields but leaves price and total to OCR', qrOverride.fields.liters.value === 30.69 && qrOverride.fields.date.value === '2024-04-06' && qrOverride.fields.time.value === '15:31' && qrOverride.fields.fuelType.value === 'Motorin (Dizel)' && qrOverride.fields.price.value === 43.33 && qrOverride.fields.total.value === 1330);
-ok('OCR reads compact 1510 as 15:10 only on a date line', ocrApi.extractTime('06-04-2024 1510')?.value === '15:10');
+const compactTimeResult = ocrApi.extractTime('06-04-2024 1510');
+ok('OCR reads compact 1510 as 15:10 only on a date line', compactTimeResult?.value === '15:10', JSON.stringify(compactTimeResult));
 const cropTimeWins = ocrApi.mergeResults([
   { fields: { time: { value: '15:10', source: 'Fiş satırından okundu', verified: false } } },
   { fields: { time: { value: '13:10', source: 'Fiş satırından okundu', verified: false } } },
