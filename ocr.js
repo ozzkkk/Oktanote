@@ -967,6 +967,7 @@
     if (qr.time) f.time = Object.assign({ value: qr.time, raw: qr.time }, trusted);
     result.qrDetected = true;
     result.qrPayload = qr.raw;
+    result.qrVerifiedFields = ['liters', 'date', 'time', 'fuelType'].filter(k => !!f[k] && f[k].sourceType === 'qr-code').length;
     result.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => f[k]).length;
     result.raw = (result.raw ? result.raw + '\n\n' : '') + '--- Karekod verisi ---\n' + qr.raw;
     return result;
@@ -1594,10 +1595,14 @@
         ${f && f.source ? `<div class="text-[9px] text-slate-400 truncate" title="${escapeAttr(f.source)}">${escapeHtml(f.source)}</div>` : ''}
       </div>`;
   }
+  function formatReceiptAmount(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(value ?? '');
+  }
   function fieldRow(key, label, unit, step) {
     if (key === 'fuelType') return fuelFieldRow();
     const f = state.lastResult && state.lastResult.fields[key];
-    const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : (f.displayValue || String(f.value).replace('.', ','))) : '';
+    const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : key === 'total' ? formatReceiptAmount(f.value) : (f.displayValue || String(f.value).replace('.', ','))) : '';
     const confidenceBadge = f && Number.isFinite(f.confidence)
       ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : f.confidence >= 65 ? 'text-amber-700 bg-amber-50' : 'text-rose-700 bg-rose-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
       : '';
@@ -1630,7 +1635,7 @@
     const alts = state.lastResult && state.lastResult.alternatives && state.lastResult.alternatives[key];
     if (!alts || !alts.length) return '';
     const isEn = window.YakitI18n && window.YakitI18n.getLang() === 'en';
-    const fmt = v => (key === 'date' || key === 'time') ? String(v) : String(v).replace('.', ',');
+    const fmt = v => key === 'date' || key === 'time' ? String(v) : key === 'total' ? formatReceiptAmount(v) : String(v).replace('.', ',');
     const chips = alts.map(a =>
       `<button type="button" onclick="YakitOCR.pickAlternative('${key}','${escapeAttr(String(a.value))}')"
         class="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg px-2 py-1"
@@ -1671,9 +1676,9 @@
     const conf = $('ocr-confidence');
     if (conf) {
       const extra = parsed.correctedCount ? ` · ${parsed.correctedCount} alan çapraz hesapla düzeltildi` : '';
-      conf.textContent = parsed.confidence != null
-        ? `OCR güveni: %${parsed.confidence} · ${parsed.foundCount}/6 alan bulundu${parsed.consistent ? ' · tutarlar uyumlu' : ''}${extra}`
-        : `${parsed.foundCount}/6 alan bulundu${extra}`;
+      const confidenceText = parsed.confidence != null ? `Metin OCR güveni: %${parsed.confidence}` : 'Metin OCR tamamlandı';
+      const qrText = parsed.qrDetected ? ` · Karekod: ${parsed.qrVerifiedFields || 0} alan doğrulandı` : '';
+      conf.textContent = `${confidenceText}${qrText} · ${parsed.foundCount}/6 alan bulundu${parsed.consistent ? ' · tutarlar uyumlu' : ''}${extra}`;
     }
     showResult();
     if (parsed.foundCount === 0) {
@@ -1832,7 +1837,7 @@
 
   window.YakitOCR = {
     mergeResults, fieldConfidence, attachFieldConfidence, shouldReplaceWithCrop,
-    parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, parseTrNumber, parseTrNumberCandidates, extractDate,
+    parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
