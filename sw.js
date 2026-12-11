@@ -5,7 +5,7 @@
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.16';
+const CACHE_VERSION = '12.9.17';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -97,7 +97,14 @@ async function precacheOcr() {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await cache.addAll(APP_SHELL);
+    // Yeni shell kurulurken tarayıcının HTTP önbelleğindeki eski JS/CSS/HTML
+    // yanıtlarını kullanma. Her dosyayı ağdan yeniden doğrulayarak indir.
+    await Promise.all(APP_SHELL.map(async (path) => {
+      const url = new URL(path, self.registration.scope).href;
+      const response = await fetch(new Request(url, { cache: 'reload' }));
+      if (!response || !response.ok) throw new Error('App shell dosyası indirilemedi: ' + path);
+      await cache.put(url, response);
+    }));
   })());
 });
 
@@ -121,7 +128,8 @@ function isNavigationRequest(request) {
 
 async function handleNavigation(request) {
   try {
-    const response = await fetch(request);
+    // GitHub Pages/HTTP cache kaynaklı eski index.html yanıtını engelle.
+    const response = await fetch(new Request(request, { cache: 'no-cache' }));
     if (response && response.ok) {
       const cache = await caches.open(SHELL_CACHE);
       // Tek sayfa uygulaması: her başarılı gezinmeyi kabuk olarak sakla.
