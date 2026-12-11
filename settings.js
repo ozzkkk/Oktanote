@@ -7,7 +7,7 @@
 
   var SETTINGS_KEY = 'yakitTakipSettings';
   // v10.9: tek kaynak — sürüm her yerde buradan okunur
-  var APP_VERSION = '12.9.13';
+  var APP_VERSION = '12.9.14';
 
   var DEFAULTS = {
     distanceUnit: 'km',        // 'km' | 'mi'
