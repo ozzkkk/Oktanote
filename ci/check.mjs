@@ -491,6 +491,7 @@ ok('OCR reads 15:31 receipt time and 06-04-2024 date', sampleOcrRoundReceipt.fie
 ok('OCR does not turn a printed total fragment into a false date', !ocrApi.extractDate('TOPLAM *1.330,00') || ocrApi.extractDate('TOPLAM *1.330,00').key !== '2009-03-01');
 ok('OCR rejects malformed numeric date fragment 01.3309', !ocrApi.extractDate('01.3309'));
 ok('OCR does not interpret an unlabeled receipt code V:0100 as a date', !ocrApi.extractDate('V: 0100'));
+ok('OCR reads compact 1510 as 15:10 only on a date line', ocrApi.extractTime('06-04-2024 1510')?.value === '15:10');
 const cropTimeWins = ocrApi.mergeResults([
   { fields: { time: { value: '15:10', source: 'Fiş satırından okundu', verified: false } } },
   { fields: { time: { value: '13:10', source: 'Fiş satırından okundu', verified: false } } },
