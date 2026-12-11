@@ -267,6 +267,16 @@
         if (!val) continue;
         out.push({ value: val, source: line.trim(), raw: m[0].trim(), priority: pri, line: idx, verified: labeled });
       }
+      // Bazı fişlerde saat ayraçsız basılır (15:10 yerine 1510).
+      // Bu biçimi yalnızca aynı satırda tarih biçimli ifade varsa kabul et;
+      // fiş/terminal/seri numaralarını saat sanma.
+      if (hasDate) {
+        const compact = /(^|[^0-9])([01][0-9]|2[0-3])([0-5][0-9])(?=$|[^0-9])/g;
+        while ((m = compact.exec(U)) !== null) {
+          const val = normalizeTime(m[2], m[3]);
+          if (val) out.push({ value: val, source: line.trim(), raw: m[0].trim(), priority: pri, line: idx, verified: false });
+        }
+      }
     });
     out.sort((a, b) => a.priority - b.priority || a.line - b.line);
     return out[0] || null;
