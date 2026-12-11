@@ -93,6 +93,7 @@
       else if (state.registration) swStatus.textContent = state.waitingWorker ? 'Yeni sürüm hazır' : 'Etkin';
       else swStatus.textContent = 'Kaydediliyor…';
     }
+    refreshVersionStatus();
     if (installBtn) installBtn.classList.toggle('hidden', !state.deferredPrompt || state.installed);
     if (updateBtn) updateBtn.classList.toggle('hidden', !state.waitingWorker);
 
@@ -126,6 +127,38 @@
       });
     } else {
       hideBanner();
+    }
+  }
+
+  async function refreshVersionStatus() {
+    const appEl = $('pwa-app-version');
+    const workerEl = $('pwa-worker-version');
+    const resultEl = $('pwa-version-result');
+    const appVersion = window.YakitSettings && window.YakitSettings.APP_VERSION
+      ? String(window.YakitSettings.APP_VERSION) : 'bilinmiyor';
+    if (appEl) appEl.textContent = 'v' + appVersion;
+    if (!workerEl || !resultEl) return;
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+      workerEl.textContent = 'Etkin değil';
+      resultEl.textContent = 'Service Worker henüz bu sayfayı kontrol etmiyor.';
+      resultEl.className = 'text-[11px] text-amber-700';
+      return;
+    }
+    try {
+      const info = await swMessage({ type: 'GET_VERSION' });
+      const workerVersion = String(info && info.version || 'bilinmiyor');
+      workerEl.textContent = 'v' + workerVersion;
+      if (workerVersion === appVersion) {
+        resultEl.textContent = 'Sürüm doğrulandı: uygulama kodu ve etkin Service Worker aynı sürümde.';
+        resultEl.className = 'text-[11px] text-emerald-700';
+      } else {
+        resultEl.textContent = 'Sürüm uyuşmazlığı: sayfa kodu ile etkin Service Worker farklı. Güncellemeyi yeniden denetleyin.';
+        resultEl.className = 'text-[11px] text-rose-700';
+      }
+    } catch (err) {
+      workerEl.textContent = 'Yanıt alınamadı';
+      resultEl.textContent = 'Etkin Service Worker sürümü okunamadı. Sayfayı yenileyip tekrar kontrol edin.';
+      resultEl.className = 'text-[11px] text-amber-700';
     }
   }
 
@@ -328,6 +361,7 @@
       : null;
     if (!target) return;
     if (target.id === 'pwa-install-btn') promptInstall();
+    else if (target.id === 'pwa-version-refresh-btn') { refreshVersionStatus(); toast('Sürüm bilgisi yenilendi'); }
     else if (target.id === 'pwa-update-btn') applyUpdate();
     else if (target.id === 'pwa-check-btn') checkForUpdates();
     else if (target.id === 'ocr-precache-btn') precacheOcr();
@@ -341,5 +375,5 @@
     setTimeout(refreshOcrStatus, 1200);
   });
 
-  window.YakitPWA = { state, registerSW, checkForUpdates, applyUpdate, promptInstall, refreshStatus, refreshOcrStatus, precacheOcr, showUpdatePrompt };
+  window.YakitPWA = { state, registerSW, checkForUpdates, applyUpdate, promptInstall, refreshStatus, refreshVersionStatus, refreshOcrStatus, precacheOcr, showUpdatePrompt };
 })();
