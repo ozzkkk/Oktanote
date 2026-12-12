@@ -541,10 +541,8 @@
     const evidence = countPrintedTotalEvidence(lines, field.value);
     field.evidenceSources = evidence;
     if (evidence.length) {
-      // Birden çok ayrı fiş satırında aynı tutar basılıysa, görüntü OCR
-      // güvenini kontrollü biçimde yükselt; matematik tek başına kanıt sayılmaz.
-      const evidenceFloor = 55 + evidence.length * 10;
-      field.confidence = Math.max(Number.isFinite(field.confidence) ? field.confidence : 0, evidenceFloor);
+      // Tekrarlanan basılı tutar satırları kaynak desteğidir; Tesseract'ın
+      // görüntü güven ölçümü değildir. Güven yüzdesine dönüştürme.
       field.verified = evidence.length >= 2 && evidence.includes('total');
       field.source = (field.source ? field.source + ' · ' : '') +
         (evidence.length + ' ayrı fiş satırında aynı tutar doğrulandı');
