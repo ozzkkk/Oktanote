@@ -502,16 +502,50 @@
   // Fiyatın TSV kelime kutusunu bul; satır genişliğine göre tahmin etme.
   function findQtyPriceWord(lines) {
     const candidates = [];
-    (lines || []).forEach(line => (line.words || []).forEach(word => {
-      const raw = String(word.text || '').trim();
-      if (!/[.,][0-9]{2,3}/.test(raw)) return;
-      const values = parseTrNumberCandidates(fixDigits(raw));
-      const value = values.find(n => n >= 1 && n <= 500);
-      if (value === undefined) return;
-      candidates.push({ word, value });
-    }));
+    (lines || []).forEach(line => {
+      const words = (line.words || []).slice().sort((a, b) => a.left - b.left);
+      words.forEach(word => {
+        const raw = String(word.text || '').trim();
+        if (!/[.,][0-9]{2,3}/.test(raw)) return;
+        const values = parseTrNumberCandidates(fixDigits(raw));
+        const value = values.find(n => n >= 1 && n <= 500);
+        if (value === undefined) return;
+        candidates.push({ word, value });
+      });
+      // Miktar × birim fiyat satırında fiyat, çarpma işaretinden sonraki
+      // ilk sayısal kelimedir. Satırın sonundaki ürün tutarını fiyat sanma.
+      const operator = words.findIndex(w => /^(?:X|×|\\*)$/i.test(String(w.text || '').trim()));
+      if (operator >= 0) {
+        const after = candidates.filter(c => c.word.left >= words[operator].left + words[operator].width - 1)
+          .sort((a, b) => a.word.left - b.word.left);
+        if (after.length) return;
+      }
+    });
+    // Operatörlü satırlarda önce operatörden sonraki en yakın sayı.
+    for (const line of (lines || [])) {
+      const words = (line.words || []).slice().sort((a, b) => a.left - b.left);
+      const operator = words.findIndex(w => /^(?:X|×|\\*)$/i.test(String(w.text || '').trim()));
+      if (operator < 0) continue;
+      const next = words.slice(operator + 1).map(word => candidates.find(c => c.word === word))
+        .find(Boolean);
+      if (next) return next;
+    }
     candidates.sort((a, b) => (b.word.left + b.word.width) - (a.word.left + a.word.width));
     return candidates.length ? candidates[0] : null;
+  }
+
+  function findTotalAmountWord(line) {
+    if (!line || !Array.isArray(line.words)) return null;
+    const labelIndex = line.words.findIndex(w => /^(?:TOPLAM|TUTAR|TOTAL|AMOUNT|GENEL)$/i.test(trUpper(w.text)));
+    const candidates = line.words.slice(labelIndex >= 0 ? labelIndex + 1 : 0)
+      .map(word => {
+        const raw = String(word.text || '').trim().replace(/^[*₺]+/, '');
+        if (!/[.,][0-9]{2,3}$/.test(raw)) return null;
+        const value = parseNumericCropValue(fixDigits(raw), 5, 500000);
+        return value == null ? null : { word, value };
+      }).filter(Boolean);
+    candidates.sort((a, b) => (b.word.left + b.word.width) - (a.word.left + a.word.width));
+    return candidates[0] || null;
   }
 
   function countPrintedTotalEvidence(lines, totalValue) {
