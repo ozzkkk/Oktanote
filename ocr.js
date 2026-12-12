@@ -614,21 +614,34 @@
 
       // --- TOPLAM / TUTAR ---
       const CROP_SKIP = /KODU|MERS[Iİ]S|L[Iİ]SANS|T[Iİ]C|S[Iİ]C|ADA\s*NO|[ÜU]YE|POS\s*NO|[İI][SŞ]LEM|SATI[SŞ]|F[Iİ][SŞ]\s*NO|POMPA|TERM[Iİ]NAL/;
-      const totalLine = lines.find(g => /\b(TOPLAM|TUTAR|GENEL\s*TOPLAM|TOTAL|AMOUNT)\b/i.test(trUpper(g.text)) && !CROP_SKIP.test(trUpper(g.text)));
+      const totalLineIndex = lines.findIndex(g => /\\b(TOPLAM|TUTAR|GENEL\\s*TOPLAM|TOTAL|AMOUNT)\\b/i.test(trUpper(g.text)) && !CROP_SKIP.test(trUpper(g.text)));
+      const totalLine = totalLineIndex >= 0 ? lines[totalLineIndex] : null;
       if (totalLine) {
-        const lr = { x: totalLine.left, y: totalLine.top, w: totalLine.width, h: totalLine.height };
-        let rect = { x: lr.x + lr.w * 0.40, y: lr.y - 8, w: lr.w * 0.60 + 10, h: lr.h + 16 };
-        let rr = await cropRecognize(worker, imageBlob, rect, NUMWL + '*xX');
-        const idContext = (t) => CROP_SKIP.test(trUpper(t || '')) || /[0-9]{6,}/.test(String(t || ''));
-        let val = (rr && !idContext(rr.text)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
-        if (val == null) {
-          const next = lines.filter(g => g.top > lr.y + lr.h * 0.5 && g.top < lr.y + lr.h * 3.5)
+        // Önce etiket satırındaki tutar kelimesinin kendi TSV kutusunu bul.
+        // Tutar alt satırdaysa yalnız yakınındaki ilk sayısal satıra bak.
+        let totalWord = findTotalAmountWord(totalLine);
+        let amountLine = totalLine;
+        if (!totalWord) {
+          const next = lines.slice(totalLineIndex + 1)
+            .filter(g => g.top > totalLine.top && g.top < totalLine.top + totalLine.height * 3.5)
             .sort((a, b) => a.top - b.top)[0];
           if (next) {
-            rr = await cropRecognize(worker, imageBlob, { x: next.left - 6, y: next.top - 8, w: next.width + 12, h: next.height + 16 }, NUMWL);
-            val = (rr && !idContext(rr.text) && !idContext(next.text)) ? parseTrNumberCandidates(fixDigits(rr.text.replace(/[^0-9.,]/g, ''))).find(v => v >= 5 && v <= 500000) : null;
+            totalWord = findTotalAmountWord(next);
+            if (totalWord) amountLine = next;
           }
         }
+        let rect;
+        if (totalWord) {
+          const w = totalWord.word;
+          rect = { x: w.left - 7, y: w.top - 8, w: w.width + 14, h: w.height + 16 };
+        } else {
+          // Fallback: yalnız sağdaki tutar sütununu kırp; etiket ve diğer
+          // satır metinlerini OCR alanına mümkün olduğunca dahil etme.
+          rect = { x: amountLine.left + amountLine.width * 0.52, y: amountLine.top - 8,
+            w: amountLine.width * 0.48 + 8, h: amountLine.height + 16 };
+        }
+        const rr = await cropRecognize(worker, imageBlob, rect, NUMWL);
+        const val = rr ? parseNumericCropValue(fixDigits(rr.text), 5, 500000) : null;
         const old = parsed.fields.total;
         const cropConfidence = Math.round(rr && rr.conf || 0);
         const pairTotal = parsed.fields.liters && parsed.fields.price ? parsed.fields.liters.value * parsed.fields.price.value : null;
