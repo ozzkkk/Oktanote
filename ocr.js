@@ -2075,7 +2075,7 @@
     mergeResults, fieldConfidence, attachFieldConfidence, numericConsistency, countPrintedTotalEvidence, applyPrintedTotalEvidence, needsNumericConfidencePass, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
-    verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, groupLines, reconcileNumeric,
+    verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, findTotalAmountWord, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
     recognizeFile, ensureWorker, terminate, warmUp,
     openReceiptModal, closeReceiptModal, applyToRefuel, handleFile, consumeShared,
