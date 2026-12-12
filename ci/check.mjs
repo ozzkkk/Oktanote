@@ -239,8 +239,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.20', /var APP_VERSION = '12\.9\.23'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.23'/.test(sw));
+ok('app version is explicitly bumped to 12.9.20', /var APP_VERSION = '12\.9\.24'/.test(settings));
+ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.24'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -569,6 +569,16 @@ ok('price crop targets the rightmost numeric word in the quantity-price row', ((
     { text: '43,33', left: 90, top: 20, width: 38, height: 12 }
   ] }]);
   return !!found && found.value === 43.33 && found.word.left === 90;
+})());
+ok('consensus-only confidence is not exposed as a measured percentage', (() => {
+  const fields = {
+    price: { value: 43.33, verified: true, votes: 1 },
+    total: { value: 1330, verified: true, votes: 1 },
+    liters: { value: 30.690, sourceType: 'qr-code', confidence: 100 }
+  };
+  ocrApi.attachFieldConfidence(fields, 3);
+  return !Number.isFinite(fields.price.confidence) &&
+    !Number.isFinite(fields.total.confidence) && fields.liters.confidence === 100;
 })());
 ok('low-confidence printed price or total requests another OCR pass', (() => {
   const weak = { fields: { price: { value: 43.33, confidence: 62 }, total: { value: 1330, confidence: 65 } } };
