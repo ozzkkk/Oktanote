@@ -570,6 +570,11 @@ ok('price crop targets the rightmost numeric word in the quantity-price row', ((
   ] }]);
   return !!found && found.value === 43.33 && found.word.left === 90;
 })());
+ok('low-confidence printed price or total requests another OCR pass', (() => {
+  const weak = { fields: { price: { value: 43.33, confidence: 62 }, total: { value: 1330, confidence: 65 } } };
+  const strong = { fields: { price: { value: 43.33, confidence: 82 }, total: { value: 1330, confidence: 90 } } };
+  return ocrApi.needsNumericConfidencePass(weak) && !ocrApi.needsNumericConfidencePass(strong);
+})());
 ok('price crop ignores quantity word when selecting unit price', (() => {
   const found = ocrApi.findQtyPriceWord([{ words: [
     { text: '30,690', left: 10, top: 20, width: 42, height: 12 },
