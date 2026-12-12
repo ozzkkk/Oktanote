@@ -561,6 +561,22 @@ ok('QR-verified numeric values are protected from OCR crop replacement', !ocrApi
 ok('explicitly high-confidence numeric values require a stronger crop result', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 90 }, 82) && ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 70 }, 75));
 ok('targeted price crop accepts one unambiguous two-decimal value', ocrApi.parseNumericCropValue('43,33', 1, 500) === 43.33);
 ok('targeted price crop rejects ambiguous multiple numbers', ocrApi.parseNumericCropValue('30,690 43,33', 1, 500) === null);
+ok('price crop targets the rightmost numeric word in the quantity-price row', (() => {
+  const found = ocrApi.findQtyPriceWord([{ words: [
+    { text: '30,690', left: 10, top: 20, width: 42, height: 12 },
+    { text: 'LT', left: 58, top: 20, width: 12, height: 12 },
+    { text: 'X', left: 76, top: 20, width: 8, height: 12 },
+    { text: '43,33', left: 90, top: 20, width: 38, height: 12 }
+  ] }]);
+  return !!found && found.value === 43.33 && found.word.left === 90;
+})());
+ok('price crop ignores quantity word when selecting unit price', (() => {
+  const found = ocrApi.findQtyPriceWord([{ words: [
+    { text: '30,690', left: 10, top: 20, width: 42, height: 12 },
+    { text: '43,33', left: 90, top: 20, width: 38, height: 12 }
+  ] }]);
+  return !!found && found.value === 43.33;
+})());
 ok('targeted numeric crop rejects out-of-range and malformed values', ocrApi.parseNumericCropValue('2024 999,99', 1, 500) === null);
 ok('QR values remain protected even when an independent crop is available', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, sourceType: 'qr-code', confidence: 100 }, 99));
 
