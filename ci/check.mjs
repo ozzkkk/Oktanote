@@ -581,6 +581,23 @@ ok('price crop targets the rightmost numeric word in the quantity-price row', ((
   ] }]);
   return !!found && found.value === 43.33 && found.word.left === 90;
 })());
+ok('price crop selects the number after the multiplication sign, not a trailing product total', (() => {
+  const found = ocrApi.findQtyPriceWord([{ words: [
+    { text: '30,690', left: 10, top: 20, width: 42, height: 12 },
+    { text: 'LT', left: 58, top: 20, width: 12, height: 12 },
+    { text: 'X', left: 76, top: 20, width: 8, height: 12 },
+    { text: '43,33', left: 90, top: 20, width: 38, height: 12 },
+    { text: '*1.330,00', left: 140, top: 20, width: 65, height: 12 }
+  ] }]);
+  return !!found && found.value === 43.33 && found.word.left === 90;
+})());
+ok('total crop selector isolates the amount word after the TOPLAM label', (() => {
+  const found = ocrApi.findTotalAmountWord({ words: [
+    { text: 'TOPLAM', left: 10, top: 20, width: 45, height: 12 },
+    { text: '*1.330,00', left: 140, top: 20, width: 65, height: 12 }
+  ] });
+  return !!found && found.value === 1330 && found.word.left === 140;
+})());
 ok('consensus-only confidence is not exposed as a measured percentage', (() => {
   const fields = {
     price: { value: 43.33, verified: true, votes: 1 },
