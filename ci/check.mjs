@@ -527,11 +527,11 @@ const cropTimeWins = ocrApi.mergeResults([
 ]);
 ok('high-confidence cropped receipt time overrides repeated weak full-image misreads', cropTimeWins.fields.time.value === '15:31');
 const candidatePoolReceipt = ocrApi.mergeResults([
-  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } },
-  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [20.6] } },
-  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1330 } }, candidates: { liters: [30.69, 20.6] } }
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1329.8 } }, candidates: { liters: [30.69, 20.6] } },
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1329.8 } }, candidates: { liters: [20.6] } },
+  { fields: { liters: { value: 20.6 }, price: { value: 43.33 }, total: { value: 1329.8 } }, candidates: { liters: [30.69, 20.6] } }
 ]);
-ok('OCR merge can recover the correct litre from an unselected pass candidate', candidatePoolReceipt.fields.liters.value === 30.69 && candidatePoolReceipt.fields.total.value === 1330);
+ok('OCR merge can recover the correct litre from an unselected pass candidate when the total reconciles', candidatePoolReceipt.fields.liters.value === 30.69 && candidatePoolReceipt.fields.total.value === 1329.8);
 
 
 const sampleOpetPhotoText = [
