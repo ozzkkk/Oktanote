@@ -490,6 +490,21 @@
     return candidates.length === 1 ? candidates[0] : null;
   }
 
+  // Fiyatın TSV kelime kutusunu bul; satır genişliğine göre tahmin etme.
+  function findQtyPriceWord(lines) {
+    const candidates = [];
+    (lines || []).forEach(line => (line.words || []).forEach(word => {
+      const raw = String(word.text || '').trim();
+      if (!/[.,][0-9]{2,3}/.test(raw)) return;
+      const values = parseTrNumberCandidates(fixDigits(raw));
+      const value = values.find(n => n >= 1 && n <= 500);
+      if (value === undefined) return;
+      candidates.push({ word, value });
+    }));
+    candidates.sort((a, b) => (b.word.left + b.word.width) - (a.word.left + a.word.width));
+    return candidates.length ? candidates[0] : null;
+  }
+
   function countPrintedTotalEvidence(lines, totalValue) {
     if (!Array.isArray(lines) || !Number.isFinite(Number(totalValue))) return [];
     const target = Math.round(Number(totalValue) * 100);
@@ -579,7 +594,13 @@
         // Fiyatı miktar ve çarpma işaretinden ayrı bir görüntü bölgesinde oku.
         // Tam satır OCR'ından bağımsız bu ikinci okuma, yalnız tek bir fiyat
         // adayı üretirse ve mevcut güçlü kanıtla çelişmezse kullanılabilir.
-        const priceRect = {
+        const priceWord = findQtyPriceWord([qtyLine]);
+        const priceRect = priceWord ? {
+          x: priceWord.word.left - 5,
+          y: priceWord.word.top - 8,
+          w: priceWord.word.width + 10,
+          h: priceWord.word.height + 16
+        } : {
           x: qtyLine.left + qtyLine.width * 0.58,
           y: qtyLine.top - 8,
           w: Math.max(12, qtyLine.width * 0.42 + 8),
@@ -1963,7 +1984,7 @@
     mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
-    verifyNumericCrops, cropRecognize, parseNumericCropValue, groupLines, reconcileNumeric,
+    verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
     recognizeFile, ensureWorker, terminate, warmUp,
     openReceiptModal, closeReceiptModal, applyToRefuel, handleFile, consumeShared,
