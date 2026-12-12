@@ -239,7 +239,7 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.26', /var APP_VERSION = '12\.9\.26'/.test(settings));
+ok('app version is explicitly bumped to 12.9.26', /var APP_VERSION = '12\.9\.27'/.test(settings));
 ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.26'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
@@ -483,7 +483,9 @@ const sampleOcrRoundReceipt = ocrApi.parseReceipt([
   'TOPLAM *1.330,00',
   'NAKIT *1.330,00'
 ].join('\n'));
-ok('OCR accepts small printed rounding difference without broad percentage tolerance', sampleOcrRoundReceipt.consistent === true && sampleOcrRoundReceipt.fields.liters.value === 30.69 && sampleOcrRoundReceipt.fields.price.value === 43.33 && sampleOcrRoundReceipt.fields.total.value === 1330);
+ok('OCR flags the Opet receipt 20-kurus difference and reports calculated total', sampleOcrRoundReceipt.consistent === false && sampleOcrRoundReceipt.numericCheck.calculatedTotal === 1329.8 && sampleOcrRoundReceipt.numericCheck.printedTotal === 1330 && sampleOcrRoundReceipt.numericCheck.difference === 0.2);
+ok('OCR accepts a genuine 5-kurus-or-less arithmetic difference', ocrApi.numericConsistency(29.9, 5.52, 165.10).consistent === true);
+ok('OCR flags differences above the 5-kurus tolerance', ocrApi.numericConsistency(30.69, 43.33, 1330).consistent === false && ocrApi.numericConsistency(30.69, 43.33, 1330).difference === 0.2);
 ok('OCR rejects a 60-kurus wrong total despite rounded arithmetic tolerance', !ocrApi.parseReceipt([
   '29,900 LT X 5,520',
   'TOPLAM *165,65'
@@ -504,7 +506,7 @@ const qrReconciled = ocrApi.refreshNumericConsistency({ consistent: false, field
   price: { value: 43.33 },
   total: { value: 1330 }
 } });
-ok('QR-verified 30.690 L refreshes stale OCR mismatch when printed total is within rounding tolerance', qrReconciled.consistent === true);
+ok('QR reconciliation reports the 20-kurus difference instead of marking totals consistent', qrReconciled.consistent === false && qrReconciled.numericCheck.difference === 0.2 && qrReconciled.numericCheck.calculatedTotal === 1329.8);
 const qrMismatch = ocrApi.refreshNumericConsistency({ consistent: true, fields: {
   liters: { value: 30.69, sourceType: 'qr-code' },
   price: { value: 43.33 },
