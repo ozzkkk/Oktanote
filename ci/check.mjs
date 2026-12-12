@@ -549,6 +549,13 @@ const splitEvidenceMerge = ocrApi.mergeResults([
   { fields: { liters: { value: 30.69 }, price: { value: 43.33 }, total: { value: 1330, confidence: 51 } }, lines: [sampleOpetPhotoText[4]] }
 ]);
 ocrApi.applyPrintedTotalEvidence(splitEvidenceMerge);
+ok('printed total corroboration does not fabricate OCR confidence', (() => {
+  const result = { fields: { total: { value: 1330, verified: false } },
+    lines: ['Ultra Force Motorin 30,690 LT x 43,33 1.330,00', 'TOPLAM 1.330,00'] };
+  ocrApi.applyPrintedTotalEvidence(result);
+  return result.fields.total.evidenceSources.length > 0 &&
+    !Number.isFinite(result.fields.total.confidence);
+})());
 ok('printed total evidence is combined across OCR preprocessing passes', splitEvidenceMerge.fields.total.evidenceSources.length === 3 && splitEvidenceMerge.fields.total.confidence === 85);
 ok('VAT line is not counted as a printed total confirmation', !ocrApi.countPrintedTotalEvidence(['TOPKDV *221,67'], 221.67).includes('total'));
 ok('same OCR confidence gains only bounded support from pass consensus', ocrApi.fieldConfidence({ confidence: 58 }, 4, 5) === 70);
