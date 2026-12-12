@@ -475,6 +475,21 @@
     return newConfidence >= 75;
   }
 
+  // Hedefli kırpmadan yalnızca tek, açık bir sayı çıkar. Farklı sayıları
+  // (ör. fiş no veya miktar) aynı kırpmadan yanlışlıkla seçmemek için
+  // adayın alanın makul aralığında ve 2-3 ondalıklı olmasını şart koş.
+  function parseNumericCropValue(text, min, max) {
+    const tokens = String(text || '').match(/[0-9][0-9.,]*/g) || [];
+    const candidates = [];
+    for (const token of tokens) {
+      if (!/[.,][0-9]{2,3}$/.test(token)) continue;
+      for (const value of parseTrNumberCandidates(token)) {
+        if (value >= min && value <= max && !candidates.some(v => Math.abs(v - value) < 0.0005)) candidates.push(value);
+      }
+    }
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
   function countPrintedTotalEvidence(lines, totalValue) {
     if (!Array.isArray(lines) || !Number.isFinite(Number(totalValue))) return [];
     const target = Math.round(Number(totalValue) * 100);
@@ -553,7 +568,7 @@
         // tek bir kırpma okuması daha yüksek güven puanıyla onu ezemez.
         const cropConflictsWithTrustedText = oldMatchesPair && !cropMatchesPair;
         if (val != null && !cropConflictsWithTrustedText && shouldReplaceNumericWithCrop(old, cropConfidence)) {
-          parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
+          parsed.fields.total = { value: +val.toFixed(2), source: `Fişte basılı tutar yeniden okundu: ${String(val).replace('.', ',')}`, sourceType: 'total-crop', verified: cropConfidence >= 80, confidence: cropConfidence, crop: true, printed: true, ...(pairTotal != null && Math.abs(pairTotal - val) / Math.max(val, 1) > 0.005 ? { discrepancy: +Math.abs(pairTotal - val).toFixed(2), calculatedValue: +pairTotal.toFixed(2) } : {}), ...(old && old.value !== +val.toFixed(2) ? { corrected: true, ocrValue: old.value } : {}) };
           recount(parsed);
         }
       }
@@ -561,6 +576,39 @@
       // --- litre × fiyat satırı ---
       const qtyLine = lines.find(g => /[0-9][.,][0-9]{1,3}\s*[A-Z]{0,3}\s*[X×*]/i.test(g.text) || (/[X×*]/.test(g.text) && /\bLT|\bLI\b|L[Iİ]TRE|LTX|[0-9][.,][0-9]{2,3}/i.test(g.text)));
       if (qtyLine) {
+        // Fiyatı miktar ve çarpma işaretinden ayrı bir görüntü bölgesinde oku.
+        // Tam satır OCR'ından bağımsız bu ikinci okuma, yalnız tek bir fiyat
+        // adayı üretirse ve mevcut güçlü kanıtla çelişmezse kullanılabilir.
+        const priceRect = {
+          x: qtyLine.left + qtyLine.width * 0.58,
+          y: qtyLine.top - 8,
+          w: Math.max(12, qtyLine.width * 0.42 + 8),
+          h: qtyLine.height + 16
+        };
+        const priceCrop = await cropRecognize(worker, imageBlob, priceRect, NUMWL);
+        if (priceCrop) {
+          const priceValue = parseNumericCropValue(priceCrop.text, 1, 500);
+          const priceConfidence = Math.round(priceCrop.conf || 0);
+          const currentLiters = parsed.fields.liters && Number(parsed.fields.liters.value);
+          const currentTotal = parsed.fields.total && Number(parsed.fields.total.value);
+          const priceMatchesPrintedTotal = !Number.isFinite(currentLiters) || !Number.isFinite(currentTotal) ||
+            amountsMatchToCent(currentLiters, priceValue, currentTotal);
+          if (priceValue != null && priceConfidence >= 75 && priceMatchesPrintedTotal &&
+              shouldReplaceNumericWithCrop(parsed.fields.price, priceConfidence)) {
+            const oldPrice = parsed.fields.price;
+            parsed.fields.price = {
+              value: +priceValue.toFixed(3),
+              source: `Birim fiyat rakamları ayrı bölgeden yeniden okundu: ${priceCrop.text}`,
+              sourceType: 'price-crop',
+              verified: priceConfidence >= 80,
+              confidence: priceConfidence,
+              crop: true,
+              independentCrop: true,
+              ...(oldPrice && oldPrice.value !== +priceValue.toFixed(3) ? { corrected: true, ocrValue: oldPrice.value } : {})
+            };
+          }
+        }
+
         const rr = await cropRecognize(worker, imageBlob, { x: qtyLine.left - 6, y: qtyLine.top - 8, w: qtyLine.width + 12, h: qtyLine.height + 16 }, NUMWL + 'Xx*LlIi');
         if (rr) {
           const qp = extractQtyPrice([rr.text]);
@@ -804,7 +852,10 @@
           // tam fiş OCR'ındaki birkaç düşük güvenli hatalı okumadan üstün tutulur.
           const verifiedTimeCrop = key === 'time' && f.sourceType === 'time-crop' &&
             f.verified === true && Number(f.confidence) >= 80;
-          const weight = verifiedTimeCrop ? 6 + Math.min(1, Number(f.confidence) / 100) :
+          const verifiedNumericCrop = (key === 'price' || key === 'total') &&
+            (f.sourceType === 'price-crop' || f.sourceType === 'total-crop') &&
+            f.verified === true && Number(f.confidence) >= 80;
+          const weight = verifiedTimeCrop || verifiedNumericCrop ? 5 + Math.min(1, Number(f.confidence) / 100) :
             f.computed ? 0.4 : (f.corrected ? 0.9 : 1);
           add(f, ri, weight, false);
         }
@@ -1912,7 +1963,7 @@
     mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
-    verifyNumericCrops, cropRecognize, groupLines, reconcileNumeric,
+    verifyNumericCrops, cropRecognize, parseNumericCropValue, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
     recognizeFile, ensureWorker, terminate, warmUp,
     openReceiptModal, closeReceiptModal, applyToRefuel, handleFile, consumeShared,
