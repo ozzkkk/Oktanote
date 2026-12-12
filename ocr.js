@@ -547,6 +547,15 @@
     parsed.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => parsed.fields[k]).length;
   }
 
+  // Matematiksel tutarlılık tek başına OCR görüntü güveni değildir.
+  // Fiyat/toplam zayıfsa en az bir bağımsız ön işleme geçişi daha yap.
+  function needsNumericConfidencePass(parsed, threshold) {
+    const limit = Number.isFinite(threshold) ? threshold : 75;
+    const fields = parsed && parsed.fields || {};
+    return ['price', 'total'].some(key => fields[key] &&
+      Number.isFinite(Number(fields[key].confidence)) && Number(fields[key].confidence) < limit);
+  }
+
   async function verifyNumericCrops(worker, imageBlob, parsed) {
     try {
       const rows = parsed && parsed._tsvRows || [];
@@ -1596,7 +1605,8 @@
       const posOk = posSlip && p1.fields.total && p1.fields.date && p1.fields.time;
       const goodEnough = (numericOk && p1.fields.fuelType && p1.fields.time) || posOk;
       const forceSecond = o.passes === 2;
-      if (!goodEnough || forceSecond) {
+      const lowNumericConfidence = needsNumericConfidencePass(p1);
+      if (!goodEnough || forceSecond || lowNumericConfidence) {
         setProgress('İkinci okuma (doğrulama)', 55);
         try {
           const pre2 = await pre(file, { variant: 'stretch', targetShort: 2000 });
@@ -1616,7 +1626,8 @@
       // --- 3. geçiş: karanlık / gölgeli / eğri fişler için yerel eşikleme ---
       let mergedSoFar = passes.length > 1 ? mergeResults(passes) : p1;
       const weak = !mergedSoFar.consistent || mergedSoFar.foundCount < 5 ||
-        ['liters', 'price', 'total', 'date'].some(k => !mergedSoFar.fields[k]);
+        ['liters', 'price', 'total', 'date'].some(k => !mergedSoFar.fields[k]) ||
+        needsNumericConfidencePass(mergedSoFar);
       if ((weak || o.passes === 3) && passes.length < 3) {
         setProgress('Zor görüntü için üçüncü okuma', 78);
         try {
@@ -1981,7 +1992,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
+    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, needsNumericConfidencePass, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, groupLines, reconcileNumeric,
