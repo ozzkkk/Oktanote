@@ -452,7 +452,16 @@
     return Math.max(0, Math.min(100, Math.round(score)));
   }
   function attachFieldConfidence(fields, passCount) {
-    Object.keys(fields || {}).forEach(key => { const f = fields[key]; if (f) f.confidence = fieldConfidence(f, f.votes, passCount || 1); });
+    // Yüzde yalnızca hedefli görüntü kırpmasından alınan gerçek Tesseract
+    // ölçümü veya QR doğrulaması varsa gösterilir. Oy/aritmetik tahmini
+    // fieldConfidence() içinde karar desteği olarak kalır, UI yüzdesi olmaz.
+    Object.keys(fields || {}).forEach(key => {
+      const f = fields[key];
+      if (!f) return;
+      if (f.sourceType === 'qr-code') f.confidence = 100;
+      else if (Number.isFinite(f.confidence)) f.confidence = fieldConfidence(f, f.votes, passCount || 1);
+      else delete f.confidence;
+    });
     return fields;
   }
   function shouldReplaceWithCrop(oldField, newConfidence) {
@@ -552,8 +561,15 @@
   function needsNumericConfidencePass(parsed, threshold) {
     const limit = Number.isFinite(threshold) ? threshold : 75;
     const fields = parsed && parsed.fields || {};
-    return ['price', 'total'].some(key => fields[key] &&
-      Number.isFinite(Number(fields[key].confidence)) && Number(fields[key].confidence) < limit);
+    return ['price', 'total'].some(key => {
+      const field = fields[key];
+      if (!field) return false;
+      // Gerçek kırpma ölçümü varsa onu, yoksa geçiş/oy temelli tahmini
+      // yalnız yeniden okuma kararı için kullan. UI'da ölçülmüş güven gibi sunma.
+      const score = Number.isFinite(Number(field.confidence))
+        ? Number(field.confidence) : fieldConfidence(field, field.votes, parsed && parsed.passes || 1);
+      return Number.isFinite(score) && score < limit;
+    });
   }
 
   async function verifyNumericCrops(worker, imageBlob, parsed) {
