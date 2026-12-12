@@ -1773,8 +1773,12 @@
     if (key === 'fuelType') return fuelFieldRow();
     const f = state.lastResult && state.lastResult.fields[key];
     const val = f ? (key === 'date' ? f.value : key === 'time' ? normalizeTime(String(f.value).slice(0, 2), String(f.value).slice(3, 5)) || '' : key === 'total' ? formatReceiptAmount(f.value) : (f.displayValue || String(f.value).replace('.', ','))) : '';
-    const confidenceBadge = f && Number.isFinite(f.confidence)
-      ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : f.confidence >= 65 ? 'text-amber-700 bg-amber-50' : 'text-rose-700 bg-rose-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
+    // Düşük kaliteli hedefli kırpma ölçümleri (%80 altı) kullanıcıya
+    // güvenilir bir yüzde gibi sunulmaz; alan "kontrol edin" olarak kalır.
+    const showConfidence = f && Number.isFinite(f.confidence) &&
+      (f.sourceType === 'qr-code' || f.confidence >= 80);
+    const confidenceBadge = showConfidence
+      ? `<span class="text-[9px] font-bold ${f.confidence >= 85 ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'} px-1.5 py-0.5 rounded">Güven %${Math.round(f.confidence)}</span>`
       : '';
     const badge = !f ? '<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">bulunamadı</span>'
       : f.corrected ? '<span class="text-[9px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">düzeltildi</span>'
