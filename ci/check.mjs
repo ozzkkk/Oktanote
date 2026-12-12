@@ -166,7 +166,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('version match', appVer && appVer === cacheVer, appVer + ' / ' + cacheVer);
+ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-crop1', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -240,7 +240,7 @@ ok('automatic update check runs after service worker registration', pwaJs.includ
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
 ok('app version is explicitly bumped to 12.9.28', /var APP_VERSION = '12\.9\.28'/.test(settings));
-ok('service worker cache version matches app version', /const CACHE_VERSION = '12\.9\.28'/.test(sw));
+ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\\.9\\.28-crop1'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
