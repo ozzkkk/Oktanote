@@ -512,14 +512,6 @@
         if (value === undefined) return;
         candidates.push({ word, value });
       });
-      // Miktar × birim fiyat satırında fiyat, çarpma işaretinden sonraki
-      // ilk sayısal kelimedir. Satırın sonundaki ürün tutarını fiyat sanma.
-      const operator = words.findIndex(w => /^(?:X|×|\\*)$/i.test(String(w.text || '').trim()));
-      if (operator >= 0) {
-        const after = candidates.filter(c => c.word.left >= words[operator].left + words[operator].width - 1)
-          .sort((a, b) => a.word.left - b.word.left);
-        if (after.length) return;
-      }
     });
     // Operatörlü satırlarda önce operatörden sonraki en yakın sayı.
     for (const line of (lines || [])) {
