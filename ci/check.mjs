@@ -571,6 +571,11 @@ ok('low-confidence numeric crop cannot replace a combination-verified price', !o
 ok('QR-verified numeric values are protected from OCR crop replacement', !ocrApi.shouldReplaceNumericWithCrop({ value: 30.69, sourceType: 'qr-code', verified: true, confidence: 100 }, 99));
 ok('explicitly high-confidence numeric values require a stronger crop result', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 90 }, 82) && ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 70 }, 75));
 ok('targeted price crop accepts one unambiguous two-decimal value', ocrApi.parseNumericCropValue('43,33', 1, 500) === 43.33);
+ok('high-confidence price crop is accepted despite a legitimate printed-total rounding difference', ocrApi.shouldAcceptPriceCrop(43.33, 82, { value: 43.33, verified: true, sourceType: 'qty-price-line' }) && ocrApi.numericConsistency(30.69, 43.33, 1330).consistent === false);
+ok('price and total crop rectangles include a wider margin around faded thermal-print digits', (() => {
+  const r = ocrApi.expandWordRect({ left: 90, top: 20, width: 38, height: 12 }, 14, 12);
+  return r.x === 76 && r.y === 8 && r.w === 66 && r.h === 36;
+})());
 ok('targeted price crop rejects ambiguous multiple numbers', ocrApi.parseNumericCropValue('30,690 43,33', 1, 500) === null);
 ok('price crop targets the rightmost numeric word in the quantity-price row', (() => {
   const found = ocrApi.findQtyPriceWord([{ words: [
