@@ -559,6 +559,10 @@ ok('high-confidence numeric crop can replace a combination-verified full-image p
 ok('low-confidence numeric crop cannot replace a combination-verified price', !ocrApi.shouldReplaceNumericWithCrop(comboVerifiedPrice, 68));
 ok('QR-verified numeric values are protected from OCR crop replacement', !ocrApi.shouldReplaceNumericWithCrop({ value: 30.69, sourceType: 'qr-code', verified: true, confidence: 100 }, 99));
 ok('explicitly high-confidence numeric values require a stronger crop result', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 90 }, 82) && ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, confidence: 70 }, 75));
+ok('targeted price crop accepts one unambiguous two-decimal value', ocrApi.parseNumericCropValue('43,33', 1, 500) === 43.33);
+ok('targeted price crop rejects ambiguous multiple numbers', ocrApi.parseNumericCropValue('30,690 43,33', 1, 500) === null);
+ok('targeted numeric crop rejects out-of-range and malformed values', ocrApi.parseNumericCropValue('2024 999,99', 1, 500) === null);
+ok('QR values remain protected even when an independent crop is available', !ocrApi.shouldReplaceNumericWithCrop({ value: 43.33, sourceType: 'qr-code', confidence: 100 }, 99));
 
 const protectedFields = { liters: { value: 29.9 }, price: { value: 5.52 }, total: { value: 165.65 } };
 ocrApi.reconcileNumeric(protectedFields);
