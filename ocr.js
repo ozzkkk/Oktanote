@@ -710,17 +710,28 @@
   /* Adayları çapraz doğrulayarak en tutarlı üçlüyü seçer:
    * litre × birim fiyat ≈ toplam
    */
+  function numericConsistency(liters, price, total) {
+    if (![liters, price, total].every(v => Number.isFinite(Number(v)))) return null;
+    const expectedRaw = Number(liters) * Number(price);
+    const expected = Math.round((expectedRaw + Number.EPSILON) * 100) / 100;
+    const printed = Math.round((Number(total) + Number.EPSILON) * 100) / 100;
+    const difference = Math.round(Math.abs(expected - printed) * 100) / 100;
+    // Üç ondalıklı litre ve iki ondalıklı TL/L alanlarından yapılan hesapta
+    // 5 kuruş üzerindeki farkı otomatik olarak "uyumlu" sayma. Daha büyük
+    // fark kullanıcıya gösterilir; basılı alanların hiçbiri değiştirilmez.
+    const tolerance = 0.05;
+    return {
+      calculatedTotal: expected,
+      printedTotal: printed,
+      difference,
+      tolerance,
+      consistent: difference <= tolerance
+    };
+  }
+
   function amountsMatchToCent(liters, price, total) {
-    if (![liters, price, total].every(v => Number.isFinite(Number(v)))) return false;
-    const expected = Number(liters) * Number(price);
-    const printed = Number(total);
-    // Fişte litre ve TL/L üç ondalıkla, toplam ise kuruşla yuvarlanabilir.
-    // Tam kuruş eşleşmesi tercih edilir; aksi durumda yalnızca küçük ve
-    // sınırlandırılmış fark kabul edilir. 165,05 / 165,65 gibi OCR hataları
-    // (0,60 TL) bu sınırı aşar.
-    const diff = Math.abs(Math.round(expected * 100) / 100 - Math.round(printed * 100) / 100);
-    const tolerance = Math.min(0.50, Math.max(0.05, Math.abs(printed) * 0.0002));
-    return diff === 0 || diff <= tolerance;
+    const check = numericConsistency(liters, price, total);
+    return !!(check && check.consistent);
   }
 
   function chooseConsistent(liters, prices, totals) {
@@ -1134,8 +1145,13 @@
   // sonra yeniden hesapla; eski OCR üçlüsünün tutarsızlık bayrağını taşıma.
   function refreshNumericConsistency(result) {
     const f = result && result.fields;
-    if (!f || !f.liters || !f.price || !f.total || f.total.computed) return result;
-    result.consistent = amountsMatchToCent(f.liters.value, f.price.value, f.total.value);
+    if (!f || !f.liters || !f.price || !f.total || f.total.computed ||
+        f.liters.computed || f.price.computed) {
+      if (result) { result.numericCheck = null; result.consistent = false; }
+      return result;
+    }
+    result.numericCheck = numericConsistency(f.liters.value, f.price.value, f.total.value);
+    result.consistent = !!(result.numericCheck && result.numericCheck.consistent);
     return result;
   }
 
@@ -1234,7 +1250,7 @@
       price: prices.map(c => c.value),
       total: totals.map(c => c.value)
     };
-    return { fields, foundCount, correctedCount, consistent: !!combo, raw, lines, candidates };
+    return refreshNumericConsistency({ fields, foundCount, correctedCount, consistent: !!combo, raw, lines, candidates });
   }
 
   // ------------------------------------------------------------------
@@ -1852,15 +1868,22 @@
       const extra = parsed.correctedCount ? ` · ${parsed.correctedCount} alan çapraz hesapla düzeltildi` : '';
       const confidenceText = parsed.confidence != null ? `Metin OCR güveni: %${parsed.confidence}` : 'Metin OCR tamamlandı';
       const qrText = parsed.qrDetected ? ` · Karekod: ${parsed.qrVerifiedFields || 0} alan doğrulandı` : '';
-      conf.textContent = `${confidenceText}${qrText} · ${parsed.foundCount}/6 alan bulundu${parsed.consistent ? ' · tutarlar uyumlu' : ''}${extra}`;
+      const checkText = parsed.numericCheck
+        ? ` · Hesaplanan: ${formatReceiptAmount(parsed.numericCheck.calculatedTotal)} ₺ · Fark: ${formatReceiptAmount(parsed.numericCheck.difference)} ₺`
+        : '';
+      conf.textContent = `${confidenceText}${qrText} · ${parsed.foundCount}/6 alan bulundu${checkText}${extra}`;
     }
     showResult();
     if (parsed.foundCount === 0) {
       setStatus('Fişten bilgi çıkarılamadı. Fotoğrafı daha net ve düz çekmeyi deneyin ya da bilgileri elle girin.', 'error');
     } else if (!parsed.consistent) {
-      setStatus('Alanları kontrol edin. Litre × birim fiyat, toplam tutarı tam karşılamıyor olabilir.', 'error');
+      if (parsed.numericCheck) {
+        setStatus(`Tutarları kontrol edin. Litre × birim fiyat ${formatReceiptAmount(parsed.numericCheck.calculatedTotal)} ₺; fişteki toplam ${formatReceiptAmount(parsed.numericCheck.printedTotal)} ₺. Fark ${formatReceiptAmount(parsed.numericCheck.difference)} ₺ (izin verilen en fazla 0,05 ₺).`, 'error');
+      } else {
+        setStatus('Alanlar bulundu ancak tutarların matematiksel kontrolü yapılamadı. Lütfen alanları kontrol edip onaylayın.', 'error');
+      }
     } else {
-      setStatus('Alanlar bulundu ve tutarlar birbiriyle uyumlu. Yine de kontrol edip onaylayın.', 'ok');
+      setStatus('Alanlar bulundu; hesaplanan ve fişteki toplam tutar 0,05 ₺ tolerans içinde. Yine de kontrol edip onaylayın.', 'ok');
     }
   }
 
@@ -2010,7 +2033,7 @@
   });
 
   window.YakitOCR = {
-    mergeResults, fieldConfidence, attachFieldConfidence, countPrintedTotalEvidence, applyPrintedTotalEvidence, needsNumericConfidencePass, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
+    mergeResults, fieldConfidence, attachFieldConfidence, numericConsistency, countPrintedTotalEvidence, applyPrintedTotalEvidence, needsNumericConfidencePass, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, groupLines, reconcileNumeric,
