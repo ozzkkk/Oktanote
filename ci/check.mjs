@@ -379,9 +379,9 @@ ok('computed OCR values receive lower confidence than verified reads', ocrApi.fi
 ok('repaired OCR dates receive conservative confidence', ocrApi.fieldConfidence({ repaired: true, verified: true }) <= 62);
 ok('better crop can replace a weak existing OCR value', ocrApi.shouldReplaceWithCrop({ confidence: 58 }, 70));
 ok('weaker crop cannot replace a stronger existing OCR value', !ocrApi.shouldReplaceWithCrop({ confidence: 88 }, 90));
-ok('single-pass OCR attaches field confidence', (() => {
+ok('single-pass OCR does not expose synthetic field confidence', (() => {
   const merged = ocrApi.mergeResults([{ fields: { liters: { value: 40 }, price: { value: 50 }, total: { value: 2000 } }, confidence: 78 }]);
-  return merged.fields.liters.confidence > 0 && merged.fields.price.confidence > 0 && merged.fields.total.confidence > 0;
+  return !Number.isFinite(merged.fields.liters.confidence) && !Number.isFinite(merged.fields.price.confidence) && !Number.isFinite(merged.fields.total.confidence);
 })());
 const sampleReceipt = [
   '03-09-2024                         13:54',
