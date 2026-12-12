@@ -371,9 +371,11 @@ ok('active vehicle selection is validated against merged vehicles', syncSource.i
 ok('app-state merge writes its merged state to the dedicated collection', syncSource.includes("collection: 'app_state', record_id: '__app_state__', data: app.value"));
 
 
+const ocrSource = readFileSync(join(root, 'ocr.js'), 'utf8');
 const ocrContext = { window: {}, document: { addEventListener: () => {} }, console, Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
 runInNewContext(readFileSync(join(root, 'ocr.js'), 'utf8'), ocrContext, { timeout: 5000 });
 const ocrApi = ocrContext.window.YakitOCR;
+ok('OCR confidence UI hides low-confidence crop percentages', /f\.confidence >= 80/.test(ocrSource) && /f\.sourceType === 'qr-code'/.test(ocrSource));
 ok('OCR confidence is bounded to 0-100', ocrApi.fieldConfidence({ confidence: 117 }) === 100 && ocrApi.fieldConfidence({ confidence: -4 }) === 0);
 ok('computed OCR values receive lower confidence than verified reads', ocrApi.fieldConfidence({ computed: true }) < ocrApi.fieldConfidence({ verified: true }));
 ok('repaired OCR dates receive conservative confidence', ocrApi.fieldConfidence({ repaired: true, verified: true }) <= 62);
