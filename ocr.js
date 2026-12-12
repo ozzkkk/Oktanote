@@ -484,6 +484,12 @@
     return newConfidence >= 75;
   }
 
+  function shouldAcceptPriceCrop(value, confidence, oldField) {
+    return Number.isFinite(value) && value >= 1 && value <= 500 &&
+      Number.isFinite(confidence) && confidence >= 75 &&
+      shouldReplaceNumericWithCrop(oldField, confidence);
+  }
+
   // Hedefli kırpmadan yalnızca tek, açık bir sayı çıkar. Farklı sayıları
   // (ör. fiş no veya miktar) aynı kırpmadan yanlışlıkla seçmemek için
   // adayın alanın makul aralığında ve 2-3 ondalıklı olmasını şart koş.
@@ -497,6 +503,14 @@
       }
     }
     return candidates.length === 1 ? candidates[0] : null;
+  }
+
+  // TSV kelime kutusunu komşu karakterleri de koruyacak biçimde genişlet.
+  // Termal fişlerde rakamın kenarındaki silik noktalar/kuyruklar kesilmesin.
+  function expandWordRect(word, padX, padY) {
+    const px = Number.isFinite(padX) ? padX : 12;
+    const py = Number.isFinite(padY) ? padY : 10;
+    return { x: word.left - px, y: word.top - py, w: word.width + px * 2, h: word.height + py * 2 };
   }
 
   // Fiyatın TSV kelime kutusunu bul; satır genişliğine göre tahmin etme.
@@ -624,8 +638,7 @@
         }
         let rect;
         if (totalWord) {
-          const w = totalWord.word;
-          rect = { x: w.left - 7, y: w.top - 8, w: w.width + 14, h: w.height + 16 };
+          rect = expandWordRect(totalWord.word, 14, 12);
         } else {
           // Fallback: yalnız sağdaki tutar sütununu kırp; etiket ve diğer
           // satır metinlerini OCR alanına mümkün olduğunca dahil etme.
@@ -657,12 +670,7 @@
         // Tam satır OCR'ından bağımsız bu ikinci okuma, yalnız tek bir fiyat
         // adayı üretirse ve mevcut güçlü kanıtla çelişmezse kullanılabilir.
         const priceWord = findQtyPriceWord([qtyLine]);
-        const priceRect = priceWord ? {
-          x: priceWord.word.left - 5,
-          y: priceWord.word.top - 8,
-          w: priceWord.word.width + 10,
-          h: priceWord.word.height + 16
-        } : {
+        const priceRect = priceWord ? expandWordRect(priceWord.word, 14, 12) : {
           x: qtyLine.left + qtyLine.width * 0.58,
           y: qtyLine.top - 8,
           w: Math.max(12, qtyLine.width * 0.42 + 8),
@@ -672,12 +680,11 @@
         if (priceCrop) {
           const priceValue = parseNumericCropValue(priceCrop.text, 1, 500);
           const priceConfidence = Math.round(priceCrop.conf || 0);
-          const currentLiters = parsed.fields.liters && Number(parsed.fields.liters.value);
-          const currentTotal = parsed.fields.total && Number(parsed.fields.total.value);
-          const priceMatchesPrintedTotal = !Number.isFinite(currentLiters) || !Number.isFinite(currentTotal) ||
-            amountsMatchToCent(currentLiters, priceValue, currentTotal);
-          if (priceValue != null && priceConfidence >= 75 && priceMatchesPrintedTotal &&
-              shouldReplaceNumericWithCrop(parsed.fields.price, priceConfidence)) {
+          // Fişteki basılı toplam, pompa yuvarlaması nedeniyle litre × fiyat
+          // hesabından birkaç kuruş farklı olabilir. Aritmetik uyuşmazlık,
+          // görüntüden açıkça okunan birim fiyat kırpmasını veto etmemeli;
+          // fark ayrı numericConsistency uyarısı olarak gösterilir.
+          if (shouldAcceptPriceCrop(priceValue, priceConfidence, parsed.fields.price)) {
             const oldPrice = parsed.fields.price;
             parsed.fields.price = {
               value: +priceValue.toFixed(3),
@@ -2075,7 +2082,7 @@
     mergeResults, fieldConfidence, attachFieldConfidence, numericConsistency, countPrintedTotalEvidence, applyPrintedTotalEvidence, needsNumericConfidencePass, refreshNumericConsistency, shouldReplaceWithCrop, shouldReplaceNumericWithCrop,
     parseReceipt, parseReceiptQrPayload, decodeReceiptQr, applyReceiptQr, formatReceiptAmount, parseTrNumber, parseTrNumberCandidates, extractDate,
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
-    verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, findTotalAmountWord, groupLines, reconcileNumeric,
+    verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, findTotalAmountWord, expandWordRect, shouldAcceptPriceCrop, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
     recognizeFile, ensureWorker, terminate, warmUp,
     openReceiptModal, closeReceiptModal, applyToRefuel, handleFile, consumeShared,
