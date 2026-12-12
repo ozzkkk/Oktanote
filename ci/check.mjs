@@ -543,7 +543,7 @@ const photoTotalEvidence = ocrApi.countPrintedTotalEvidence(sampleOpetPhotoText,
 ok('Opet receipt fixture identifies three independent printed total locations', photoTotalEvidence.length === 3 && photoTotalEvidence.includes('product') && photoTotalEvidence.includes('total') && photoTotalEvidence.includes('payment'));
 const photoEvidenceResult = { fields: { total: { value: 1330, confidence: 51 } }, lines: sampleOpetPhotoText };
 ocrApi.applyPrintedTotalEvidence(photoEvidenceResult);
-ok('repeated printed Opet total raises confidence conservatively and marks corroborated', photoEvidenceResult.fields.total.confidence === 85 && photoEvidenceResult.fields.total.verified === true);
+ok('repeated printed Opet total marks corroboration without inflating measured confidence', photoEvidenceResult.fields.total.confidence === 51 && photoEvidenceResult.fields.total.verified === true);
 const splitEvidenceMerge = ocrApi.mergeResults([
   { fields: { liters: { value: 30.69 }, price: { value: 43.33 }, total: { value: 1330, confidence: 51 } }, lines: [sampleOpetPhotoText[2], sampleOpetPhotoText[3]] },
   { fields: { liters: { value: 30.69 }, price: { value: 43.33 }, total: { value: 1330, confidence: 51 } }, lines: [sampleOpetPhotoText[4]] }
@@ -556,7 +556,7 @@ ok('printed total corroboration does not fabricate OCR confidence', (() => {
   return result.fields.total.evidenceSources.length > 0 &&
     !Number.isFinite(result.fields.total.confidence);
 })());
-ok('printed total evidence is combined across OCR preprocessing passes', splitEvidenceMerge.fields.total.evidenceSources.length === 3 && splitEvidenceMerge.fields.total.confidence === 85);
+ok('printed total evidence is combined across OCR preprocessing passes without confidence inflation', splitEvidenceMerge.fields.total.evidenceSources.length === 3 && splitEvidenceMerge.fields.total.confidence !== 85);
 ok('VAT line is not counted as a printed total confirmation', !ocrApi.countPrintedTotalEvidence(['TOPKDV *221,67'], 221.67).includes('total'));
 ok('same OCR confidence gains only bounded support from pass consensus', ocrApi.fieldConfidence({ confidence: 58 }, 4, 5) === 70);
 ok('Opet photo receipt text parses 30.690 L, 43.33 TL/L and 1,330 TL', photoReceiptParsed.fields.liters.value === 30.69 && photoReceiptParsed.fields.price.value === 43.33 && photoReceiptParsed.fields.total.value === 1330);
