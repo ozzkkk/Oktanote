@@ -130,6 +130,27 @@ ok('settings.setMany persists related values atomically',
   settingsApi.setMany({ weatherCityId: '06', weatherCityName: 'Ankara', weatherLat: 39.9, weatherLon: 32.8 }) === true &&
   settingsApi.get().weatherCityName === 'Ankara' && settingsApi.get().weatherLat === 39.9);
 
+const photoBackupFixture = {
+  format: 'yakit-takip-backup', version: 7, photos: { photo1: 'data:image/png;base64,AQ==' },
+  state: {
+    vehicles: [{ id: 'v1', name: 'Test araç' }], activeVehicleId: 'v1',
+    refuels: [{ id: 'r1', photos: ['idb:photo1'] }], expenses: [], trips: [], reminders: [], recurring: []
+  }
+};
+ok('backup validation accepts a referenced photo present in the backup',
+  settingsApi.validateBackup(photoBackupFixture) === null);
+const missingPhotoBackup = JSON.parse(JSON.stringify(photoBackupFixture));
+missingPhotoBackup.photos = {};
+ok('backup validation rejects an IndexedDB photo reference with no image payload',
+  !!settingsApi.validateBackup(missingPhotoBackup));
+ok('photo reference checker identifies missing image IDs',
+  settingsApi.missingPhotoReferences(missingPhotoBackup.state, {}).join(',') === 'photo1');
+ok('photo reference checker accepts matching image IDs',
+  settingsApi.missingPhotoReferences(photoBackupFixture.state, photoBackupFixture.photos).length === 0);
+ok('restore path exposes a post-restore legacy photo migration hook',
+  idIndexSource.includes('migrateRestoredPhotos: async') &&
+  settingsModuleSource.includes('await api.migrateRestoredPhotos()'));
+
 // Notification delivery is recorded only after successful delivery.
 let notifyLogRaw = null;
 let notificationPermission = 'denied';

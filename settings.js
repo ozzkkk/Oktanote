@@ -333,10 +333,36 @@
     return new Blob([arr], { type: mime });
   }
 
+  function missingPhotoReferences(state, photos) {
+    var available = photos || {};
+    var missing = Object.create(null);
+    var refuels = state && Array.isArray(state.refuels) ? state.refuels : [];
+    refuels.forEach(function (record) {
+      (Array.isArray(record.photos) ? record.photos : []).forEach(function (ref) {
+        if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
+          var id = ref.slice(4);
+          if (!Object.prototype.hasOwnProperty.call(available, id)) missing[id] = true;
+        }
+      });
+    });
+    return Object.keys(missing);
+  }
+
+  function photoReferenceError(state, photos) {
+    var missing = missingPhotoReferences(state, photos);
+    return missing.length
+      ? 'Yedekte ' + missing.length + ' fotoğrafın verisi eksik. Fotoğraflı yedek oluşturulamadı.'
+      : null;
+  }
+
   async function buildBackup(opts) {
     var o = opts || {};
     var includePhotos = o.photos !== false;
-    var st = window.YakitApp && window.YakitApp.getState ? window.YakitApp.getState() : null;
+    var api = window.YakitApp;
+    if (includePhotos && api && typeof api.waitForPhotoInit === 'function') {
+      await api.waitForPhotoInit();
+    }
+    var st = api && api.getState ? api.getState() : null;
     if (!st) throw new Error('Uygulama verisi okunamadı');
 
     var payload = {
@@ -350,19 +376,27 @@
       photoCount: 0
     };
 
-    if (includePhotos && window.YakitApp && window.YakitApp.getAllPhotos) {
+    if (includePhotos) {
       try {
-        var all = await window.YakitApp.getAllPhotos();
-        for (var i = 0; i < all.length; i++) {
-          var rec = all[i];
-          if (rec && rec.id && rec.blob) {
-            payload.photos[rec.id] = await blobToDataUrl(rec.blob);
+        if (!api || typeof api.getAllPhotos !== 'function') {
+          if (missingPhotoReferences(st, payload.photos).length) {
+            throw new Error('Fotoğraf deposuna erişilemiyor; fotoğraflı yedek oluşturulamadı.');
+          }
+        } else {
+          var all = await api.getAllPhotos();
+          for (var i = 0; i < all.length; i++) {
+            var rec = all[i];
+            if (rec && rec.id && rec.blob) {
+              payload.photos[String(rec.id)] = await blobToDataUrl(rec.blob);
+            }
           }
         }
+        var referenceError = photoReferenceError(st, payload.photos);
+        if (referenceError) throw new Error(referenceError);
         payload.photoCount = Object.keys(payload.photos).length;
       } catch (e) {
         console.warn('Fotoğraflar yedeğe eklenemedi:', e);
-        payload.photoWarning = 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.';
+        payload.photoWarning = e && e.message ? e.message : 'Fotoğraflar yedeğe eklenemedi.';
       }
     }
     return payload;
@@ -376,6 +410,7 @@
 
   async function downloadBackup(opts) {
     var payload = await buildBackup(opts);
+    if (payload.photoWarning) throw new Error(payload.photoWarning);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
@@ -390,6 +425,7 @@
 
   async function shareBackup(opts) {
     var payload = await buildBackup(opts);
+    if (payload.photoWarning) throw new Error(payload.photoWarning);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
@@ -484,6 +520,8 @@
       totalBytes += bytes;
       if (totalBytes > 150 * 1024 * 1024) return 'Fotoğrafların toplam boyutu 150 MB sınırını aşıyor.';
     }
+    var missingPhotoError = photoReferenceError(st, photos);
+    if (missingPhotoError) return missingPhotoError;
     if (obj.version != null && (!Number.isInteger(Number(obj.version)) || Number(obj.version) < 1 || Number(obj.version) > 7)) {
       return 'Bu yedek biçimi desteklenmiyor.';
     }
@@ -554,6 +592,19 @@
         } else {
           throw new Error('Fotoğraf geri yükleme desteği bulunamadı');
         }
+        if (api.getAllPhotos) {
+          var storedPhotos = await api.getAllPhotos();
+          var storedPhotoMap = Object.create(null);
+          storedPhotos.forEach(function (photo) {
+            if (photo && photo.id != null && photo.blob && photo.blob.size > 0) storedPhotoMap[String(photo.id)] = true;
+          });
+          var missingStoredPhotos = missingPhotoReferences(obj.state, storedPhotoMap);
+          if (missingStoredPhotos.length) {
+            throw new Error('Geri yüklenen ' + missingStoredPhotos.length + ' fotoğraf depoda doğrulanamadı.');
+          }
+        } else if (preparedPhotos.length) {
+          throw new Error('Geri yüklenen fotoğraflar depoda doğrulanamadı.');
+        }
       }
 
       if (obj.settings && typeof obj.settings === 'object') {
@@ -564,6 +615,22 @@
         if (!save()) throw new Error('Yedek ayarları kaydedilemedi');
       }
       api.replaceState(obj.state);
+      // Eski yedeklerde görseller kayıtların içinde data URL olarak tutulabilir.
+      // Açılış migrasyonu daha önce tamamlandığından restore sonrasında ayrıca taşı.
+      if (typeof api.migrateRestoredPhotos === 'function') {
+        await api.migrateRestoredPhotos();
+      }
+      if (api.getAllPhotos) {
+        var finalPhotoRecords = await api.getAllPhotos();
+        var finalPhotoMap = Object.create(null);
+        finalPhotoRecords.forEach(function (photo) {
+          if (photo && photo.id != null && photo.blob && photo.blob.size > 0) finalPhotoMap[String(photo.id)] = true;
+        });
+        var finalMissing = missingPhotoReferences(api.getState(), finalPhotoMap);
+        if (finalMissing.length) {
+          throw new Error('Geri yükleme sonrası ' + finalMissing.length + ' fotoğrafın depoda bulunduğu doğrulanamadı.');
+        }
+      }
     } catch (restoreError) {
       var rollbackErrors = [];
       try { if (oldPhotos && api.replaceAllPhotos) await api.replaceAllPhotos(oldPhotos); }
@@ -804,6 +871,7 @@
     buildBackup: buildBackup, downloadBackup: downloadBackup, shareBackup: shareBackup,
     restoreBackup: restoreBackup, readBackupFile: readBackupFile,
     validateBackup: validateBackup, summarizeBackup: summarizeBackup,
+    missingPhotoReferences: missingPhotoReferences,
     backupFileName: backupFileName,
     dataUrlToBlob: dataUrlToBlob, blobToDataUrl: blobToDataUrl,
     createLocalBackup: createLocalBackup, listLocalBackups: listLocalBackups,
