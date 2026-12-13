@@ -865,6 +865,10 @@ const appHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('reset uses stable shared empty vehicle ID', appHtml.includes("const emptyVehicleId = 'v-oktanote-empty-default'") && /activeVehicleId: emptyVehicleId/.test(appHtml) && /id: emptyVehicleId/.test(appHtml));
 ok('reset preserves cloud sync baselines for remote deletion propagation', appHtml.includes('Bulut senkronizasyon baseline') && appHtml.includes('eski bulut') && appHtml.includes('silinmesini diğer cihaza'));
 
+// Exercise the actual photo IndexedDB write/read/clear and object-URL functions.
+const { runPhotoRestoreRuntimeChecks } = await import('./photo-restore-runtime.mjs');
+for (const result of await runPhotoRestoreRuntimeChecks()) ok(result.name, result.passed);
+
 // The creation call sites are checked against their actual source files above.
 // Keep process.exit last so every registered assertion is executed.
 process.exit(fail ? 1 : 0);
