@@ -39,6 +39,7 @@ export async function runPhotoRestoreRuntimeChecks() {
   const created = [];
   const fakeDb = {
     transaction() {
+      console.log('PHOTO_RUNTIME: fake transaction opened');
       const tx = { oncomplete: null, onerror: null, onabort: null };
       const store = {
         put(record) {
@@ -51,8 +52,9 @@ export async function runPhotoRestoreRuntimeChecks() {
           return req;
         },
         clear() {
+          console.log('PHOTO_RUNTIME: fake clear called');
           rows.clear();
-          setTimeout(() => tx.oncomplete?.(), 0);
+          setTimeout(() => { console.log('PHOTO_RUNTIME: fake clear complete', typeof tx.oncomplete); tx.oncomplete?.(); }, 0);
         }
       };
       return { objectStore: () => store };
@@ -64,7 +66,7 @@ export async function runPhotoRestoreRuntimeChecks() {
     photoDb: fakeDb,
     photoDbFailed: false,
     photoUrlCache: new Map(),
-    openPhotoDb: async () => fakeDb,
+    openPhotoDb: async () => { console.log('PHOTO_RUNTIME: openPhotoDb resolved'); return fakeDb; },
     isIdbRef: ref => typeof ref === 'string' && ref.startsWith('idb:'),
     refToId: ref => ref.slice(4),
     URL: {
