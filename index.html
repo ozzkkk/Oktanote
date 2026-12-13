@@ -800,6 +800,7 @@
         </div>
 
         <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4">
+            <div id="refuel-save-diagnostic" class="hidden rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900" role="alert" aria-live="assertive"></div>
             <input type="hidden" id="edit-refuel-id">
             <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80">
                 <label id="label-refuel-odo" class="block text-[11px] font-medium text-slate-500 mb-1">Mesafe sayacı (km)</label>
@@ -1557,6 +1558,7 @@
 <script>
     const STORAGE_KEY = 'yakit_takip_data_v1';
     let dataRecoveryRequired = false, dataRecoveryRaw = null, dataRecoveryReason = '';
+    let lastSaveStateError = '';
 
 
     const defaultState = {
@@ -1655,7 +1657,9 @@
     }
 
     function saveState() {
+        lastSaveStateError = '';
         if (dataRecoveryRequired) {
+            lastSaveStateError = 'Kayıt kurtarma kilidi etkin: ' + (dataRecoveryReason || 'mevcut kayıt yapısı doğrulanamadı.');
             showToast('⚠️ Eski kayıt korunuyor. Önce kurtarma/yedekleme işlemi yapın.');
             return false;
         }
@@ -1663,6 +1667,7 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             return true;
         } catch (e) {
+            lastSaveStateError = (e && e.name ? e.name : 'Error') + ': ' + (e && e.message ? e.message : String(e));
             console.error('Veri kaydetme hatası:', e);
             showToast('⚠️ Veri kaydedilemedi! Depolama alanı dolu olabilir (fotoğraflar çok yer kaplar).');
             return false;
@@ -2900,6 +2905,17 @@
 
     // Kaydetme tamamen senkron yürütülür; hata yakalama sayesinde sessiz Promise
     // reddi oluşmaz. Kayıt öncesi tüm uygulama durumu geri alma için saklanır.
+    function showRefuelSaveDiagnostic(stage, name, message) {
+        const box = document.getElementById('refuel-save-diagnostic');
+        if (!box) {
+            showToast('Dolum kaydedilemedi [' + stage + ']: ' + name + ' — ' + message);
+            return;
+        }
+        box.textContent = 'Dolum kaydedilemedi. Aşama: ' + stage + '. Hata: ' + name + '. Açıklama: ' + message;
+        box.classList.remove('hidden');
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function saveRefuel() {
         const skipGuards = guardBypass;
         guardBypass = false;
@@ -3005,7 +3021,7 @@
             saveStage = 'cihaz belleğine kalıcı kaydetme';
             if (!saveState()) {
                 state = stateBackup;
-                showToast('⚠️ Kayıt kaydedilemedi. Mevcut kayıtlar korundu; depolama durumunu kontrol edin.');
+                showRefuelSaveDiagnostic('cihaz belleğine kalıcı kaydetme', 'StorageWriteBlocked', lastSaveStateError || 'saveState() false döndürdü; ayrıntı üretilemedi.');
                 return;
             }
             persisted = true;
@@ -3015,7 +3031,7 @@
             const errorName = e && e.name ? String(e.name) : 'Error';
             const errorMessage = e && e.message ? String(e.message) : String(e);
             console.error('Dolum kaydetme hatası:', { stage: saveStage, name: errorName, message: errorMessage, stack: e && e.stack ? e.stack : '' });
-            showToast('⚠️ Kaydedilemedi [' + saveStage + ']: ' + errorName + ' — ' + errorMessage);
+            showRefuelSaveDiagnostic(saveStage, errorName, errorMessage);
             return;
         }
 
