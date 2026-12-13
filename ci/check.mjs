@@ -26,12 +26,56 @@ const dataSafetySource = readFileSync(join(root, 'data-safety.js'), 'utf8');
 const dataSafetyContext = { window: {} };
 runInNewContext(dataSafetySource, dataSafetyContext, { timeout: 3000 });
 const inspectLocalData = dataSafetyContext.window.YakitDataSafety.inspect;
+const idSequence = ['-collision', '-fresh', '-fallback'];
+dataSafetyContext.window.crypto = { randomUUID: () => idSequence.shift() || 'fallback' };
+const generatedCollisionSafeId = dataSafetyContext.window.YakitDataSafety.createId('r', [{ id: 'r-collision' }]);
+ok('record ID generator retries an ID already used in the same collection', generatedCollisionSafeId === 'r-fresh');
+const generatedCrossCollectionId = dataSafetyContext.window.YakitDataSafety.createId('r', [{ id: 'e-shared' }]);
+ok('record ID uniqueness is scoped to the target collection', generatedCrossCollectionId === 'r-fallback');
+const fallbackId = (() => {
+  const api = dataSafetyContext.window.YakitDataSafety;
+  const originalCrypto = dataSafetyContext.window.crypto;
+  dataSafetyContext.window.crypto = null;
+  const id = api.createId('test-', []);
+  dataSafetyContext.window.crypto = originalCrypto;
+  return typeof id === 'string' && id.startsWith('test-') && id.length > 10;
+})();
+ok('record ID generator has a fallback when randomUUID is unavailable', fallbackId);
+const idIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
+const idBudgetSource = readFileSync(join(root, 'budget.js'), 'utf8');
+const idMaintenanceSource = readFileSync(join(root, 'maintenance.js'), 'utf8');
+const idCsvSource = readFileSync(join(root, 'csv-import.js'), 'utf8');
+ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', state.refuels)"));
+ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', state.expenses)"));
+ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', state.trips)"));
+ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', state\.vehicles\)/g) || []).length === 2);
+ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', st.reminders)"));
+ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', st().recurring)"));
+ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', s.expenses)"));
+ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', s.refuels)") && idCsvSource.includes("createId('csvE', s.expenses)"));
 const goodLocalState = { activeVehicleId: 'v1', vehicles: [{ id: 'v1', name: 'Test' }], refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {} };
 ok('local data safety accepts valid state', inspectLocalData(JSON.stringify(goodLocalState)).ok);
 ok('local data safety rejects malformed JSON', !inspectLocalData('{broken').ok);
 ok('local data safety rejects missing vehicle list', !inspectLocalData(JSON.stringify({ vehicles: [], refuels: [] })).ok);
 ok('local data safety rejects malformed record collections', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: {} })).ok);
 ok('local data safety rejects duplicate vehicle IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, vehicles: [{ id: 'v1', name: 'A' }, { id: 'v1', name: 'B' }] })).ok);
+
+ok('local data safety rejects refuel records without IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ liters: 10 }] })).ok);
+ok('local data safety rejects duplicate refuel IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ id: 'r1' }, { id: 'r1' }] })).ok);
+ok('local data safety rejects duplicate expense IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, expenses: [{ id: 'e1' }, { id: 'e1' }] })).ok);
+ok('local data safety rejects duplicate trip IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, trips: [{ id: 't1' }, { id: 't1' }] })).ok);
+ok('local data safety rejects duplicate reminder IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, reminders: [{ id: 'm1' }, { id: 'm1' }] })).ok);
+ok('local data safety rejects duplicate recurring IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, recurring: [{ id: 'c1' }, { id: 'c1' }] })).ok);
+ok('local data safety scopes IDs to each collection', inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: 'same-id' }], expenses: [{ id: 'same-id' }]
+})).ok);
+ok('local data safety rejects whitespace-only vehicle IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   '
+})).ok);
+ok('local data safety rejects whitespace-only record IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: '   ' }]
+})).ok);
+
 
 // GPS trip values must stay canonical kilometres even when the UI is set to miles.
 const gpsSource = readFileSync(join(root, 'gps.js'), 'utf8');
@@ -282,6 +326,50 @@ ok('local backup stores a SHA-256 integrity checksum', /async function backupChe
 ok('local backup verifies checksum before restore', /actual !== rec\.checksum/.test(settings) && settings.indexOf('actual !== rec.checksum') < settings.indexOf('return rec.payload'));
 ok('restore refuses to proceed without a complete photo safety backup', /safety && safety\.warning/.test(settings) && /fotoğraflı güvenlik yedeği doğrulanamadı/.test(settings));
 ok('backup accepts valid current schema', validateBackup(validBackup) === null);
+
+ok('backup rejects refuel records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ liters: 10 }] }
+}));
+ok('backup rejects duplicate refuel IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 'r1' }, { id: 'r1' }] }
+}));
+ok('backup rejects duplicate expense IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, expenses: [{ id: 'e1' }, { id: 'e1' }] }
+}));
+ok('backup rejects trip records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ title: 'Trip' }] }
+}));
+ok('backup rejects duplicate trip IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ id: 't1' }, { id: 't1' }] }
+}));
+ok('backup rejects reminder records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ title: 'Reminder' }] }
+}));
+ok('backup rejects duplicate reminder IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ id: 'm1' }, { id: 'm1' }] }
+}));
+ok('backup rejects recurring records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ title: 'Recurring' }] }
+}));
+ok('backup rejects duplicate recurring IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ id: 'c1' }, { id: 'c1' }] }
+}));
+ok('backup allows same ID across different collections', validateBackup({
+  ...validBackup,
+  state: { ...validBackup.state, refuels: [{ id: 'shared' }], expenses: [{ id: 'shared' }] }
+}) === null);
+ok('backup rejects blank and non-string record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 123 }] }
+}) && !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '' }] }
+}));
+ok('backup rejects whitespace-only record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '   ' }] }
+}));
+ok('backup rejects whitespace-only vehicle IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   ' }
+}));
+
 ok('backup rejects invalid record collections', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: {} }
 }));
@@ -332,9 +420,63 @@ try {
 ok('restore rolls back state and photos after write failure', rollbackObserved);
 
 
+// A photo-store write that mutates partially and then fails must restore the old photos.
+let photoWriteCalls = 0;
+let photoFailureState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç' }],
+  refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}
+};
+const photoFailureOld = { id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) };
+let photoFailurePhotos = [photoFailureOld];
+settingsContext.window.YakitApp = {
+  getState: () => photoFailureState,
+  getAllPhotos: async () => photoFailurePhotos.slice(),
+  replaceAllPhotos: async (records) => {
+    photoWriteCalls++;
+    photoFailurePhotos = records.slice();
+    if (photoWriteCalls === 1) throw new Error('simulated partial photo write failure');
+  },
+  replaceState: (next) => { photoFailureState = next; }
+};
+let photoRollbackObserved = false;
+try {
+  await settingsContext.window.YakitSettings.restoreBackup({
+    ...validBackup,
+    photos: { newPhoto: 'data:image/jpeg;base64,/9j/2Q==' }
+  }, { safety: false });
+} catch (e) {
+  photoRollbackObserved = photoWriteCalls === 2 &&
+    photoFailurePhotos.length === 1 && photoFailurePhotos[0].id === 'old-photo' &&
+    photoFailureState.vehicles[0].id === 'v1';
+}
+ok('restore rolls back photos after a partially failed photo write', photoRollbackObserved);
+
+
+
 ok('backup rejects unsupported format version', !!validateBackup({
   ...validBackup, version: 99
 }));
+
+// Synthetic legacy-core fixtures: the repository's earliest tracked backup
+// implementation already used format version 7; versions 1–6 have no archived
+// fixtures in this repository, so these only guard the validator's old-version
+// acceptance when the historical core record IDs are present.
+const legacyCoreState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç', odometer: 1000 }],
+  refuels: [{ id: 'r1', vehicleId: 'v1', liters: 10, totalCost: 100 }]
+};
+for (let legacyVersion = 1; legacyVersion <= 6; legacyVersion++) {
+  const legacyFixture = {
+    format: 'yakit-takip-backup',
+    version: legacyVersion,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    state: JSON.parse(JSON.stringify(legacyCoreState))
+  };
+  ok('legacy backup version ' + legacyVersion + ' accepts the known ID-bearing core schema',
+    validateBackup(legacyFixture) === null);
+}
 
 // Encrypted backup round-trip and hostile KDF parameter checks.
 const secureContext = {
@@ -342,6 +484,65 @@ const secureContext = {
   ArrayBuffer, Date, console, btoa, atob
 };
 const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
+
+async function runEncryptedExportGuardTest(backupPayload) {
+  let clickHandler = null;
+  let encryptCalls = 0, blobCalls = 0, objectUrlCalls = 0, anchorClicks = 0, lastBackupWrites = 0;
+  const status = { textContent: '' };
+  const passInput = { value: 'oktanote-test-pass' };
+  const button = { addEventListener: (_name, fn) => { clickHandler = fn; } };
+  const anchor = { href: '', download: '', click: () => { anchorClicks++; }, remove: () => {} };
+  const testCrypto = {
+    getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+    subtle: {
+      importKey: webcrypto.subtle.importKey.bind(webcrypto.subtle),
+      deriveKey: webcrypto.subtle.deriveKey.bind(webcrypto.subtle),
+      encrypt: async (...args) => { encryptCalls++; return webcrypto.subtle.encrypt(...args); },
+      decrypt: webcrypto.subtle.decrypt.bind(webcrypto.subtle)
+    }
+  };
+  class TestBlob { constructor() { blobCalls++; } }
+  const testUi = { open: () => {}, close: () => {}, toast: () => {} };
+  const context = {
+    window: {
+      crypto: testCrypto,
+      YakitSettings: {
+        buildBackup: async () => backupPayload,
+        set: () => { lastBackupWrites++; }
+      },
+      OktanoteUI: testUi
+    },
+    OktanoteUI: testUi,
+    crypto: testCrypto, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Date,
+    Blob: TestBlob,
+    URL: { createObjectURL: () => { objectUrlCalls++; return 'blob:test'; }, revokeObjectURL: () => {} },
+    document: {
+      getElementById: (id) => id === 'sb-go' ? button : id === 'sb-pass' ? passInput : status,
+      createElement: () => anchor,
+      body: { appendChild: () => {} }
+    },
+    setTimeout: () => 0,
+    console, btoa, atob
+  };
+  runInNewContext(secureSource, context, { timeout: 3000 });
+  context.window.YakitSecureBackup.exportPrompt();
+  if (!clickHandler) return { ok: false, reason: 'password modal handler was not registered' };
+  await clickHandler();
+  return {
+    ok: encryptCalls === 0 && blobCalls === 0 && objectUrlCalls === 0 &&
+      anchorClicks === 0 && lastBackupWrites === 0 && status.textContent.startsWith('Hata: '),
+    encryptCalls, blobCalls, objectUrlCalls, anchorClicks, lastBackupWrites, status: status.textContent
+  };
+}
+const missingEncryptedPayload = await runEncryptedExportGuardTest(null);
+ok('encrypted export stops safely when backup payload is missing',
+  missingEncryptedPayload.ok, JSON.stringify(missingEncryptedPayload));
+const photoWarningEncryptedPayload = await runEncryptedExportGuardTest({
+  ...validBackup, photoWarning: 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.'
+});
+ok('encrypted export stops safely when photo reading fails',
+  photoWarningEncryptedPayload.ok, JSON.stringify(photoWarningEncryptedPayload));
+
 runInNewContext(secureSource, secureContext, { timeout: 3000 });
 const secureApi = secureContext.window.YakitSecureBackup;
 const encrypted = await secureApi.encryptPayload(validBackup, 'oktanote-test-pass');
@@ -635,11 +836,11 @@ ok('receipt time is normalized to HH:mm', parsedReceiptDateTime.fields.time && p
 ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSync(join(root, 'ocr.js'), 'utf8')));
 
 
-
-process.exit(fail ? 1 : 0);
-
-
 // Resetting on multiple devices must create the same empty vehicle identity.
 const appHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('reset uses stable shared empty vehicle ID', appHtml.includes("const emptyVehicleId = 'v-oktanote-empty-default'") && /activeVehicleId: emptyVehicleId/.test(appHtml) && /id: emptyVehicleId/.test(appHtml));
 ok('reset preserves cloud sync baselines for remote deletion propagation', appHtml.includes('Bulut senkronizasyon baseline') && appHtml.includes('eski bulut') && appHtml.includes('silinmesini diğer cihaza'));
+
+// The creation call sites are checked against their actual source files above.
+// Keep process.exit last so every registered assertion is executed.
+process.exit(fail ? 1 : 0);

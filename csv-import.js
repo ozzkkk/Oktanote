@@ -179,9 +179,9 @@
           return sameSource || sameDetails;
         });
         if (dup) { skipped++; return; }
-        s.refuels.push(Object.assign({ id: 'csv' + Date.now() + '-' + i, vehicleId: vid }, r));
+        s.refuels.push(Object.assign({ id: window.YakitDataSafety.createId('csv', s.refuels), vehicleId: vid }, r));
       } else {
-        s.expenses.push(Object.assign({ id: 'csvE' + Date.now() + '-' + i, vehicleId: vid }, r));
+        s.expenses.push(Object.assign({ id: window.YakitDataSafety.createId('csvE', s.expenses), vehicleId: vid }, r));
       }
       added++;
     });

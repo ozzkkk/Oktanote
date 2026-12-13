@@ -256,7 +256,7 @@
       if (r) Object.assign(r, { type: type, title: title || TYPES[type].label, dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths, note: note, done: false });
     } else {
       st.reminders.push({
-        id: 'm' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        id: window.YakitDataSafety.createId('m', st.reminders),
         vehicleId: v.id, type: type, title: title || TYPES[type].label,
         dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
         note: note, done: false, createdAt: new Date().toISOString(), lastDoneDate: '', lastDoneKm: null

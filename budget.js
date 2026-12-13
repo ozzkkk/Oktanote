@@ -96,7 +96,7 @@
       var interval = Math.max(1, Number(document.getElementById('rec-interval').value) || 1);
       var next = document.getElementById('rec-next').value || today();
       if (!cat || !(amount > 0)) { OktanoteUI.toast('Kategori ve tutar girin'); return; }
-      st().recurring.push({ id: 'rec' + Date.now(), vehicleId: v.id, category: cat, amount: amount, intervalMonths: interval, nextDate: next, note: '', active: true });
+      st().recurring.push({ id: window.YakitDataSafety.createId('rec', st().recurring), vehicleId: v.id, category: cat, amount: amount, intervalMonths: interval, nextDate: next, note: '', active: true });
       save(); openRecurring(); OktanoteUI.toast('Tekrarlayan gider eklendi');
     });
     OktanoteUI.body('recurring-modal').querySelectorAll('[data-rec-del]').forEach(function (b) {
@@ -113,7 +113,7 @@
       if (r.active === false) return;
       var guard = 0;
       while (r.nextDate && r.nextDate <= t && guard < 120) {
-        s.expenses.push({ id: 'e' + Date.now() + '-' + added, vehicleId: r.vehicleId, category: r.category, amount: Number(r.amount) || 0, date: r.nextDate, note: 'Tekrarlayan gider' });
+        s.expenses.push({ id: window.YakitDataSafety.createId('e', s.expenses), vehicleId: r.vehicleId, category: r.category, amount: Number(r.amount) || 0, date: r.nextDate, note: 'Tekrarlayan gider' });
         r.lastAdded = r.nextDate;
         r.nextDate = addMonths(r.nextDate, Math.max(1, Number(r.intervalMonths) || 1));
         added++; guard++;
