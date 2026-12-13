@@ -303,6 +303,33 @@ ok('backup rejects duplicate refuel IDs', !!validateBackup({
 ok('backup rejects duplicate expense IDs', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, expenses: [{ id: 'e1' }, { id: 'e1' }] }
 }));
+ok('backup rejects trip records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ title: 'Trip' }] }
+}));
+ok('backup rejects duplicate trip IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ id: 't1' }, { id: 't1' }] }
+}));
+ok('backup rejects reminder records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ title: 'Reminder' }] }
+}));
+ok('backup rejects duplicate reminder IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ id: 'm1' }, { id: 'm1' }] }
+}));
+ok('backup rejects recurring records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ title: 'Recurring' }] }
+}));
+ok('backup rejects duplicate recurring IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ id: 'c1' }, { id: 'c1' }] }
+}));
+ok('backup allows same ID across different collections', validateBackup({
+  ...validBackup,
+  state: { ...validBackup.state, refuels: [{ id: 'shared' }], expenses: [{ id: 'shared' }] }
+}) === null);
+ok('backup rejects blank and non-string record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 123 }] }
+}) && !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '' }] }
+}));
 
 ok('backup rejects invalid record collections', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: {} }
