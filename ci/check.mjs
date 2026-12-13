@@ -147,6 +147,9 @@ ok('photo reference checker identifies missing image IDs',
   settingsApi.missingPhotoReferences(missingPhotoBackup.state, {}).join(',') === 'photo1');
 ok('photo reference checker accepts matching image IDs',
   settingsApi.missingPhotoReferences(photoBackupFixture.state, photoBackupFixture.photos).length === 0);
+ok('restore path exposes a post-restore legacy photo migration hook',
+  idIndexSource.includes('migrateRestoredPhotos: async') &&
+  settingsModuleSource.includes('await api.migrateRestoredPhotos()'));
 
 // Notification delivery is recorded only after successful delivery.
 let notifyLogRaw = null;
