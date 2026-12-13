@@ -446,6 +446,26 @@ ok('backup rejects unsupported format version', !!validateBackup({
   ...validBackup, version: 99
 }));
 
+// Synthetic legacy-core fixtures: the repository's earliest tracked backup
+// implementation already used format version 7; versions 1–6 have no archived
+// fixtures in this repository, so these only guard the validator's old-version
+// acceptance when the historical core record IDs are present.
+const legacyCoreState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç', odometer: 1000 }],
+  refuels: [{ id: 'r1', vehicleId: 'v1', liters: 10, totalCost: 100 }]
+};
+for (let legacyVersion = 1; legacyVersion <= 6; legacyVersion++) {
+  const legacyFixture = {
+    format: 'yakit-takip-backup',
+    version: legacyVersion,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    state: JSON.parse(JSON.stringify(legacyCoreState))
+  };
+  ok('legacy backup version ' + legacyVersion + ' accepts the known ID-bearing core schema',
+    validateBackup(legacyFixture) === null);
+}
+
 // Encrypted backup round-trip and hostile KDF parameter checks.
 const secureContext = {
   window: {}, crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array,
