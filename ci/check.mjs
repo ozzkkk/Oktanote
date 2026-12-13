@@ -426,10 +426,61 @@ const secureContext = {
 };
 const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
 
-ok('encrypted export refuses a missing or photo-incomplete backup before encryption',
-  secureSource.includes("if (!payload) throw new Error('Yedek verisi oluşturulamadı.');") &&
-  secureSource.includes('if (payload.photoWarning) throw new Error(payload.photoWarning);') &&
-  secureSource.indexOf('if (payload.photoWarning)') < secureSource.indexOf('var enc = await encryptPayload(payload, pass);'));
+async function runEncryptedExportGuardTest(backupPayload) {
+  let clickHandler = null;
+  let encryptCalls = 0, blobCalls = 0, objectUrlCalls = 0, anchorClicks = 0, lastBackupWrites = 0;
+  const status = { textContent: '' };
+  const passInput = { value: 'oktanote-test-pass' };
+  const button = { addEventListener: (_name, fn) => { clickHandler = fn; } };
+  const anchor = { href: '', download: '', click: () => { anchorClicks++; }, remove: () => {} };
+  const testCrypto = {
+    getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+    subtle: {
+      importKey: webcrypto.subtle.importKey.bind(webcrypto.subtle),
+      deriveKey: webcrypto.subtle.deriveKey.bind(webcrypto.subtle),
+      encrypt: async (...args) => { encryptCalls++; return webcrypto.subtle.encrypt(...args); },
+      decrypt: webcrypto.subtle.decrypt.bind(webcrypto.subtle)
+    }
+  };
+  class TestBlob { constructor() { blobCalls++; } }
+  const context = {
+    window: {
+      crypto: testCrypto,
+      YakitSettings: {
+        buildBackup: async () => backupPayload,
+        set: () => { lastBackupWrites++; }
+      },
+      OktanoteUI: { open: () => {}, close: () => {}, toast: () => {} }
+    },
+    crypto: testCrypto, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Date,
+    Blob: TestBlob,
+    URL: { createObjectURL: () => { objectUrlCalls++; return 'blob:test'; }, revokeObjectURL: () => {} },
+    document: {
+      getElementById: (id) => id === 'sb-go' ? button : id === 'sb-pass' ? passInput : status,
+      createElement: () => anchor,
+      body: { appendChild: () => {} }
+    },
+    setTimeout: () => 0,
+    console, btoa, atob
+  };
+  runInNewContext(secureSource, context, { timeout: 3000 });
+  context.window.YakitSecureBackup.exportPrompt();
+  if (!clickHandler) return { ok: false, reason: 'password modal handler was not registered' };
+  await clickHandler();
+  return {
+    ok: encryptCalls === 0 && blobCalls === 0 && objectUrlCalls === 0 &&
+      anchorClicks === 0 && lastBackupWrites === 0 && status.textContent.startsWith('Hata: '),
+    encryptCalls, blobCalls, objectUrlCalls, anchorClicks, lastBackupWrites, status: status.textContent
+  };
+}
+const missingEncryptedPayload = await runEncryptedExportGuardTest(null);
+ok('encrypted export stops safely when backup payload is missing',
+  missingEncryptedPayload.ok, JSON.stringify(missingEncryptedPayload));
+const photoWarningEncryptedPayload = await runEncryptedExportGuardTest({
+  ...validBackup, photoWarning: 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.'
+});
+ok('encrypted export stops safely when photo reading fails',
+  photoWarningEncryptedPayload.ok, JSON.stringify(photoWarningEncryptedPayload));
 
 runInNewContext(secureSource, secureContext, { timeout: 3000 });
 const secureApi = secureContext.window.YakitSecureBackup;
