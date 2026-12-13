@@ -90,5 +90,19 @@ export async function runSyncPhotoReferenceChecks() {
     await api.syncPhotos(makeClient(remoteTombstone, conflict), { id: 'user-1' }, [], new Set(['photo-a']));
   } catch (error) { danglingReferenceRejected = /fotoğraf bulunamadı/i.test(error.message); }
   check('cloud tombstone cannot silently leave a live record with a missing photo', danglingReferenceRejected);
+
+  const localTombstoneConflict = { updates: [], downloaded: [], deleted: [] };
+  context.window.YakitApp.deletePhoto = async id => localTombstoneConflict.deleted.push(id);
+  let referencedTombstoneRejected = false;
+  try {
+    await api.syncPhotos(
+      makeClient(remoteTombstone, localTombstoneConflict),
+      { id: 'user-1' },
+      [{ id: 'photo-a', blob: new Blob(['local-photo'], { type: 'image/jpeg' }) }],
+      new Set(['photo-a'])
+    );
+  } catch (error) { referencedTombstoneRejected = /bulutta silinmiş/i.test(error.message); }
+  check('cloud tombstone does not silently delete a local photo still referenced by a record',
+    referencedTombstoneRejected && localTombstoneConflict.deleted.length === 0);
   return checks;
 }
