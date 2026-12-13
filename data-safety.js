@@ -35,5 +35,24 @@
     if(data.activeVehicleId&&!ids[data.activeVehicleId]) return {ok:false,reason:'Seçili araç araç listesinde bulunamadı.'};
     return {ok:true,data:data,reason:''};
   }
-  root.YakitDataSafety={inspect:inspect};
+  function createId(prefix, rows) {
+    var used = Object.create(null);
+    if (Array.isArray(rows)) {
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row && typeof row.id === 'string') used[row.id] = true;
+      }
+    }
+    for (var attempt = 0; attempt < 100; attempt++) {
+      var suffix = '';
+      try {
+        if (root.crypto && typeof root.crypto.randomUUID === 'function') suffix = root.crypto.randomUUID();
+      } catch (e) {}
+      if (!suffix) suffix = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+      var id = String(prefix || '') + suffix;
+      if (!Object.prototype.hasOwnProperty.call(used, id)) return id;
+    }
+    throw new Error('Benzersiz kayıt kimliği oluşturulamadı.');
+  }
+  root.YakitDataSafety={inspect:inspect,createId:createId};
 })(typeof window!=='undefined'?window:globalThis);
