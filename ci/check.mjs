@@ -873,6 +873,10 @@ for (const result of runSafetyBackupChecks()) ok(result.name, result.passed);
 const { runPhotoRestoreRuntimeChecks } = await import('./photo-restore-runtime.mjs');
 for (const result of await runPhotoRestoreRuntimeChecks()) ok(result.name, result.passed);
 
+// Exercise the production backup builder, legacy schema acceptance and restore rollback.
+const { checks: backupIntegrityChecks } = await import('./backup-integrity-runtime.mjs');
+for (const result of backupIntegrityChecks) ok(result.name, result.passed);
+
 // The creation call sites are checked against their actual source files above.
 // Keep process.exit last so every registered assertion is executed.
 process.exit(fail ? 1 : 0);
