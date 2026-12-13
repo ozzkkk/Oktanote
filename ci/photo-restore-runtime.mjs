@@ -43,16 +43,16 @@ export async function runPhotoRestoreRuntimeChecks() {
       const store = {
         put(record) {
           rows.set(String(record.id), record);
-          queueMicrotask(() => tx.oncomplete?.());
+          setTimeout(() => tx.oncomplete?.(), 0);
         },
         get(id) {
           const req = { result: undefined, onsuccess: null, onerror: null };
-          queueMicrotask(() => { req.result = rows.get(String(id)) || null; req.onsuccess?.(); });
+          setTimeout(() => { req.result = rows.get(String(id)) || null; req.onsuccess?.(); }, 0);
           return req;
         },
         clear() {
           rows.clear();
-          queueMicrotask(() => tx.oncomplete?.());
+          setTimeout(() => tx.oncomplete?.(), 0);
         }
       };
       return { objectStore: () => store };
@@ -81,7 +81,8 @@ export async function runPhotoRestoreRuntimeChecks() {
     Error,
     String,
     Date,
-    console
+    console,
+    setTimeout
   };
 
   const functions = [
