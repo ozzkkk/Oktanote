@@ -3823,6 +3823,12 @@
         // Restore must wait until startup migration/orphan cleanup has finished.
         // Otherwise cleanup can snapshot the old state and delete newly restored photos.
         waitForPhotoInit: async () => { if (photoInitPromise) await photoInitPromise; },
+        // Restore sonrası base64 olarak gelen eski fotoğrafları IndexedDB'ye taşı.
+        migrateRestoredPhotos: async () => {
+            const migrated = await migratePhotosToIndexedDb();
+            await cleanupOrphanPhotos();
+            return migrated;
+        },
         getState: () => state,
         replaceState: (next) => {
             // Başarısız localStorage yazımını sessizce geçme: yedek geri yükleme
