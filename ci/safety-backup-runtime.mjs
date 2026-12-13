@@ -18,7 +18,7 @@ export function runSafetyBackupChecks() {
   const source = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
   const helper = extractFunction(source, 'function safetyBackupFingerprint(');
   const context = {};
-  runInNewContext(helper + '\\nthis.fingerprint = safetyBackupFingerprint;', context, { timeout: 1000 });
+  runInNewContext(helper + '\nthis.fingerprint = safetyBackupFingerprint;', context, { timeout: 1000 });
   const fingerprint = context.fingerprint;
   const base = {
     format: 'oktanote-backup', version: 7, createdAt: '2026-12-13T10:00:00.000Z',
