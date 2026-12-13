@@ -427,6 +427,25 @@
         }
       }
     }
+
+    // Her kayıt koleksiyonunda kimlik zorunlu ve koleksiyon içinde benzersiz olmalı.
+    // Kimlikler farklı koleksiyonlarda aynı metin olabilir.
+    var recordFields = ['refuels', 'expenses', 'trips', 'reminders', 'recurring'];
+    for (var rf = 0; rf < recordFields.length; rf++) {
+      var recordField = recordFields[rf];
+      var records = st[recordField] || [];
+      var recordIds = Object.create(null);
+      for (var ri = 0; ri < records.length; ri++) {
+        var recordId = records[ri].id;
+        if (typeof recordId !== 'string' || !recordId) {
+          return 'Yedekte "' + recordField + '" listesinde kimliği eksik veya geçersiz kayıt var (sıra: ' + (ri + 1) + ').';
+        }
+        if (Object.prototype.hasOwnProperty.call(recordIds, recordId)) {
+          return 'Yedekte "' + recordField + '" listesinde yinelenen kayıt kimliği var.';
+        }
+        recordIds[recordId] = true;
+      }
+    }
     if (st.vehicles.length > 1000 || st.refuels.length > 100000 ||
         (st.expenses && st.expenses.length > 100000) ||
         (st.trips && st.trips.length > 100000) ||
