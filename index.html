@@ -2898,116 +2898,130 @@
         saveRefuel();
     }
 
-    async function saveRefuel() {
-        const vehicle = getActiveVehicle();
-        const editId = document.getElementById('edit-refuel-id').value;
-        const odo = readDistInput('refuel-odo') || vehicle.odometer;
-        const liters = readVolInput('refuel-liters');
-        const price = readPriceInput('refuel-price');
-        const total = parseFloat(document.getElementById('refuel-total').value);
-
-        if (isNaN(liters) || liters <= 0 || isNaN(total) || total <= 0) {
-            showToast('Lütfen geçerli litre ve tutar girin');
-            return;
-        }
-
-        const cond = document.getElementById('refuel-weather-cond').value;
-        const temp = document.getElementById('refuel-weather-temp').value;
-
-        const recordData = {
-            vehicleId: vehicle.id,
-            odometer: odo,
-            liters: liters,
-            pricePerLiter: !isNaN(price) && price > 0 ? price : +(total / liters).toFixed(2),
-            totalCost: total,
-            fuelType: document.getElementById('refuel-type').value,
-            date: document.getElementById('refuel-date').value,
-            time: document.getElementById('refuel-time').value,
-            fullTank: document.getElementById('refuel-full').checked,
-            station: selectedStationName || 'Belirtilmedi',
-            stationLat: selectedStationMeta ? selectedStationMeta.lat : null,
-            stationLon: selectedStationMeta ? selectedStationMeta.lon : null,
-            stationAddress: selectedStationMeta ? (selectedStationMeta.address || '') : '',
-            stationSource: selectedStationMeta ? (selectedStationMeta.source || 'harita') : (selectedStationName ? 'manuel' : ''),
-            stationOsmType: selectedStationMeta ? (selectedStationMeta.osmType || null) : null,
-            stationOsmId: selectedStationMeta ? (selectedStationMeta.osmId || null) : null,
-            weather: `${cond} · ${temp}°C`,
-            photos: [...currentRefuelPhotos],
-            note: document.getElementById('refuel-note').value.trim()
-        };
-
-        // v10.2: veri giriş korumaları — uyarmak için, engellemek için değil
-        if (!guardBypass && window.YakitGuards && guardsEnabled()) {
-            const warnings = window.YakitGuards.check(recordData, {
-                refuels: state.refuels, editId: editId, vehicle: vehicle
-            });
-            if (warnings.length) { openGuardModal(warnings); return; }
-        }
+    // Kaydetme tamamen senkron yürütülür; hata yakalama sayesinde sessiz Promise
+    // reddi oluşmaz. Kayıt öncesi tüm uygulama durumu geri alma için saklanır.
+    function saveRefuel() {
+        const skipGuards = guardBypass;
         guardBypass = false;
-
-        // Depolama hatasında geri alma için anlık görüntü
-        const refuelsBackup = JSON.parse(JSON.stringify(state.refuels));
-        const odoBackup = vehicle.odometer;
-        const tankBackup = vehicle.tankCapacity;
-
-        // Düzenlemede kaldırılan eski fotoğrafları belirle (kayıt başarılı olursa silinecek)
+        let stateBackup = null;
+        let persisted = false;
+        let editId = '';
         let removedPhotoIds = [];
-        if (editId) {
-            const old = state.refuels.find(r => r.id === editId);
-            if (old && Array.isArray(old.photos)) {
-                const kept = new Set(currentRefuelPhotos);
-                removedPhotoIds = old.photos.filter(p => isIdbRef(p) && !kept.has(p)).map(refToId);
+
+        try {
+            // İşlem öncesi tam durum anlık görüntüsü: hata olursa dört ana kayıt
+            // dahil tüm uygulama verisi bellekte eski hâline döndürülür.
+            stateBackup = JSON.parse(JSON.stringify(state));
+
+            const vehicle = getActiveVehicle();
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+
+            editId = document.getElementById('edit-refuel-id').value;
+            const odo = readDistInput('refuel-odo') || vehicle.odometer;
+            const liters = readVolInput('refuel-liters');
+            const price = readPriceInput('refuel-price');
+            const total = parseFloat(document.getElementById('refuel-total').value);
+
+            if (isNaN(liters) || liters <= 0 || isNaN(total) || total <= 0) {
+                showToast('Lütfen geçerli litre ve tutar girin');
+                return;
             }
-        }
 
-        if (editId) {
-            const idx = state.refuels.findIndex(r => r.id === editId);
-            if (idx !== -1) {
-                state.refuels[idx] = { ...state.refuels[idx], ...recordData };
+            const cond = document.getElementById('refuel-weather-cond').value;
+            const temp = document.getElementById('refuel-weather-temp').value;
+
+            const recordData = {
+                vehicleId: vehicle.id,
+                odometer: odo,
+                liters: liters,
+                pricePerLiter: !isNaN(price) && price > 0 ? price : +(total / liters).toFixed(2),
+                totalCost: total,
+                fuelType: document.getElementById('refuel-type').value,
+                date: document.getElementById('refuel-date').value,
+                time: document.getElementById('refuel-time').value,
+                fullTank: document.getElementById('refuel-full').checked,
+                station: selectedStationName || 'Belirtilmedi',
+                stationLat: selectedStationMeta ? selectedStationMeta.lat : null,
+                stationLon: selectedStationMeta ? selectedStationMeta.lon : null,
+                stationAddress: selectedStationMeta ? (selectedStationMeta.address || '') : '',
+                stationSource: selectedStationMeta ? (selectedStationMeta.source || 'harita') : (selectedStationName ? 'manuel' : ''),
+                stationOsmType: selectedStationMeta ? (selectedStationMeta.osmType || null) : null,
+                stationOsmId: selectedStationMeta ? (selectedStationMeta.osmId || null) : null,
+                weather: `${cond} · ${temp}°C`,
+                photos: [...currentRefuelPhotos],
+                note: document.getElementById('refuel-note').value.trim()
+            };
+
+            // Uyarılar yalnızca ilk denemede gösterilir; kullanıcı onay verirse
+            // aynı kayıt verisi ikinci kez kontrol penceresine takılmaz.
+            if (!skipGuards && window.YakitGuards && guardsEnabled()) {
+                const warnings = window.YakitGuards.check(recordData, {
+                    refuels: state.refuels, editId: editId, vehicle: vehicle
+                });
+                if (warnings.length) {
+                    openGuardModal(warnings);
+                    return;
+                }
             }
-        } else {
-            state.refuels.push({
-                id: window.YakitDataSafety.createId('r', state.refuels),
-                ...recordData
-            });
-        }
 
-        state.refuels.sort(compareRefuelsDesc);
-
-        // Aracın güncel kilometresini güncelle
-        const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
-        if (vRefuels.length > 0) {
-            const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
+            // Düzenlemede kaldırılan eski fotoğraflar yalnızca kalıcı kayıt
+            // başarılı olduktan sonra silinir.
             if (editId) {
-                vehicle.odometer = maxOdo;
-            } else if (odo > vehicle.odometer) {
-                vehicle.odometer = odo;
+                const old = state.refuels.find(r => r.id === editId);
+                if (old && Array.isArray(old.photos)) {
+                    const kept = new Set(currentRefuelPhotos);
+                    removedPhotoIds = old.photos.filter(p => isIdbRef(p) && !kept.has(p)).map(refToId);
+                }
+                const idx = state.refuels.findIndex(r => r.id === editId);
+                if (idx !== -1) state.refuels[idx] = { ...state.refuels[idx], ...recordData };
+            } else {
+                state.refuels.push({
+                    id: window.YakitDataSafety.createId('r', state.refuels),
+                    ...recordData
+                });
             }
-        }
 
-        const tankCapVal = readVolInput('refuel-tank-capacity');
-        if (!isNaN(tankCapVal) && tankCapVal > 0) {
-            vehicle.tankCapacity = tankCapVal;
-        }
+            state.refuels.sort(compareRefuelsDesc);
 
-        if (!saveState()) {
-            // Depolama başarısız: durumu geri al, modalı açık tut, fotoğraflara dokunma
-            state.refuels = refuelsBackup;
-            vehicle.odometer = odoBackup;
-            vehicle.tankCapacity = tankBackup;
-            showToast('⚠️ Kayıt yerel depoya yazılamadı, işlem geri alındı');
+            const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
+            if (vRefuels.length > 0) {
+                const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
+                if (editId) vehicle.odometer = maxOdo;
+                else if (odo > vehicle.odometer) vehicle.odometer = odo;
+            }
+
+            const tankCapVal = readVolInput('refuel-tank-capacity');
+            if (!isNaN(tankCapVal) && tankCapVal > 0) vehicle.tankCapacity = tankCapVal;
+
+            if (!saveState()) {
+                state = stateBackup;
+                showToast('⚠️ Kayıt kaydedilemedi. Mevcut kayıtlar korundu; depolama durumunu kontrol edin.');
+                return;
+            }
+            persisted = true;
+        } catch (e) {
+            // Kalıcı yazma gerçekleşmediyse yapılan tüm bellek değişikliklerini geri al.
+            if (!persisted && stateBackup) state = stateBackup;
+            console.error('Dolum kaydetme hatası:', e);
+            showToast('⚠️ Dolum kaydedilemedi. Mevcut kayıtlar korundu. Ayrıntı için uygulama hata kaydını kontrol edin.');
             return;
         }
 
-        // Kayıt başarılı → fotoğraf oturumunu kalıcılaştır
-        sessionAddedPhotoIds.clear();
-        if (removedPhotoIds.length) {
-            removedPhotoIds.forEach(revokePhotoUrl);
-            idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
+        // Bu noktadan sonra kayıt localStorage'a yazılmıştır. Arayüz/fotoğraf
+        // temizliği hata verse bile kalıcı kaydı geri almaya çalışma.
+        try {
+            sessionAddedPhotoIds.clear();
+            if (removedPhotoIds.length) {
+                removedPhotoIds.forEach(revokePhotoUrl);
+                idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
+            }
+            closeRefuelModal();
+            renderAll();
+            showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
+        } catch (e) {
+            console.error('Dolum kaydedildi ancak arayüz güncellenemedi:', e);
+            showToast('Dolum kaydedildi; ekran yenilenirken bir sorun oluştu. Ana ekranı yenileyebilirsiniz.');
         }
-        closeRefuelModal();
-        renderAll();
-        showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
     }
 
     function calculateTrip() {
