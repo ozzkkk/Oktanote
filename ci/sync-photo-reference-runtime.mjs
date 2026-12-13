@@ -88,7 +88,7 @@ export async function runSyncPhotoReferenceChecks() {
   let danglingReferenceRejected = false;
   try {
     await api.syncPhotos(makeClient(remoteTombstone, conflict), { id: 'user-1' }, [], new Set(['photo-a']));
-  } catch (error) { danglingReferenceRejected = /fotoğraf bulunamadı/i.test(error.message); }
+  } catch (error) { danglingReferenceRejected = /bulutta silinmiş/i.test(error.message); }
   check('cloud tombstone cannot silently leave a live record with a missing photo', danglingReferenceRejected);
 
   const localTombstoneConflict = { updates: [], downloaded: [], deleted: [] };
