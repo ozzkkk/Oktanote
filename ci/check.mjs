@@ -427,7 +427,8 @@ const secureContext = {
 const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
 
 ok('encrypted export refuses a backup with photo-read warnings',
-  /payload\\.warning/.test(secureSource) && /throw new Error/.test(secureSource));
+  secureSource.includes('if (payload && payload.photoWarning) throw new Error(payload.photoWarning);') &&
+  secureSource.indexOf('if (payload && payload.photoWarning)') < secureSource.indexOf('var enc = await encryptPayload(payload, pass);'));
 
 runInNewContext(secureSource, secureContext, { timeout: 3000 });
 const secureApi = secureContext.window.YakitSecureBackup;
