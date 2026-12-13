@@ -210,7 +210,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-crop1', appVer + ' / ' + cacheVer);
+ok('app version and OCR crop cache generation are aligned', appVer === '12.9.29' && cacheVer === '12.9.29-refuel-id-fix', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -234,7 +234,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-crop1');
+ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.29' && cacheVer === '12.9.29-refuel-id-fix');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
