@@ -288,7 +288,10 @@
     // it is never interpreted as an intentional delete.
     referencedPhotoIds.forEach(function (id) {
       var remotePhoto = remoteById[id];
-      if (!localById[id] && (!remotePhoto || remotePhoto.deleted_at)) {
+      if (remotePhoto && remotePhoto.deleted_at) {
+        throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + '). Kayıt değiştirilmedi; fotoğraf bağlantısını güvenli biçimde düzeltin.');
+      }
+      if (!localById[id] && !remotePhoto) {
         throw new Error('Kayıtlara bağlı fotoğraf bulunamadı (' + id + '). Bulut kaydı değiştirilmedi; yedek ve fotoğraf deposunu kontrol edin.');
       }
     });
