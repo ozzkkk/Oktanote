@@ -426,9 +426,10 @@ const secureContext = {
 };
 const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
 
-ok('encrypted export refuses a backup with photo-read warnings',
-  secureSource.includes('if (payload && payload.photoWarning) throw new Error(payload.photoWarning);') &&
-  secureSource.indexOf('if (payload && payload.photoWarning)') < secureSource.indexOf('var enc = await encryptPayload(payload, pass);'));
+ok('encrypted export refuses a missing or photo-incomplete backup before encryption',
+  secureSource.includes("if (!payload) throw new Error('Yedek verisi oluşturulamadı.');") &&
+  secureSource.includes('if (payload.photoWarning) throw new Error(payload.photoWarning);') &&
+  secureSource.indexOf('if (payload.photoWarning)') < secureSource.indexOf('var enc = await encryptPayload(payload, pass);'));
 
 runInNewContext(secureSource, secureContext, { timeout: 3000 });
 const secureApi = secureContext.window.YakitSecureBackup;
