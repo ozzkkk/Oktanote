@@ -336,7 +336,11 @@
   async function buildBackup(opts) {
     var o = opts || {};
     var includePhotos = o.photos !== false;
-    var st = window.YakitApp && window.YakitApp.getState ? window.YakitApp.getState() : null;
+    var api = window.YakitApp;
+    // Fotoğraf taşıma ve yetim temizliği tamamlanmadan state/IndexedDB anlık
+    // görüntüsü alınırsa idb: referansları fotoğraf verisinden önce yedeklenebilir.
+    if (api && typeof api.waitForPhotoInit === 'function') await api.waitForPhotoInit();
+    var st = api && api.getState ? api.getState() : null;
     if (!st) throw new Error('Uygulama verisi okunamadı');
 
     var payload = {
@@ -350,19 +354,50 @@
       photoCount: 0
     };
 
-    if (includePhotos && window.YakitApp && window.YakitApp.getAllPhotos) {
-      try {
-        var all = await window.YakitApp.getAllPhotos();
-        for (var i = 0; i < all.length; i++) {
-          var rec = all[i];
-          if (rec && rec.id && rec.blob) {
-            payload.photos[rec.id] = await blobToDataUrl(rec.blob);
+    if (includePhotos) {
+      // State içindeki IndexedDB referanslarının tamamı yedek dosyasında
+      // karşılığı olan gerçek bir görsel verisine sahip olmalı.
+      var requiredPhotoIds = new Set();
+      (Array.isArray(st.refuels) ? st.refuels : []).forEach(function (record) {
+        (Array.isArray(record && record.photos) ? record.photos : []).forEach(function (ref) {
+          if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
+            var id = ref.slice(4);
+            if (!id) throw new Error('Boş fotoğraf kimliği bulundu; yedek oluşturulmadı.');
+            requiredPhotoIds.add(id);
           }
+        });
+      });
+
+      if (requiredPhotoIds.size && (!api || typeof api.getAllPhotos !== 'function')) {
+        throw new Error('Kayıtlara bağlı fotoğraflar okunamıyor; fotoğraflı yedek oluşturulmadı.');
+      }
+      if (api && typeof api.getAllPhotos === 'function') {
+        try {
+          var all = await api.getAllPhotos();
+          var foundPhotoIds = new Set();
+          for (var i = 0; i < all.length; i++) {
+            var rec = all[i];
+            if (rec && rec.id != null && rec.blob instanceof Blob && rec.blob.size > 0) {
+              payload.photos[String(rec.id)] = await blobToDataUrl(rec.blob);
+              foundPhotoIds.add(String(rec.id));
+            }
+          }
+          var missingPhotoIds = Array.from(requiredPhotoIds).filter(function (id) {
+            return !foundPhotoIds.has(id) || !payload.photos[id];
+          });
+          if (missingPhotoIds.length) {
+            throw new Error(missingPhotoIds.length + ' kayıt fotoğrafı IndexedDB deposunda bulunamadı.');
+          }
+          payload.photoCount = Object.keys(payload.photos).length;
+        } catch (e) {
+          console.warn('Fotoğraflar yedeğe eklenemedi:', e);
+          if (requiredPhotoIds.size) {
+            throw new Error('Fotoğraflı yedek oluşturulamadı: ' + (e && e.message ? e.message : e));
+          }
+          payload.photoWarning = 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.';
         }
-        payload.photoCount = Object.keys(payload.photos).length;
-      } catch (e) {
-        console.warn('Fotoğraflar yedeğe eklenemedi:', e);
-        payload.photoWarning = 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.';
+      } else if (requiredPhotoIds.size) {
+        throw new Error('Fotoğraf deposu kullanılamıyor; fotoğraflı yedek oluşturulmadı.');
       }
     }
     return payload;
@@ -471,6 +506,20 @@
 
     if (obj.photos !== undefined && !isRecord(obj.photos)) return 'Yedekte fotoğraf listesi bozuk.';
     var photos = obj.photos || {}, photoIds = Object.keys(photos), totalBytes = 0;
+    var requiredPhotoIds = new Set();
+    (Array.isArray(st.refuels) ? st.refuels : []).forEach(function (record) {
+      (Array.isArray(record && record.photos) ? record.photos : []).forEach(function (ref) {
+        if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
+          var id = ref.slice(4);
+          if (id) requiredPhotoIds.add(id);
+        }
+      });
+    });
+    for (var requiredId of requiredPhotoIds) {
+      if (!Object.prototype.hasOwnProperty.call(photos, requiredId)) {
+        return 'Yedekte kayıtlara bağlı bir veya daha fazla fotoğraf eksik.';
+      }
+    }
     if (photoIds.length > 5000) return 'Yedekte izin verilenden fazla fotoğraf var.';
     for (var p = 0; p < photoIds.length; p++) {
       var data = photos[photoIds[p]];
