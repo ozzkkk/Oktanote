@@ -3820,6 +3820,9 @@
 
     // ===== v7: AYARLAR / YEDEKLEME KÖPRÜSÜ =====
     window.YakitApp = {
+        // Restore must wait until startup migration/orphan cleanup has finished.
+        // Otherwise cleanup can snapshot the old state and delete newly restored photos.
+        waitForPhotoInit: async () => { if (photoInitPromise) await photoInitPromise; },
         getState: () => state,
         replaceState: (next) => {
             // Başarısız localStorage yazımını sessizce geçme: yedek geri yükleme

@@ -511,6 +511,10 @@
     var api = window.YakitApp;
     if (!api || !api.replaceState || !api.getState) throw new Error('Uygulama geri yükleme arayüzü bulunamadı');
 
+    // Wait for startup migration/orphan cleanup before changing the photo store.
+    // This prevents cleanup from using a stale record snapshot and deleting restored photos.
+    if (typeof api.waitForPhotoInit === 'function') await api.waitForPhotoInit();
+
     // Bütün fotoğrafları herhangi bir veri değiştirilmeden önce bellekte doğrula.
     var preparedPhotos = [];
     if (o.photos !== false && obj.photos) {
