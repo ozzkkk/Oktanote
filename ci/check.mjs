@@ -33,6 +33,11 @@ ok('local data safety rejects missing vehicle list', !inspectLocalData(JSON.stri
 ok('local data safety rejects malformed record collections', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: {} })).ok);
 ok('local data safety rejects duplicate vehicle IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, vehicles: [{ id: 'v1', name: 'A' }, { id: 'v1', name: 'B' }] })).ok);
 
+ok('local data safety rejects refuel records without IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ liters: 10 }] })).ok);
+ok('local data safety rejects duplicate refuel IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ id: 'r1' }, { id: 'r1' }] })).ok);
+ok('local data safety rejects duplicate expense IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, expenses: [{ id: 'e1' }, { id: 'e1' }] })).ok);
+
+
 // GPS trip values must stay canonical kilometres even when the UI is set to miles.
 const gpsSource = readFileSync(join(root, 'gps.js'), 'utf8');
 const gpsContext = {
@@ -282,6 +287,17 @@ ok('local backup stores a SHA-256 integrity checksum', /async function backupChe
 ok('local backup verifies checksum before restore', /actual !== rec\.checksum/.test(settings) && settings.indexOf('actual !== rec.checksum') < settings.indexOf('return rec.payload'));
 ok('restore refuses to proceed without a complete photo safety backup', /safety && safety\.warning/.test(settings) && /fotoğraflı güvenlik yedeği doğrulanamadı/.test(settings));
 ok('backup accepts valid current schema', validateBackup(validBackup) === null);
+
+ok('backup rejects refuel records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ liters: 10 }] }
+}));
+ok('backup rejects duplicate refuel IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 'r1' }, { id: 'r1' }] }
+}));
+ok('backup rejects duplicate expense IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, expenses: [{ id: 'e1' }, { id: 'e1' }] }
+}));
+
 ok('backup rejects invalid record collections', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: {} }
 }));
@@ -332,6 +348,40 @@ try {
 ok('restore rolls back state and photos after write failure', rollbackObserved);
 
 
+// A photo-store write that mutates partially and then fails must restore the old photos.
+let photoWriteCalls = 0;
+let photoFailureState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç' }],
+  refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}
+};
+const photoFailureOld = { id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) };
+let photoFailurePhotos = [photoFailureOld];
+settingsContext.window.YakitApp = {
+  getState: () => photoFailureState,
+  getAllPhotos: async () => photoFailurePhotos.slice(),
+  replaceAllPhotos: async (records) => {
+    photoWriteCalls++;
+    photoFailurePhotos = records.slice();
+    if (photoWriteCalls === 1) throw new Error('simulated partial photo write failure');
+  },
+  replaceState: (next) => { photoFailureState = next; }
+};
+let photoRollbackObserved = false;
+try {
+  await settingsContext.window.YakitSettings.restoreBackup({
+    ...validBackup,
+    photos: { newPhoto: 'data:image/jpeg;base64,/9j/2Q==' }
+  }, { safety: false });
+} catch (e) {
+  photoRollbackObserved = photoWriteCalls === 2 &&
+    photoFailurePhotos.length === 1 && photoFailurePhotos[0].id === 'old-photo' &&
+    photoFailureState.vehicles[0].id === 'v1';
+}
+ok('restore rolls back photos after a partially failed photo write', photoRollbackObserved);
+
+
+
 ok('backup rejects unsupported format version', !!validateBackup({
   ...validBackup, version: 99
 }));
@@ -342,6 +392,10 @@ const secureContext = {
   ArrayBuffer, Date, console, btoa, atob
 };
 const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
+
+ok('encrypted export refuses a backup with photo-read warnings',
+  /payload\\.warning/.test(secureSource) && /throw new Error/.test(secureSource));
+
 runInNewContext(secureSource, secureContext, { timeout: 3000 });
 const secureApi = secureContext.window.YakitSecureBackup;
 const encrypted = await secureApi.encryptPayload(validBackup, 'oktanote-test-pass');
