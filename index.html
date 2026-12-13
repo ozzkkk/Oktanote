@@ -2907,15 +2907,19 @@
         let persisted = false;
         let editId = '';
         let removedPhotoIds = [];
+        let saveStage = 'başlangıç';
 
         try {
             // İşlem öncesi tam durum anlık görüntüsü: hata olursa dört ana kayıt
             // dahil tüm uygulama verisi bellekte eski hâline döndürülür.
+            saveStage = 'mevcut veriyi güvenli kopyalama';
             stateBackup = JSON.parse(JSON.stringify(state));
 
+            saveStage = 'aktif aracı bulma';
             const vehicle = getActiveVehicle();
             if (!vehicle) throw new Error('Aktif araç bulunamadı.');
 
+            saveStage = 'form alanlarını okuma';
             editId = document.getElementById('edit-refuel-id').value;
             const odo = readDistInput('refuel-odo') || vehicle.odometer;
             const liters = readVolInput('refuel-liters');
@@ -2952,6 +2956,7 @@
                 note: document.getElementById('refuel-note').value.trim()
             };
 
+            saveStage = 'kayıt doğrulama';
             // Uyarılar yalnızca ilk denemede gösterilir; kullanıcı onay verirse
             // aynı kayıt verisi ikinci kez kontrol penceresine takılmaz.
             if (!skipGuards && window.YakitGuards && guardsEnabled()) {
@@ -2964,6 +2969,7 @@
                 }
             }
 
+            saveStage = editId ? 'mevcut dolumu güncelleme' : 'yeni dolum kimliği oluşturma ve listeye ekleme';
             // Düzenlemede kaldırılan eski fotoğraflar yalnızca kalıcı kayıt
             // başarılı olduktan sonra silinir.
             if (editId) {
@@ -2981,8 +2987,10 @@
                 });
             }
 
+            saveStage = 'dolum listesini sıralama';
             state.refuels.sort(compareRefuelsDesc);
 
+            saveStage = 'araç sayacını güncelleme';
             const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
             if (vRefuels.length > 0) {
                 const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
@@ -2990,9 +2998,11 @@
                 else if (odo > vehicle.odometer) vehicle.odometer = odo;
             }
 
+            saveStage = 'depo kapasitesini okuma';
             const tankCapVal = readVolInput('refuel-tank-capacity');
             if (!isNaN(tankCapVal) && tankCapVal > 0) vehicle.tankCapacity = tankCapVal;
 
+            saveStage = 'cihaz belleğine kalıcı kaydetme';
             if (!saveState()) {
                 state = stateBackup;
                 showToast('⚠️ Kayıt kaydedilemedi. Mevcut kayıtlar korundu; depolama durumunu kontrol edin.');
@@ -3002,8 +3012,10 @@
         } catch (e) {
             // Kalıcı yazma gerçekleşmediyse yapılan tüm bellek değişikliklerini geri al.
             if (!persisted && stateBackup) state = stateBackup;
-            console.error('Dolum kaydetme hatası:', e);
-            showToast('⚠️ Dolum kaydedilemedi. Mevcut kayıtlar korundu. Ayrıntı için uygulama hata kaydını kontrol edin.');
+            const errorName = e && e.name ? String(e.name) : 'Error';
+            const errorMessage = e && e.message ? String(e.message) : String(e);
+            console.error('Dolum kaydetme hatası:', { stage: saveStage, name: errorName, message: errorMessage, stack: e && e.stack ? e.stack : '' });
+            showToast('⚠️ Kaydedilemedi [' + saveStage + ']: ' + errorName + ' — ' + errorMessage);
             return;
         }
 
