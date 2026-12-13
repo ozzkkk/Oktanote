@@ -443,6 +443,7 @@ async function runEncryptedExportGuardTest(backupPayload) {
     }
   };
   class TestBlob { constructor() { blobCalls++; } }
+  const testUi = { open: () => {}, close: () => {}, toast: () => {} };
   const context = {
     window: {
       crypto: testCrypto,
@@ -450,8 +451,9 @@ async function runEncryptedExportGuardTest(backupPayload) {
         buildBackup: async () => backupPayload,
         set: () => { lastBackupWrites++; }
       },
-      OktanoteUI: { open: () => {}, close: () => {}, toast: () => {} }
+      OktanoteUI: testUi
     },
+    OktanoteUI: testUi,
     crypto: testCrypto, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, Date,
     Blob: TestBlob,
     URL: { createObjectURL: () => { objectUrlCalls++; return 'blob:test'; }, revokeObjectURL: () => {} },
