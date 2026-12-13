@@ -615,6 +615,22 @@
         if (!save()) throw new Error('Yedek ayarları kaydedilemedi');
       }
       api.replaceState(obj.state);
+      // Eski yedeklerde görseller kayıtların içinde data URL olarak tutulabilir.
+      // Açılış migrasyonu daha önce tamamlandığından restore sonrasında ayrıca taşı.
+      if (typeof api.migrateRestoredPhotos === 'function') {
+        await api.migrateRestoredPhotos();
+      }
+      if (api.getAllPhotos) {
+        var finalPhotoRecords = await api.getAllPhotos();
+        var finalPhotoMap = Object.create(null);
+        finalPhotoRecords.forEach(function (photo) {
+          if (photo && photo.id != null && photo.blob && photo.blob.size > 0) finalPhotoMap[String(photo.id)] = true;
+        });
+        var finalMissing = missingPhotoReferences(api.getState(), finalPhotoMap);
+        if (finalMissing.length) {
+          throw new Error('Geri yükleme sonrası ' + finalMissing.length + ' fotoğrafın depoda bulunduğu doğrulanamadı.');
+        }
+      }
     } catch (restoreError) {
       var rollbackErrors = [];
       try { if (oldPhotos && api.replaceAllPhotos) await api.replaceAllPhotos(oldPhotos); }
