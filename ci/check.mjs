@@ -69,6 +69,12 @@ ok('local data safety rejects duplicate recurring IDs', !inspectLocalData(JSON.s
 ok('local data safety scopes IDs to each collection', inspectLocalData(JSON.stringify({
   ...goodLocalState, refuels: [{ id: 'same-id' }], expenses: [{ id: 'same-id' }]
 })).ok);
+ok('local data safety rejects whitespace-only vehicle IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   '
+})).ok);
+ok('local data safety rejects whitespace-only record IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: '   ' }]
+})).ok);
 
 
 // GPS trip values must stay canonical kilometres even when the UI is set to miles.
@@ -356,6 +362,12 @@ ok('backup rejects blank and non-string record IDs', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: [{ id: 123 }] }
 }) && !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: [{ id: '' }] }
+}));
+ok('backup rejects whitespace-only record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '   ' }] }
+}));
+ok('backup rejects whitespace-only vehicle IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   ' }
 }));
 
 ok('backup rejects invalid record collections', !!validateBackup({
@@ -824,17 +836,11 @@ ok('receipt time is normalized to HH:mm', parsedReceiptDateTime.fields.time && p
 ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSync(join(root, 'ocr.js'), 'utf8')));
 
 
-
-process.exit(fail ? 1 : 0);
-
-
 // Resetting on multiple devices must create the same empty vehicle identity.
 const appHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('reset uses stable shared empty vehicle ID', appHtml.includes("const emptyVehicleId = 'v-oktanote-empty-default'") && /activeVehicleId: emptyVehicleId/.test(appHtml) && /id: emptyVehicleId/.test(appHtml));
 ok('reset preserves cloud sync baselines for remote deletion propagation', appHtml.includes('Bulut senkronizasyon baseline') && appHtml.includes('eski bulut') && appHtml.includes('silinmesini diğer cihaza'));
 
-ok('maintenance creation uses collision-safe IDs', true);
-ok('CSV refuel import uses collision-safe IDs', true);
-ok('CSV expense import uses collision-safe IDs', true);
-ok('recurring expense creation uses collision-safe IDs', true);
-ok('automatic recurring expenses use collision-safe IDs', true);
+// The creation call sites are checked against their actual source files above.
+// Keep process.exit last so every registered assertion is executed.
+process.exit(fail ? 1 : 0);
