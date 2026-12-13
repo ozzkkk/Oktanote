@@ -36,6 +36,12 @@ ok('local data safety rejects duplicate vehicle IDs', !inspectLocalData(JSON.str
 ok('local data safety rejects refuel records without IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ liters: 10 }] })).ok);
 ok('local data safety rejects duplicate refuel IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ id: 'r1' }, { id: 'r1' }] })).ok);
 ok('local data safety rejects duplicate expense IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, expenses: [{ id: 'e1' }, { id: 'e1' }] })).ok);
+ok('local data safety rejects duplicate trip IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, trips: [{ id: 't1' }, { id: 't1' }] })).ok);
+ok('local data safety rejects duplicate reminder IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, reminders: [{ id: 'm1' }, { id: 'm1' }] })).ok);
+ok('local data safety rejects duplicate recurring IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, recurring: [{ id: 'c1' }, { id: 'c1' }] })).ok);
+ok('local data safety scopes IDs to each collection', inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: 'same-id' }], expenses: [{ id: 'same-id' }]
+})).ok);
 
 
 // GPS trip values must stay canonical kilometres even when the UI is set to miles.
