@@ -7,7 +7,9 @@ import { runInNewContext } from 'node:vm';
 function extractFunction(source, signature) {
   const start = source.indexOf(signature);
   if (start < 0) throw new Error('Production function not found: ' + signature);
-  const open = source.indexOf('{', start);
+  const signatureEnd = source.indexOf(') {', start);
+  if (signatureEnd < 0) throw new Error('Function body not found: ' + signature);
+  const open = signatureEnd + 2;
   let depth = 0;
   for (let i = open; i < source.length; i++) {
     if (source[i] === '{') depth++;
