@@ -36,7 +36,7 @@ export function runSafetyBackupChecks() {
     { name: 'same data reuses safety fingerprint despite new backup timestamps', passed: fingerprint(base) === fingerprint(later) },
     { name: 'changed app records produce a different safety fingerprint', passed: fingerprint(base) !== fingerprint(changedRecord) },
     { name: 'changed photo payload produces a different safety fingerprint', passed: fingerprint(base) !== fingerprint(changedPhoto) },
-    { name: 'safety snapshot lookup reuses a matching prior safety record', passed: /item\\.kind !== 'safety'/.test(source) && /item\\.safetyFingerprint \\|\\| safetyBackupFingerprint\\(item\\.payload\\)/.test(source) },
-    { name: 'restore entry point rejects concurrent restore attempts and releases its lock', passed: /if \\(restoreInProgress\\) throw new Error/.test(source) && /finally \\{ restoreInProgress = false; \\}/.test(source) }
+    { name: 'safety snapshot lookup reuses a matching prior safety record', passed: source.includes("item.kind !== 'safety'") && source.includes('item.safetyFingerprint || safetyBackupFingerprint(item.payload)') },
+    { name: 'restore entry point rejects concurrent restore attempts and releases its lock', passed: source.includes('if (restoreInProgress) throw new Error') && source.includes('finally { restoreInProgress = false; }') }
   ];
 }
