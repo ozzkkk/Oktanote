@@ -2967,7 +2967,7 @@
             }
         } else {
             state.refuels.push({
-                id: 'r' + Date.now(),
+                id: window.YakitDataSafety.createId('r', state.refuels),
                 ...recordData
             });
         }
@@ -3570,7 +3570,7 @@
             return;
         }
         const newExpense = {
-            id: 'e' + Date.now(),
+            id: window.YakitDataSafety.createId('e', state.expenses),
             vehicleId: getActiveVehicle().id,
             category: document.getElementById('expense-category').value,
             amount: amount,
@@ -3621,7 +3621,7 @@
         const dist = Math.max(0, endOdo - startOdo);
 
         const newTrip = {
-            id: 't' + Date.now(),
+            id: window.YakitDataSafety.createId('t', state.trips),
             vehicleId: getActiveVehicle().id,
             title: document.getElementById('trip-title')?.value.trim() || `${start} - ${end}`,
             category: document.getElementById('trip-category')?.value || 'Kişisel',
@@ -3727,7 +3727,7 @@
         }
 
         const newV = {
-            id: 'v' + Date.now(),
+            id: window.YakitDataSafety.createId('v', state.vehicles),
             name: name,
             odometer: odo,
             fuelType: fuel,
@@ -3885,7 +3885,7 @@
         state.recurring = state.recurring.filter(r => r.vehicleId !== id);
         if (state.budgets && typeof state.budgets === 'object') delete state.budgets[id];
         if (!state.vehicles.length) {
-            const replacementId = 'v' + Date.now();
+            const replacementId = window.YakitDataSafety.createId('v', state.vehicles);
             state.vehicles = [{ id: replacementId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }];
             state.activeVehicleId = replacementId;
         } else if (state.activeVehicleId === id || !state.vehicles.some(item => item.id === state.activeVehicleId)) {
