@@ -437,7 +437,7 @@
       var recordIds = Object.create(null);
       for (var ri = 0; ri < records.length; ri++) {
         var recordId = records[ri].id;
-        if (typeof recordId !== 'string' || !recordId) {
+        if (typeof recordId !== 'string' || !recordId.trim()) {
           return 'Yedekte "' + recordField + '" listesinde kimliği eksik veya geçersiz kayıt var (sıra: ' + (ri + 1) + ').';
         }
         if (Object.prototype.hasOwnProperty.call(recordIds, recordId)) {
@@ -456,7 +456,7 @@
     var vehicleIds = Object.create(null);
     for (var v = 0; v < st.vehicles.length; v++) {
       var vehicle = st.vehicles[v];
-      if (vehicle.id == null || String(vehicle.id).length > 200 || !String(vehicle.name || '').trim()) {
+      if (vehicle.id == null || !String(vehicle.id).trim() || String(vehicle.id).length > 200 || !String(vehicle.name || '').trim()) {
         return 'Yedekte araç kimliği veya adı eksik.';
       }
       var vid = String(vehicle.id);
