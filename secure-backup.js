@@ -66,7 +66,8 @@
       var status = document.getElementById('sb-status'); status.textContent = 'Şifreleniyor…';
       try {
         var payload = await S().buildBackup({ photos: true });
-        if (payload && payload.photoWarning) throw new Error(payload.photoWarning);
+        if (!payload) throw new Error('Yedek verisi oluşturulamadı.');
+        if (payload.photoWarning) throw new Error(payload.photoWarning);
         var enc = await encryptPayload(payload, pass);
         var blob = new Blob([JSON.stringify(enc)], { type: 'application/json' });
         var a = document.createElement('a');
