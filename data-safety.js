@@ -9,7 +9,7 @@
     var ids=Object.create(null);
     for(var i=0;i<data.vehicles.length;i++){
       var v=data.vehicles[i];
-      if(!v||typeof v.id!=='string'||!v.id||typeof v.name!=='string'||!v.name.trim()) return {ok:false,reason:'Araç listesinde kimliği veya adı eksik kayıt var.'};
+      if(!v||typeof v.id!=='string'||!v.id.trim()||typeof v.name!=='string'||!v.name.trim()) return {ok:false,reason:'Araç listesinde kimliği veya adı eksik kayıt var.'};
       if(ids[v.id]) return {ok:false,reason:'Araç listesinde yinelenen kimlik var: '+v.id};
       ids[v.id]=true;
     }
@@ -21,7 +21,7 @@
       var recordIds=Object.create(null);
       for(var j=0;j<rows.length;j++){
         var row=rows[j];
-        if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.id!=='string'||!row.id) {
+        if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.id!=='string'||!row.id.trim()) {
           return {ok:false,reason:key+' listesinde kimliği eksik veya bozuk kayıt var.'};
         }
         if(Object.prototype.hasOwnProperty.call(recordIds,row.id)) {
