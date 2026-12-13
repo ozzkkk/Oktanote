@@ -98,12 +98,16 @@ export async function runPhotoRestoreRuntimeChecks() {
   const check = (name, passed) => checks.push({ name, passed: !!passed });
 
   const original = new Blob(['sample-jpeg-payload'], { type: 'image/jpeg' });
+  console.log('PHOTO_RUNTIME: starting replaceAllPhotos');
   await api.replaceAllPhotos([{ id: 'pmxlu50rncwc94b', blob: original }]);
+  console.log('PHOTO_RUNTIME: replaceAllPhotos completed');
   const stored = await api.idbGetPhoto('pmxlu50rncwc94b');
+  console.log('PHOTO_RUNTIME: idbGetPhoto completed');
   check('photo restore writes the exact referenced ID to IndexedDB', !!stored && stored.id === 'pmxlu50rncwc94b');
   check('photo restore preserves non-empty JPEG blob data', !!stored && stored.blob.type === 'image/jpeg' && stored.blob.size === original.size);
 
   const url = await api.resolvePhotoUrl('idb:pmxlu50rncwc94b');
+  console.log('PHOTO_RUNTIME: resolvePhotoUrl completed');
   check('photo reference resolves to a blob URL after restore', typeof url === 'string' && url.startsWith('blob:'));
   check('resolved URL is created from the restored JPEG blob',
     created.length === 1 && created[0].blob.type === 'image/jpeg' && created[0].blob.size === original.size);
@@ -112,7 +116,9 @@ export async function runPhotoRestoreRuntimeChecks() {
   check('repeated photo resolution reuses the cached object URL', cachedUrl === url && created.length === 1);
 
   const replacement = new Blob(['replacement-jpeg-payload'], { type: 'image/jpeg' });
+  console.log('PHOTO_RUNTIME: starting replacement');
   await api.replaceAllPhotos([{ id: 'pmxlu50rncwc94b', blob: replacement }]);
+  console.log('PHOTO_RUNTIME: replacement completed');
   check('replacing restored photos revokes old object URLs', revoked.includes(url));
   const replacementUrl = await api.resolvePhotoUrl('idb:pmxlu50rncwc94b');
   check('photo reference resolves again after photo-store replacement',
