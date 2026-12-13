@@ -7,7 +7,7 @@
 
   var SETTINGS_KEY = 'yakitTakipSettings';
   // v10.9: tek kaynak — sürüm her yerde buradan okunur
-  var APP_VERSION = '12.9.29';
+  var APP_VERSION = '12.9.30';
 
   var DEFAULTS = {
     distanceUnit: 'km',        // 'km' | 'mi'
@@ -341,7 +341,9 @@
       (Array.isArray(record.photos) ? record.photos : []).forEach(function (ref) {
         if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
           var id = ref.slice(4);
-          if (!Object.prototype.hasOwnProperty.call(available, id)) missing[id] = true;
+          // An empty IndexedDB reference is malformed and must never be treated
+          // as a valid photo key, even if a crafted backup contains photos[""].
+          if (!id || !Object.prototype.hasOwnProperty.call(available, id)) missing[id || '(boş kimlik)'] = true;
         }
       });
     });

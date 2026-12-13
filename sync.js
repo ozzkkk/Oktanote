@@ -252,22 +252,56 @@
       }
     });
   }
-  async function syncPhotos(client, user, localPhotos) {
+  // Determine intentional photo retention from the merged record set, not from
+  // local IndexedDB presence. A transient local storage loss must never become a
+  // cloud deletion tombstone.
+  function referencedPhotoIdsFromMap(map) {
+    var ids = new Set();
+    Object.keys(map || {}).forEach(function (key) {
+      if (key.indexOf('refuels/') !== 0) return;
+      var record = map[key];
+      (Array.isArray(record && record.photos) ? record.photos : []).forEach(function (ref) {
+        if (typeof ref !== 'string' || ref.indexOf('idb:') !== 0) return;
+        var id = ref.slice(4);
+        if (!id || id.length > 200 || /[\\/]/.test(id) || id === '.' || id === '..') {
+          throw new Error('Dolum kaydında geçersiz fotoğraf kimliği bulundu; senkronizasyon durduruldu.');
+        }
+        ids.add(id);
+      });
+    });
+    return ids;
+  }
+
+  async function syncPhotos(client, user, localPhotos, referencedPhotoIds) {
     var remote = await client.from('user_photos')
       .select('photo_id,storage_path,mime_type,metadata,deleted_at').eq('user_id', user.id);
     if (remote.error) throw remote.error;
-    var remoteById = {};
+    var remoteById = Object.create(null);
     (remote.data || []).forEach(function (item) { remoteById[String(item.photo_id)] = item; });
     var previousIds = readPhotoBaseline(user.id);
-    var localById = {};
+    var localById = Object.create(null);
     (localPhotos || []).forEach(function (photo) { localById[String(photo.id)] = photo; });
 
-    // Only IDs known to have synced before can be interpreted as intentional local deletions.
-    // A first-time device has no baseline, so its empty photo store never deletes cloud photos.
+    referencedPhotoIds = referencedPhotoIds || new Set();
+    // Every photo still referenced by the merged records must exist locally or in
+    // active cloud storage. Missing local IndexedDB data is restored from cloud;
+    // it is never interpreted as an intentional delete.
+    referencedPhotoIds.forEach(function (id) {
+      var remotePhoto = remoteById[id];
+      if (remotePhoto && remotePhoto.deleted_at) {
+        throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + '). Kayıt değiştirilmedi; fotoğraf bağlantısını güvenli biçimde düzeltin.');
+      }
+      if (!localById[id] && !remotePhoto) {
+        throw new Error('Kayıtlara bağlı fotoğraf bulunamadı (' + id + '). Bulut kaydı değiştirilmedi; yedek ve fotoğraf deposunu kontrol edin.');
+      }
+    });
+
+    // Only a photo no longer referenced by ANY merged record is an intentional
+    // deletion. This covers deleting a refuel or removing its photo on either device.
     if (previousIds) {
       for (var b = 0; b < previousIds.length; b++) {
         var missingId = previousIds[b], missingRemote = remoteById[missingId];
-        if (!localById[missingId] && missingRemote && !missingRemote.deleted_at) {
+        if (!referencedPhotoIds.has(missingId) && missingRemote && !missingRemote.deleted_at) {
           var tombstone = await client.from('user_photos')
             .update({ deleted_at: new Date().toISOString() })
             .eq('user_id', user.id).eq('photo_id', missingId).is('deleted_at', null);
@@ -397,7 +431,8 @@
       // Fotoğrafları kayıt değişikliklerinden önce doğrula/aktar; mevcut nesneler asla körlemesine ezilmez.
       var localPhotos = await window.YakitApp.getAllPhotos();
       validatePhotos(localPhotos);
-      var photoStats = await syncPhotos(client, user, localPhotos);
+      var referencedPhotoIds = referencedPhotoIdsFromMap(plan.merged);
+      var photoStats = await syncPhotos(client, user, localPhotos, referencedPhotoIds);
       // Fotoğraf aktarımı sırasında yerel kayıt değiştiyse kayıt yazımına başlamadan dur.
       var preWriteLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
       if (!same(preWriteLocalMap, localMap)) throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Bulut kayıtlarına dokunulmadı; tekrar deneyin.');

@@ -1,0 +1,119 @@
+// Runtime checks for backup creation, legacy compatibility and restore rollback.
+import { runInNewContext } from 'node:vm';
+import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
+let storage = null;
+const context = {
+  window: {},
+  localStorage: {
+    getItem: () => storage,
+    setItem: (_key, value) => { storage = value; },
+    removeItem: () => { storage = null; }
+  },
+  console: { warn() {}, error() {}, log() {} },
+  Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, btoa,
+  crypto: webcrypto, setTimeout, clearTimeout, navigator: {}
+};
+context.window.crypto = webcrypto;
+context.FileReader = class {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then(buffer => {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      this.result = 'data:' + (blob.type || 'application/octet-stream') + ';base64,' + btoa(binary);
+      this.onload?.();
+    }).catch(error => { this.error = error; this.onerror?.(); });
+  }
+};
+runInNewContext(source, context, { timeout: 3000 });
+const api = context.window.YakitSettings;
+const checks = [];
+const check = (name, passed) => checks.push({ name, passed: !!passed });
+const baseState = {
+  vehicles: [{ id: 'v1', name: 'Test vehicle' }], activeVehicleId: 'v1',
+  refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}
+};
+const validBackup = version => ({
+  format: 'yakit-takip-backup', version,
+  state: JSON.parse(JSON.stringify(baseState)), photos: {}
+});
+
+// All supported historical schema versions remain readable.
+for (let version = 1; version <= 7; version++) {
+  check('legacy backup schema version ' + version + ' remains accepted',
+    api.validateBackup(validBackup(version)) === null);
+}
+check('backup without an explicit version remains accepted',
+  api.validateBackup({ format: 'yakit-takip-backup', state: baseState, photos: {} }) === null);
+
+// Empty idb: references are invalid even if a malicious backup supplies an empty key.
+const emptyPhotoRef = validBackup(7);
+emptyPhotoRef.state.refuels = [{ id: 'r1', photos: ['idb:'] }];
+emptyPhotoRef.photos[''] = 'data:image/png;base64,AQ==';
+check('backup rejects empty IndexedDB photo IDs', !!api.validateBackup(emptyPhotoRef));
+
+// Build a real backup using the production builder and a deterministic fake photo store.
+let photoInitFinished = false;
+const photoBlob = new Blob(['synthetic-photo-bytes'], { type: 'image/jpeg' });
+context.window.YakitApp = {
+  waitForPhotoInit: async () => { photoInitFinished = true; },
+  getState: () => {
+    if (!photoInitFinished) throw new Error('photo initialization was not awaited');
+    return { ...baseState, refuels: [{ id: 'r-photo', photos: ['idb:photo-1'] }] };
+  },
+  getAllPhotos: async () => [{ id: 'photo-1', blob: photoBlob }]
+};
+const photoBackup = await api.buildBackup();
+check('backup waits for photo initialization before reading state', photoInitFinished);
+check('backup embeds the photo referenced by a record', photoBackup.photoCount === 1 && !!photoBackup.photos['photo-1']);
+check('backup containing its referenced photo passes validation', api.validateBackup(photoBackup) === null);
+
+context.window.YakitApp.getAllPhotos = async () => [];
+const incompleteBackup = await api.buildBackup();
+check('backup builder flags a missing referenced photo', !!incompleteBackup.photoWarning);
+check('incomplete photo backup is rejected by schema validation', !!api.validateBackup(incompleteBackup));
+let localBackupRejected = false;
+try { await api.createLocalBackup('manual'); } catch (error) { localBackupRejected = /fotoğraf|yedek/i.test(error.message); }
+check('local snapshot creation fails closed when a referenced photo is missing', localBackupRejected);
+await api.maybeAutoBackup(true);
+const autoStatus = api.getAutoBackupStatus();
+check('failed automatic backup is recorded as failed, not successful', !!autoStatus && autoStatus.ok === false && !!autoStatus.error);
+
+// Restore failure must roll back the in-memory state through the production restore path.
+let liveState = JSON.parse(JSON.stringify(baseState));
+let replaceCalls = 0;
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => liveState,
+  replaceState: next => {
+    replaceCalls++;
+    liveState = JSON.parse(JSON.stringify(next));
+    if (replaceCalls === 1) throw new Error('synthetic restore write failure');
+  }
+};
+const incoming = validBackup(7);
+incoming.state.refuels = [{ id: 'incoming-r1' }];
+let restoreFailed = false;
+try { await api.restoreBackup(incoming, { photos: false, safety: false }); }
+catch (_) { restoreFailed = true; }
+check('failed restore reports an error', restoreFailed);
+check('failed restore restores the original local state', liveState.refuels.length === 0 && liveState.vehicles[0].id === 'v1');
+
+// Concurrent restore attempts are rejected while the first restore is waiting for photo init.
+let releaseInit;
+const initGate = new Promise(resolve => { releaseInit = resolve; });
+context.window.YakitApp.waitForPhotoInit = () => initGate;
+context.window.YakitApp.replaceState = next => { liveState = JSON.parse(JSON.stringify(next)); };
+const firstRestore = api.restoreBackup(validBackup(7), { photos: false, safety: false });
+await Promise.resolve();
+let concurrentRejected = false;
+try { await api.restoreBackup(validBackup(7), { photos: false, safety: false }); }
+catch (error) { concurrentRejected = /zaten devam/i.test(error.message); }
+releaseInit();
+await firstRestore;
+check('concurrent restore is rejected while another restore is active', concurrentRejected);
+
+export { checks };
