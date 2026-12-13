@@ -392,7 +392,9 @@ let currentState = {
 };
 const oldPhoto = { id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) };
 let currentPhotos = [oldPhoto];
+let photoInitWaited = false;
 const restoreApi = {
+  waitForPhotoInit: async () => { photoInitWaited = true; },
   getState: () => currentState,
   getAllPhotos: async () => currentPhotos.slice(),
   replaceAllPhotos: async (records) => { currentPhotos = records.slice(); },
@@ -418,6 +420,7 @@ try {
     currentPhotos.length === 1 && currentPhotos[0].id === 'old-photo';
 }
 ok('restore rolls back state and photos after write failure', rollbackObserved);
+ok('restore waits for photo-store startup cleanup before replacing photos', photoInitWaited);
 
 
 // A photo-store write that mutates partially and then fails must restore the old photos.
