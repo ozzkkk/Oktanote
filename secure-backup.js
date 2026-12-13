@@ -57,7 +57,7 @@
     document.getElementById('sb-go').addEventListener('click', function () {
       var p = document.getElementById('sb-pass').value;
       if (!p || p.length < 6) { document.getElementById('sb-status').textContent = 'En az 6 karakter parola girin.'; return; }
-      onSubmit(p);
+      return onSubmit(p);
     });
   }
   function exportPrompt() {
