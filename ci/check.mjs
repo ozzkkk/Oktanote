@@ -877,6 +877,10 @@ for (const result of await runPhotoRestoreRuntimeChecks()) ok(result.name, resul
 const { checks: backupIntegrityChecks } = await import('./backup-integrity-runtime.mjs');
 for (const result of backupIntegrityChecks) ok(result.name, result.passed);
 
+// Exercise the production cloud photo sync deletion/restore decisions.
+const { runSyncPhotoReferenceChecks } = await import('./sync-photo-reference-runtime.mjs');
+for (const result of await runSyncPhotoReferenceChecks()) ok(result.name, result.passed);
+
 // The creation call sites are checked against their actual source files above.
 // Keep process.exit last so every registered assertion is executed.
 process.exit(fail ? 1 : 0);
