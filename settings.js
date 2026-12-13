@@ -784,7 +784,6 @@
       summary: summarizeBackup(payload),
       payload: payload
     };
-    var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
     tx.objectStore('snapshots').put(rec);
     await localTxDone(tx);
