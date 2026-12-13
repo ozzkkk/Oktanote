@@ -26,7 +26,7 @@ const dataSafetySource = readFileSync(join(root, 'data-safety.js'), 'utf8');
 const dataSafetyContext = { window: {} };
 runInNewContext(dataSafetySource, dataSafetyContext, { timeout: 3000 });
 const inspectLocalData = dataSafetyContext.window.YakitDataSafety.inspect;
-const idSequence = ['-collision', '-fresh'];
+const idSequence = ['-collision', '-fresh', '-fallback'];
 dataSafetyContext.window.crypto = { randomUUID: () => idSequence.shift() || 'fallback' };
 const generatedCollisionSafeId = dataSafetyContext.window.YakitDataSafety.createId('r', [{ id: 'r-collision' }]);
 ok('record ID generator retries an ID already used in the same collection', generatedCollisionSafeId === 'r-fresh');
