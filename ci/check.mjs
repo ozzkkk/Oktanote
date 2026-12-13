@@ -326,6 +326,47 @@ ok('local backup stores a SHA-256 integrity checksum', /async function backupChe
 ok('local backup verifies checksum before restore', /actual !== rec\.checksum/.test(settings) && settings.indexOf('actual !== rec.checksum') < settings.indexOf('return rec.payload'));
 ok('restore refuses to proceed without a complete photo safety backup', /safety && safety\.warning/.test(settings) && /fotoğraflı güvenlik yedeği doğrulanamadı/.test(settings));
 ok('backup accepts valid current schema', validateBackup(validBackup) === null);
+ok('backup rejects IndexedDB photo references without matching photo data', !!validateBackup({
+  ...validBackup,
+  state: { ...validBackup.state, refuels: [{ id: 'r-photo', photos: ['idb:receipt-1'] }] }
+}));
+
+// Backup creation must wait for the photo migration/cleanup and fail closed
+// rather than producing a JSON file with dangling IndexedDB photo references.
+settingsContext.FileReader = class {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then(buffer => {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      this.result = 'data:' + (blob.type || 'image/jpeg') + ';base64,' + btoa(binary);
+      if (this.onload) this.onload();
+    }).catch(error => { this.error = error; if (this.onerror) this.onerror(); });
+  }
+};
+let backupPhotoInitComplete = false;
+const backupPhotoState = {
+  ...validBackup.state,
+  refuels: [{ id: 'r-photo', photos: ['idb:receipt-1'] }]
+};
+settingsContext.window.YakitApp = {
+  waitForPhotoInit: async () => { backupPhotoInitComplete = true; },
+  getState: () => {
+    if (!backupPhotoInitComplete) throw new Error('photo init was not awaited');
+    return backupPhotoState;
+  },
+  getAllPhotos: async () => [{ id: 'receipt-1', blob: new Blob(['receipt-image'], { type: 'image/jpeg' }) }]
+};
+const photoBackup = await settingsContext.window.YakitSettings.buildBackup();
+ok('file backup waits for photo initialization before reading state', backupPhotoInitComplete);
+ok('file backup includes the IndexedDB image referenced by a refuel', photoBackup.photoCount === 1 && !!photoBackup.photos['receipt-1']);
+settingsContext.window.YakitApp.getAllPhotos = async () => [];
+let missingBackupPhotoRejected = false;
+try { await settingsContext.window.YakitSettings.buildBackup(); }
+catch (e) { missingBackupPhotoRejected = /fotoğraf|fotoğraflı/i.test(e.message); }
+ok('file backup refuses to omit a referenced photo missing from IndexedDB', missingBackupPhotoRejected);
+settingsContext.window.YakitApp = null;
+
 
 ok('backup rejects refuel records without IDs', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: [{ liters: 10 }] }
