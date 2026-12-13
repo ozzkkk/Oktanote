@@ -541,7 +541,17 @@
     };
   }
 
+  var restoreInProgress = false;
+
+  // Birden fazla tıklama/çağrı aynı anda ayrı güvenlik yedekleri oluşturmasın.
   async function restoreBackup(obj, opts) {
+    if (restoreInProgress) throw new Error('Bir geri yükleme işlemi zaten devam ediyor. Lütfen tamamlanmasını bekleyin.');
+    restoreInProgress = true;
+    try { return await restoreBackupInternal(obj, opts); }
+    finally { restoreInProgress = false; }
+  }
+
+  async function restoreBackupInternal(obj, opts) {
     var o = opts || {};
     var err = validateBackup(obj);
     if (err) throw new Error(err);
@@ -709,7 +719,6 @@
     var pool = safety ? all.filter(function (m) { return m.id !== safety.id; }) : all;
     var old = pool.slice(n);
     if (!old.length) return 0;
-    var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
     var st = tx.objectStore('snapshots');
     old.forEach(function (m) { st.delete(m.id); });
@@ -726,6 +735,15 @@
     return Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
 
+  // Güvenlik yedeklerinde createdAt ve lastBackupAt dışındaki içerik aynıysa
+  // aynı mevcut durum için ikinci bir kopya üretme.
+  function safetyBackupFingerprint(payload) {
+    var copy = JSON.parse(JSON.stringify(payload));
+    copy.createdAt = null;
+    if (copy.settings && typeof copy.settings === 'object') copy.settings.lastBackupAt = null;
+    return JSON.stringify(copy);
+  }
+
   // kind: 'auto' | 'manual' | 'safety'. payload = buildBackup çıktısı (fotoğraflar dahil).
   async function createLocalBackup(kind) {
     var payload = await buildBackup({ photos: true });
@@ -735,17 +753,37 @@
     var json = JSON.stringify(payload);
     var checksum = await backupChecksum(payload);
     var k = (kind === 'manual' || kind === 'safety') ? kind : 'auto';
+    var db = await openLocalBackupDb();
+    var safetyFingerprint = k === 'safety' ? safetyBackupFingerprint(payload) : null;
+    if (k === 'safety') {
+      var readTx = db.transaction('snapshots', 'readonly');
+      var existingSnapshots = await localReq(readTx.objectStore('snapshots').getAll());
+      var matchingSafety = (existingSnapshots || []).filter(function (item) {
+        if (!item || item.kind !== 'safety' || !item.payload) return false;
+        try {
+          var fingerprint = item.safetyFingerprint || safetyBackupFingerprint(item.payload);
+          return fingerprint === safetyFingerprint;
+        } catch (e) { return false; }
+      }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      if (matchingSafety.length) {
+        var existing = matchingSafety[0];
+        return { id: existing.id, createdAt: existing.createdAt, kind: existing.kind,
+          bytes: existing.bytes, summary: existing.summary || summarizeBackup(existing.payload),
+          photoCount: existing.payload.photoCount || Object.keys(existing.payload.photos || {}).length,
+          warning: null, reused: true };
+      }
+    }
     var rec = {
       id: 'lb' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
       createdAt: payload.createdAt,
       kind: k,
       bytes: new Blob([json]).size,
       checksum: checksum,
+      safetyFingerprint: safetyFingerprint,
       appVersion: payload.appVersion,
       summary: summarizeBackup(payload),
       payload: payload
     };
-    var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
     tx.objectStore('snapshots').put(rec);
     await localTxDone(tx);
