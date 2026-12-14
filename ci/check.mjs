@@ -887,4 +887,8 @@ for (const result of await runSyncPhotoReferenceChecks()) ok(result.name, result
 const { runStateCommitChecks } = await import('./state-commit-runtime.mjs');
 for (const result of runStateCommitChecks()) ok(result.name, result.passed);
 
+// Exercise the production saveRefuel create/edit path against the isolated commit helper.
+const { runRefuelCommitChecks } = await import('./refuel-commit-runtime.mjs');
+for (const result of runRefuelCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
