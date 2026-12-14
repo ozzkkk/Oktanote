@@ -102,9 +102,11 @@ export async function runSyncPhotoReferenceChecks() {
   const cloudOnlyStats = await api.syncPhotos(
     makeClient(remoteTombstone, cloudOnlyRestore), { id: 'user-1' }, [], new Set(['photo-a'])
   );
-  check('a missing local photo can be recovered from a verified tombstoned cloud object',
-    cloudOnlyRestore.downloaded.some(item => item.id === 'photo-a') &&
-    cloudOnlyStats.photoResurrections.length === 1 &&
+  check('a missing local tombstoned photo is restored from its verified cloud object',
+    cloudOnlyRestore.downloaded.some(item => item.id === 'photo-a'));
+  check('a cloud-only tombstone restoration is included in the atomic resurrection batch',
+    cloudOnlyStats.photoResurrections && cloudOnlyStats.photoResurrections.length === 1);
+  check('a cloud-only tombstone restoration is retained in the resulting photo baseline',
     cloudOnlyStats.photoIds.includes('photo-a'));
 
   const missingObject = { updates: [], downloaded: [], deleted: [] };
