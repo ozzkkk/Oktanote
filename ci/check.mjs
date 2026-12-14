@@ -250,7 +250,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and service worker cache generation are aligned', appVer === '12.9.34' && cacheVer === '12.9.34-backup-export-validation', appVer + ' / ' + cacheVer);
+ok('app version and service worker cache generation are aligned', appVer === '12.9.35' && cacheVer === '12.9.35-image-restore-validation', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -274,7 +274,7 @@ ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.d
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version and service worker cache generation match the data safety release', appVer === '12.9.34' && cacheVer === '12.9.34-backup-export-validation');
+ok('app version and service worker cache generation match the image restore validation release', appVer === '12.9.35' && cacheVer === '12.9.35-image-restore-validation');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
@@ -323,8 +323,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.34', /var APP_VERSION = '12\.9\.34'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.34 backup export validation release', /const CACHE_VERSION = '12\.9\.34-backup-export-validation'/.test(sw));
+ok('app version is explicitly bumped to 12.9.35', /var APP_VERSION = '12\.9\.35'/.test(settings));
+ok('service worker cache generation is refreshed for 12.9.35 image restore validation release', /const CACHE_VERSION = '12\.9\.35-image-restore-validation'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -346,7 +346,14 @@ ok('no third-party product refs', fuelio.length === 0, fuelio.join(', '));
 const settingsContext = {
   window: {},
   localStorage: { getItem: () => null, setItem: () => true, removeItem: () => true },
-  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout
+  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout,
+  createImageBitmap: async blob => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const jpeg = blob.type === 'image/jpeg' && bytes.length >= 4 &&
+      bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+    if (!jpeg) throw new Error('Synthetic image decoder rejected invalid fixture');
+    return { width: 1, height: 1, close() {} };
+  }
 };
 runInNewContext(settings, settingsContext, { timeout: 3000 });
 const validateBackup = settingsContext.window.YakitSettings.validateBackup;
