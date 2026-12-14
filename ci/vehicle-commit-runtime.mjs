@@ -172,12 +172,23 @@ export function runVehicleCommitChecks() {
     failedDelete.events.modalClosed === 0);
 
   const cancelledDelete = createVehicleHarness({ state: baseState(true), confirm: false });
+  const beforeCancelledDelete = cancelledDelete.context.stateRaw();
   runInNewContext(deleteSource, cancelledDelete.context, { timeout: 3000 });
   cancelledDelete.context.deleteVehicle();
   check('cancelled vehicle deletion leaves state and photos unchanged',
     cancelledDelete.context.state.vehicles.length === 1 &&
-    cancelledDelete.context.events === undefined &&
+    cancelledDelete.context.stateRaw() === beforeCancelledDelete &&
     cancelledDelete.events.deletedPhotos.length === 0);
+
+  const multiDelete = createVehicleHarness({ state: baseState() });
+  runInNewContext(deleteSource, multiDelete.context, { timeout: 3000 });
+  multiDelete.context.deleteVehicle();
+  check('deleting one of multiple vehicles preserves the remaining vehicle and selects it',
+    multiDelete.context.state.vehicles.length === 1 &&
+    multiDelete.context.state.vehicles[0].id === 'v2' &&
+    multiDelete.context.state.activeVehicleId === 'v2' &&
+    multiDelete.context.state.expenses.length === 0 &&
+    multiDelete.context.state.budgets.v2 === 700);
 
   return checks;
 }
