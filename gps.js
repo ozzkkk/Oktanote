@@ -90,7 +90,13 @@
       startOdo: metrics.startOdo, endOdo: metrics.endOdo, distance: metrics.distance,
       category: 'Diğer', note: 'GPS ile ölçüldü · ' + points.length + ' nokta'
     });
-    save(); cleanup(); points = []; distance = 0; startedAt = null;
+    if (save() === false) {
+      // Kayıt başarısız: gezisi geri al, kaydı silme; kullanıcı boşluk açıp tekrar denesin.
+      s.trips.pop();
+      toast('GPS gezisi kaydedilemedi; depolama alanını boşaltıp tekrar deneyin');
+      return;
+    }
+    cleanup(); points = []; distance = 0; startedAt = null;
     if (window.renderAll) renderAll(); renderPanel();
     toast('GPS gezisi kaydedildi');
   }

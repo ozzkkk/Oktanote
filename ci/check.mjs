@@ -694,6 +694,23 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   }
 }
 
+// --- sessiz kayıt hataları + demo verisi (madde 1.6/1.7/1.8) ---
+{
+  const budgetNow = readFileSync(join(root, 'budget.js'), 'utf8');
+  const appHtmlNow = readFileSync(join(root, 'index.html'), 'utf8');
+  const budgetSaveChecks = (budgetNow.match(/if \(!save\(\)\)/g) || []).length;
+  ok('budget save failures are checked before success toasts', budgetSaveChecks >= 4, `found ${budgetSaveChecks}`);
+  ok('gps stop does not clear the recording when save fails', !/save\(\); cleanup\(\)/.test(gpsSource));
+  ok('csv import already rolls back when save fails', /if \(!save\(\)\)/.test(readFileSync(join(root, 'csv-import.js'), 'utf8')));
+  ok('language setting checks persistence before confirming', /else if \(!S\.set\('language', v\)\)/.test(settingsUi));
+  ok('default state ships no demo vehicle or receipt',
+    !/Toyota Corolla/.test(appHtmlNow)
+    && !/Shell - Atatürk Bulvarı/.test(appHtmlNow)
+    && !/Güneşli · 19°C/.test(appHtmlNow)
+    && /const emptyVehicleId = 'v-oktanote-empty-default'/.test(appHtmlNow)
+    && /activeVehicleId: emptyVehicleId/.test(appHtmlNow));
+}
+
 process.exit(fail ? 1 : 0);
 
 

@@ -183,7 +183,7 @@
                     T
                 </div>
                 <div>
-                    <div id="active-vehicle-name" class="font-semibold text-slate-800 text-sm">Toyota Corolla</div>
+                    <div id="active-vehicle-name" class="font-semibold text-slate-800 text-sm">Aracım</div>
                     <div id="active-vehicle-odo" class="text-xs text-slate-500">7.778 km</div>
                 </div>
             </div>
@@ -1559,29 +1559,16 @@
     let dataRecoveryRequired = false, dataRecoveryRaw = null, dataRecoveryReason = '';
 
 
+    // Aynı kimlik resetDemoData ile paylaşılır: farklı cihazlarda ilk kurulum ve
+    // sıfırlama aynı boş araç kimliğini üretir (senkronizasyonda çift "Aracım" olmaz).
+    const emptyVehicleId = 'v-oktanote-empty-default';
+    // İlk açılışta demo/örnek kayıt YOK: boş "Aracım" + boş listeler.
     const defaultState = {
-        activeVehicleId: 'v1',
+        activeVehicleId: emptyVehicleId,
         vehicles: [
-            { id: 'v1', name: 'Toyota Corolla', odometer: 7778, fuelType: 'Benzin', tankCapacity: 50 }
+            { id: emptyVehicleId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }
         ],
-        refuels: [
-            {
-                id: 'r1',
-                vehicleId: 'v1',
-                odometer: 7778,
-                liters: 36.6,
-                pricePerLiter: 81.60,
-                totalCost: 2986.56,
-                fuelType: 'Kurşunsuz 95',
-                date: '2026-11-03',
-                time: '11:42',
-                fullTank: true,
-                station: 'Shell - Atatürk Bulvarı',
-                weather: 'Güneşli · 19°C',
-                photos: [],
-                note: 'İlk tam dolum'
-            }
-        ],
+        refuels: [],
         expenses: [],
         trips: [],
         reminders: [],
@@ -1680,7 +1667,6 @@
         // Böylece iki cihaz bağımsız sıfırlansa bile senkronizasyonda çift "Aracım" oluşmaz.
         // Bulut senkronizasyon baseline'ları özellikle korunur: bunlar eski bulut
         // kayıtlarının silinmesini diğer cihaza güvenli biçimde iletmek için gereklidir.
-        const emptyVehicleId = 'v-oktanote-empty-default';
         state = {
             activeVehicleId: emptyVehicleId,
             vehicles: [{ id: emptyVehicleId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }],

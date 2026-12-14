@@ -453,7 +453,8 @@
           { value: 'en', label: 'English', desc: 'Interface language' }
         ], s.language, function (v) {
           if (window.YakitI18n && window.YakitI18n.setLang) window.YakitI18n.setLang(v);
-          else { S.set('language', v); toast(v === 'en' ? 'Language updated' : 'Dil güncellendi'); }
+          else if (!S.set('language', v)) { toast('Dil ayarı kaydedilemedi; depolama alanını kontrol edin'); }
+          else { toast(v === 'en' ? 'Language updated' : 'Dil güncellendi'); }
         });
         break;
       case 'weather-city':
