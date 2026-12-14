@@ -91,12 +91,14 @@ function createResetHarness(options = {}) {
   return { context, events };
 }
 
-export function runResetCommitChecks() {
+export async function runResetCommitChecks() {
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
 
   const success = createResetHarness();
   success.context.resetDemoData();
+  await Promise.resolve();
+  await Promise.resolve();
   check('resetDemoData commits the stable empty vehicle before reporting success',
     success.context.state.vehicles.length === 1 &&
     success.context.state.vehicles[0].id === 'v-oktanote-empty-default' &&
@@ -129,6 +131,8 @@ export function runResetCommitChecks() {
 
   const recovery = createResetHarness({ recoveryRequired: true });
   recovery.context.resetDemoData();
+  await Promise.resolve();
+  await Promise.resolve();
   check('confirmed full reset can recover from a previous local recovery lock',
     recovery.context.dataRecoveryRequired === false &&
     recovery.context.state.vehicles[0].id === 'v-oktanote-empty-default');
