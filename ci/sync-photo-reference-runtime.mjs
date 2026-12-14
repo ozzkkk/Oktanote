@@ -80,8 +80,9 @@ export async function runSyncPhotoReferenceChecks() {
   const deleted = { updates: [], downloaded: [] };
   const remoteForDelete = [{ photo_id: 'photo-a', storage_path: 'user-1/photo-a', metadata: {}, deleted_at: null }];
   const deletedStats = await api.syncPhotos(makeClient(remoteForDelete, deleted), { id: 'user-1' }, [], new Set());
-  check('photo no longer referenced by any merged record is tombstoned intentionally',
-    deleted.updates.length === 1 && deletedStats.photoIds.length === 0);
+  check('photo deletion is staged as a tombstone without mutating cloud metadata before the record batch',
+    deleted.updates.length === 0 && deletedStats.photoIds.length === 0 &&
+    deletedStats.photoTombstones.length === 1 && deletedStats.photoTombstones[0] === 'photo-a');
 
   const conflict = { updates: [], downloaded: [] };
   const remoteTombstone = [{ photo_id: 'photo-a', storage_path: 'user-1/photo-a', metadata: {}, deleted_at: '2026-12-13T00:00:00.000Z' }];

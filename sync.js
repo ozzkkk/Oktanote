@@ -53,6 +53,12 @@
       var raw = localStorage.getItem(baselineKey(uid));
       if (!raw) return null;
       var baseline = JSON.parse(raw);
+      if (baseline && baseline._format === 'oktanote-sync-baseline' && baseline.version === 1) {
+        if (!baseline.records || typeof baseline.records !== 'object' || Array.isArray(baseline.records)) {
+          throw new Error('invalid combined record baseline');
+        }
+        baseline = baseline.records;
+      }
       // Migrate the previous app-state key without losing its data.
       if (baseline && Object.prototype.hasOwnProperty.call(baseline, 'budgets/__app_state__')) {
         var legacy = baseline['budgets/__app_state__'];
@@ -75,6 +81,16 @@
   function photoBaselineKey(uid) { return PHOTO_BASELINE_PREFIX + uid; }
   function readPhotoBaseline(uid) {
     try {
+      var combinedRaw = localStorage.getItem(baselineKey(uid));
+      if (combinedRaw) {
+        var combined = JSON.parse(combinedRaw);
+        if (combined && combined._format === 'oktanote-sync-baseline' && combined.version === 1) {
+          if (!Array.isArray(combined.photoIds) || combined.photoIds.some(function (id) { return typeof id !== 'string'; })) {
+            throw new Error('invalid combined photo baseline');
+          }
+          return combined.photoIds;
+        }
+      }
       var raw = localStorage.getItem(photoBaselineKey(uid));
       if (!raw) return null;
       var ids = JSON.parse(raw);
@@ -87,6 +103,22 @@
   function writePhotoBaseline(uid, ids) {
     try { localStorage.setItem(photoBaselineKey(uid), JSON.stringify(Array.from(new Set(ids || [])).sort())); }
     catch (_) { throw new Error('Fotoğraf senkronizasyon geçmişi kaydedilemedi; tekrar senkronize etmeden önce depolama alanını kontrol edin.'); }
+  }
+  function writeBaselineBundle(uid, records, photoIds) {
+    var bundle = {
+      _format: 'oktanote-sync-baseline',
+      version: 1,
+      records: records,
+      photoIds: Array.from(new Set(photoIds || [])).sort(),
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      // One localStorage write keeps record and photo baselines in lockstep.
+      localStorage.setItem(baselineKey(uid), JSON.stringify(bundle));
+      try { localStorage.removeItem(photoBaselineKey(uid)); } catch (_) {}
+    } catch (_) {
+      throw new Error('Senkronizasyon tamamlandı ancak birleşik cihaz geçmişi kaydedilemedi. Eski geçmiş korundu; tekrar denemeden önce depolama alanını kontrol edin.');
+    }
   }
   function stateToMap(state) {
     var map = {};
@@ -114,7 +146,9 @@
     if (!next.vehicles.some(function (v) { return v.id === next.activeVehicleId; })) {
       next.activeVehicleId = next.vehicles[0] ? next.vehicles[0].id : null;
     }
-    return next;
+    return window.YakitApp && window.YakitApp.normalizeState
+      ? window.YakitApp.normalizeState(next)
+      : next;
   }
   function remoteToMap(rows) {
     var map = {}, revisions = {}, physical = {};
@@ -296,24 +330,21 @@
       }
     });
 
-    // Only a photo no longer referenced by ANY merged record is an intentional
-    // deletion. This covers deleting a refuel or removing its photo on either device.
+    // Deletion is only planned here. The tombstone is written in the same database
+    // transaction as record upserts/deletes, so a failed record batch cannot hide a
+    // photo that is still referenced by the previous cloud state.
+    var photoTombstones = [];
     if (previousIds) {
       for (var b = 0; b < previousIds.length; b++) {
         var missingId = previousIds[b], missingRemote = remoteById[missingId];
         if (!referencedPhotoIds.has(missingId) && missingRemote && !missingRemote.deleted_at) {
-          var tombstone = await client.from('user_photos')
-            .update({ deleted_at: new Date().toISOString() })
-            .eq('user_id', user.id).eq('photo_id', missingId).is('deleted_at', null);
-          if (tombstone.error) throw tombstone.error;
-          missingRemote.deleted_at = new Date().toISOString();
+          photoTombstones.push(missingId);
         }
       }
     }
 
-    var localIds = new Set(), uploaded = 0, downloaded = 0;
-    // A cloud tombstone is authoritative on every device, including a device that
-    // still has the photo locally. Keep the metadata row so the ID cannot be re-uploaded.
+    // A tombstone committed by an earlier sync is authoritative on every device.
+    // A referenced tombstone was rejected above, so this local cleanup is safe.
     for (var r = 0; r < (remote.data || []).length; r++) {
       var deletedItem = remote.data[r], deletedId = String(deletedItem.photo_id);
       if (deletedItem.deleted_at && localById[deletedId]) {
@@ -323,14 +354,17 @@
       }
     }
 
-    var activeLocal = Object.keys(localById).map(function (id) { return localById[id]; });
+    var localIds = new Set(), uploaded = 0, downloaded = 0;
+    // Only photos referenced by the merged records are uploaded or downloaded.
+    var activeLocal = Array.from(referencedPhotoIds).filter(function (id) {
+      return !!localById[id];
+    }).map(function (id) { return localById[id]; });
+
     for (var i = 0; i < activeLocal.length; i++) {
       var photo = activeLocal[i], id = String(photo.id), path = user.id + '/' + id;
       var existing = remoteById[id];
       if (existing && existing.deleted_at) {
-        if (window.YakitApp.deletePhoto) await window.YakitApp.deletePhoto(id);
-        delete localById[id];
-        continue;
+        throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + ').');
       }
       localIds.add(id);
       var localHash = await sha256(photo.blob);
@@ -374,9 +408,10 @@
       }
       uploaded++;
     }
+
     for (var j = 0; j < (remote.data || []).length; j++) {
       var item = remote.data[j], remoteId = String(item.photo_id);
-      if (item.deleted_at || localIds.has(remoteId)) continue;
+      if (item.deleted_at || !referencedPhotoIds.has(remoteId) || localIds.has(remoteId)) continue;
       var file = await client.storage.from(BUCKET).download(item.storage_path);
       if (file.error) throw file.error;
       var expectedHash = item.metadata && item.metadata.sha256;
@@ -387,7 +422,16 @@
       localIds.add(remoteId);
       downloaded++;
     }
-    return { uploaded: uploaded, downloaded: downloaded, photoIds: Array.from(localIds) };
+
+    referencedPhotoIds.forEach(function (id) {
+      if (!localIds.has(id)) throw new Error('Fotoğraf eşitlemesi doğrulanamadı (' + id + ').');
+    });
+    return {
+      uploaded: uploaded,
+      downloaded: downloaded,
+      photoIds: Array.from(localIds),
+      photoTombstones: photoTombstones
+    };
   }
   async function runSyncInternal() {
     if (busy) throw new Error('Senkronizasyon zaten çalışıyor.');
@@ -428,56 +472,124 @@
         var names = plan.conflicts.slice(0, 6).join(', ');
         throw new Error('Çakışan kayıtlar bulundu (' + names + (plan.conflicts.length > 6 ? '…' : '') + '). Aşağıdan her kayıt için korunacak sürümü seçin. Hiçbir kayıt üzerine yazılmadı.');
       }
-      // Fotoğrafları kayıt değişikliklerinden önce doğrula/aktar; mevcut nesneler asla körlemesine ezilmez.
+      // Fotoğrafları önce doğrula/aktar. Silme tombstone'ları yalnızca kayıt
+      // batch'iyle aynı Postgres transaction'ında uygulanır.
       var localPhotos = await window.YakitApp.getAllPhotos();
       validatePhotos(localPhotos);
       var referencedPhotoIds = referencedPhotoIdsFromMap(plan.merged);
       var photoStats = await syncPhotos(client, user, localPhotos, referencedPhotoIds);
-      // Fotoğraf aktarımı sırasında yerel kayıt değiştiyse kayıt yazımına başlamadan dur.
+
+      // Fotoğraf aktarımı sırasında yerel kayıt değiştiyse hiçbir kayıt batch'i
+      // başlatma; fotoğraf yüklemeleri yeniden denemede güvenle uzlaştırılabilir.
       var preWriteLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
-      if (!same(preWriteLocalMap, localMap)) throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Bulut kayıtlarına dokunulmadı; tekrar deneyin.');
-      // Optimistic concurrency: yalnızca okuduğumuz revision hâlâ güncelse kayıt yazılır.
-      for (var i = 0; i < plan.upserts.length; i++) {
-        var row = plan.upserts[i], key = row.collection + '/' + row.record_id;
-        var payload = { user_id: user.id, collection: row.collection, record_id: row.record_id, data: row.data };
-        if (Object.prototype.hasOwnProperty.call(remoteState.revisions, key)) {
-          var existingKey = remoteState.physical[key] || { collection: row.collection, record_id: row.record_id };
-          var updated = await client.from('user_records').update({
-              collection: row.collection, record_id: row.record_id, data: row.data
-            })
-            .eq('user_id', user.id).eq('collection', existingKey.collection)
-            .eq('record_id', existingKey.record_id).eq('revision', remoteState.revisions[key])
-            .select('revision');
-          if (updated.error) throw updated.error;
-          if (!updated.data || updated.data.length !== 1) throw new Error('Bulut kaydı başka bir cihazda eşzamanlı değiştirildi (' + key + '). Hiçbir yeni sürümün üzerine yazılmadı; tekrar senkronize edin.');
-        } else {
-          var inserted = await client.from('user_records').insert(payload).select('revision');
-          if (inserted.error) throw new Error('Buluta yeni kayıt eklenemedi (' + key + '): ' + inserted.error.message);
-          if (!inserted.data || inserted.data.length !== 1) throw new Error('Bulut kaydı ekleme doğrulaması başarısız (' + key + ').');
-        }
+      if (!same(preWriteLocalMap, localMap)) {
+        throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Kayıt batch’i başlatılmadı; tekrar deneyin.');
       }
-      for (var d = 0; d < plan.deletes.length; d++) {
-        var deleteKey = plan.deletes[d], parts = deleteKey.split('/');
-        var deleted = await client.from('user_records').delete()
-          .eq('user_id', user.id).eq('collection', parts[0])
-          .eq('record_id', parts.slice(1).join('/')).eq('revision', remoteState.revisions[deleteKey])
-          .select('record_id');
-        if (deleted.error) throw deleted.error;
-        if (!deleted.data || deleted.data.length !== 1) throw new Error('Silinmek üzere olan bulut kaydı başka bir cihazda değiştirildi (' + deleteKey + '). Kayıt korunarak işlem durduruldu.');
-      }
-      // Kullanıcı aktarım sırasında yeni bir kayıt girdiyse eski anlık görüntüyle
-      // state'i değiştirme; sonraki turda güvenli biçimde yeniden uzlaştırılabilir.
-      var latestLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
-      if (!same(latestLocalMap, localMap)) {
-        throw new Error('Senkronizasyon sırasında cihazda yeni değişiklik yapıldı. Yerel kayıtlar korundu; tekrar senkronize edin.');
-      }
+
+      // Canonicalize the merged state using the same normalization as local
+      // load/restore, then derive the exact cloud delta from that canonical map.
       var mergedState = mapToState(plan.merged, originalState);
+      plan.merged = stateToMap(mergedState);
+      plan.upserts = Object.keys(plan.merged).filter(function (key) {
+        var physical = remoteState.physical[key];
+        var parts = key.split('/');
+        var needsLegacyMove = physical &&
+          (physical.collection !== parts[0] || physical.record_id !== parts.slice(1).join('/'));
+        return !Object.prototype.hasOwnProperty.call(remoteMap, key) ||
+          !same(plan.merged[key], remoteMap[key]) || !!needsLegacyMove;
+      }).map(function (key) {
+        var parts = key.split('/');
+        return { collection: parts[0], record_id: parts.slice(1).join('/'), data: plan.merged[key] };
+      });
+      plan.deletes = Object.keys(remoteMap).filter(function (key) {
+        return !Object.prototype.hasOwnProperty.call(plan.merged, key);
+      });
+
+      // Yerel birleşik state'i önce kalıcılaştır. RPC başarısız olursa baseline
+      // ilerletilmez; sonraki deneme bu yerel değişiklikleri tekrar uzlaştırabilir.
       if (!same(stateToMap(mergedState), stateToMap(originalState))) {
         window.YakitApp.replaceState(mergedState);
       }
+      var mergedLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
+      if (!same(mergedLocalMap, plan.merged)) {
+        throw new Error('Birleştirilmiş yerel kayıtlar doğrulanamadı. Bulut batch’i başlatılmadı.');
+      }
+
+      // Build one authenticated RPC batch. PostgreSQL applies every insert,
+      // update, delete and photo tombstone in one transaction or applies none.
+      var batchUpserts = plan.upserts.map(function (row) {
+        var key = row.collection + '/' + row.record_id;
+        var physical = remoteState.physical[key] || { collection: row.collection, record_id: row.record_id };
+        var hasRevision = Object.prototype.hasOwnProperty.call(remoteState.revisions, key);
+        return {
+          collection: row.collection,
+          record_id: row.record_id,
+          data: row.data,
+          expected_revision: hasRevision ? Number(remoteState.revisions[key]) : null,
+          expected_collection: physical.collection,
+          expected_record_id: physical.record_id
+        };
+      });
+      var batchDeletes = plan.deletes.map(function (deleteKey) {
+        var parts = deleteKey.split('/');
+        var physical = remoteState.physical[deleteKey] || {
+          collection: parts[0], record_id: parts.slice(1).join('/')
+        };
+        var revision = remoteState.revisions[deleteKey];
+        if (!Number.isFinite(Number(revision))) {
+          throw new Error('Silinecek bulut kaydının revision bilgisi eksik (' + deleteKey + ').');
+        }
+        return {
+          expected_collection: physical.collection,
+          expected_record_id: physical.record_id,
+          expected_revision: Number(revision)
+        };
+      });
+
+      var hasBatchChanges = batchUpserts.length || batchDeletes.length || photoStats.photoTombstones.length;
+      if (hasBatchChanges) {
+        var batchResult = await client.rpc('oktanote_apply_sync_batch', {
+          p_upserts: batchUpserts,
+          p_deletes: batchDeletes,
+          p_photo_tombstones: photoStats.photoTombstones
+        });
+        if (batchResult.error) {
+          var rpcError = batchResult.error;
+          var rpcMessage = rpcError && rpcError.message ? rpcError.message : String(rpcError);
+          if ((rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883')) ||
+              /oktanote_apply_sync_batch|function.*not found|schema cache/i.test(rpcMessage)) {
+            throw new Error('Atomik bulut senkronizasyonu için Supabase üzerinde 20261214000100_atomic_sync_batch.sql migration dosyası uygulanmalı. Hiçbir kayıt batch’i uygulanmadı.');
+          }
+          throw new Error('Atomik bulut kayıt işlemi başarısız oldu; batch geri alındı: ' + rpcMessage);
+        }
+      }
+
+      // Verify the committed cloud snapshot before advancing either baseline.
+      var verifiedRemoteResult = await client.from('user_records')
+        .select('collection,record_id,data,revision').eq('user_id', user.id);
+      if (verifiedRemoteResult.error) throw verifiedRemoteResult.error;
+      var verifiedRemote = remoteToMap(verifiedRemoteResult.data || []);
+      if (!same(verifiedRemote.map, plan.merged)) {
+        throw new Error('Bulut batch’i sonrası kayıt doğrulaması eşleşmedi. Cihaz geçmişi ilerletilmedi; tekrar senkronize edin.');
+      }
+
+      // Photo tombstones are now committed with the records. Local photo cleanup
+      // follows the remote commit; failures are retried on the next sync.
+      for (var p = 0; p < photoStats.photoTombstones.length; p++) {
+        try {
+          if (window.YakitApp.deletePhoto) await window.YakitApp.deletePhoto(photoStats.photoTombstones[p]);
+        } catch (photoDeleteError) {
+          console.warn('Bulut silme işareti yazıldı ancak yerel fotoğraf temizlenemedi:', photoDeleteError);
+        }
+      }
+
+      var latestLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
+      if (!same(latestLocalMap, mergedLocalMap)) {
+        throw new Error('Senkronizasyon sırasında cihazda yeni değişiklik yapıldı. Bulut batch’i tamamlandı; baseline ilerletilmedi. Tekrar senkronize edin.');
+      }
+
       var finalMap = stateToMap(window.YakitApp.getState());
-      writeBaseline(user.id, finalMap);
-      writePhotoBaseline(user.id, photoStats.photoIds);
+      writeBaselineBundle(user.id, finalMap, photoStats.photoIds);
       try { localStorage.setItem(LAST_SYNC_PREFIX + user.id, new Date().toISOString()); } catch (_) {}
       try { localStorage.removeItem(conflictKey(user.id)); } catch (_) {}
       return { backup: backup, uploaded: plan.upserts.length, downloaded: Object.keys(plan.merged).filter(function (k) { return !Object.prototype.hasOwnProperty.call(localMap, k); }).length, photos: photoStats };
