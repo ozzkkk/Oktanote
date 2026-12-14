@@ -83,6 +83,7 @@ export function runSyncBaselineChecks() {
     !Object.prototype.hasOwnProperty.call(api.readBaseline('legacy'), 'budgets/__app_state__'));
 
 
+  failWrite = false;
   store.set('oktanote-cloud-sync-enabled-v1', 'true');
   check('legacy device-wide sync preference without an account owner is not treated as enabled',
     api.enabled() === false);
