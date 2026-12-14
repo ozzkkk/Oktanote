@@ -106,6 +106,7 @@ export async function runPhotoRestoreRuntimeChecks() {
       src: '',
       removeAttribute(name) { if (name === 'src') this.src = ''; }
     }
+  };
 
   const functions = [
     extractFunction(source, 'async function idbPutPhoto('),
