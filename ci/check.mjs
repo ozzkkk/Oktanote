@@ -923,4 +923,8 @@ for (const result of runMaintenanceCommitChecks()) ok(result.name, result.passed
 const { runBudgetCommitChecks } = await import('./budget-commit-runtime.mjs');
 for (const result of runBudgetCommitChecks()) ok(result.name, result.passed);
 
+// Exercise the production backup/sync state replacement path and recovery rollback.
+const { runReplaceStateChecks } = await import('./replace-state-runtime.mjs');
+for (const result of runReplaceStateChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
