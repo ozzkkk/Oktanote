@@ -273,6 +273,49 @@ export async function runSyncAtomicChecks() {
     reconciledBundle.records['expenses/e2'].amount === 300 &&
     afterAmbiguousRetry.uploaded === 0);
 
+  // A second device changes the same remote row after our snapshot but before
+  // the atomic RPC. The stale expected_revision must reject our whole batch.
+  const revisionRace = createSyncHarness();
+  revisionRace.beforeNextBatch(() => revisionRace.mutateRemoteRecord('refuels', 'r1', row => { row.data.totalCost = 550; }));
+  let revisionRejected = false;
+  try { await revisionRace.context.window.YakitSync.syncNow(); }
+  catch (error) { revisionRejected = /Atomik bulut kayıt işlemi başarısız/i.test(error.message); }
+  const revisionBaseline = JSON.parse(revisionRace.getStorage(baselineKey));
+  check('stale revision after another device update rejects the atomic batch and preserves the competing cloud edit',
+    revisionRejected &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 550 &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').revision === 2 &&
+    revisionRace.getState().refuels[0].totalCost === 600 &&
+    revisionBaseline['refuels/r1'].totalCost === 500);
+  let revisionConflictShown = false;
+  try { await revisionRace.context.window.YakitSync.syncNow(); }
+  catch (error) { revisionConflictShown = /Çakışan kayıtlar bulundu/i.test(error.message); }
+  check('retry after a revision conflict requests an explicit merge choice instead of overwriting either device',
+    revisionConflictShown &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 550 &&
+    revisionRace.getState().refuels[0].totalCost === 600);
+
+  // A local edit made while the RPC is in flight must not be hidden by the
+  // already-committed snapshot or acknowledged by an advanced baseline.
+  const localRace = createSyncHarness();
+  localRace.afterNextBatch(() => localRace.mutateLocalRefuel(row => { row.totalCost = 700; }));
+  let localChangeDetected = false;
+  try { await localRace.context.window.YakitSync.syncNow(); }
+  catch (error) { localChangeDetected = /cihazda yeni değişiklik yapıldı/i.test(error.message); }
+  const localRaceBaseline = JSON.parse(localRace.getStorage(baselineKey));
+  check('local edit during an in-flight RPC is detected and the old baseline is retained',
+    localChangeDetected &&
+    localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 600 &&
+    localRace.getState().refuels[0].totalCost === 700 &&
+    localRaceBaseline['refuels/r1'].totalCost === 500);
+  let localConflictShown = false;
+  try { await localRace.context.window.YakitSync.syncNow(); }
+  catch (error) { localConflictShown = /Çakışan kayıtlar bulundu/i.test(error.message); }
+  check('next sync surfaces the in-flight local edit as a conflict instead of silently reverting it',
+    localConflictShown &&
+    localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 600 &&
+    localRace.getState().refuels[0].totalCost === 700);
+
   const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
   const photoRestoreMigration = readFileSync(new URL('../supabase/migrations/20261214000200_verified_photo_resurrection.sql', import.meta.url), 'utf8');
   check('Supabase atomic RPC is SECURITY INVOKER and grants execution only to authenticated',
