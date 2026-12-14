@@ -1686,7 +1686,10 @@
             else localStorage.setItem(STORAGE_KEY, raw);
         },
         validateState: candidate => window.YakitDataSafety.inspect(JSON.stringify(candidate)),
-        persist: () => saveState(),
+        persist: () => {
+            if (!saveState()) throw new Error(lastSaveStateError || 'Kalıcı kayıt başarısız oldu.');
+            return true;
+        },
         captureContext: () => ({
             dataRecoveryRequired,
             dataRecoveryRaw,
