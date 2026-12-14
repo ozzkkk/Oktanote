@@ -324,7 +324,7 @@ ok('automatic update check runs after service worker registration', pwaJs.includ
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
 ok('app version is explicitly bumped to 12.9.34', /var APP_VERSION = '12\.9\.33'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.34 verified photo restore release', /const CACHE_VERSION = '12\.9\.33-verified-photo-restore'/.test(sw));
+ok('service worker cache generation is refreshed for 12.9.34 backup export validation release', /const CACHE_VERSION = '12\.9\.33-verified-photo-restore'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
