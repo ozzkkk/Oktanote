@@ -31,6 +31,7 @@ function createSyncHarness() {
   const localPhotos = [{ id: photoId, blob: new Blob(['photo bytes'], { type: 'image/jpeg' }) }];
   const storage = new Map([
     ['oktanote-cloud-sync-enabled-v1', 'true'],
+    ['oktanote-cloud-sync-owner-v1', uid],
     ['oktanote-cloud-sync-baseline-v1:' + uid, JSON.stringify(baseMap)],
     ['oktanote-cloud-sync-photo-baseline-v1:' + uid, JSON.stringify([photoId])]
   ]);
