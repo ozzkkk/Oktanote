@@ -7,7 +7,7 @@
 
   var SETTINGS_KEY = 'yakitTakipSettings';
   // v10.9: tek kaynak — sürüm her yerde buradan okunur
-  var APP_VERSION = '12.9.35';
+  var APP_VERSION = '12.9.36';
 
   var DEFAULTS = {
     distanceUnit: 'km',        // 'km' | 'mi'
@@ -626,14 +626,25 @@
 
     var oldState = JSON.parse(JSON.stringify(api.getState()));
     var oldSettings = get();
+    // Keep the exact persisted settings bytes as well as the in-memory snapshot.
+    // A failed restore must not normalize or partially overwrite the user's prior settings.
+    var oldSettingsRaw = localStorage.getItem(SETTINGS_KEY);
     var oldPhotos = null;
-    if (o.photos !== false && obj.photos && api.getAllPhotos) oldPhotos = await api.getAllPhotos();
+    if (o.photos !== false && obj.photos) {
+      if (typeof api.getAllPhotos !== 'function' || typeof api.replaceAllPhotos !== 'function') {
+        throw new Error('Fotoğraf deposu güvenli ve geri alınabilir biçimde değiştirilemiyor.');
+      }
+      oldPhotos = await api.getAllPhotos();
+    }
 
     var safety = null;
     if (o.safety !== false) {
       try {
         safety = await createLocalBackup('safety');
-        if (safety && safety.warning) throw new Error(safety.warning);
+        if (!safety || !safety.id || safety.warning) throw new Error(safety && safety.warning ? safety.warning : 'Güvenlik yedeği kimliği alınamadı.');
+        // A successful IndexedDB write alone is insufficient: read the snapshot
+        // back and require its SHA-256 checksum before allowing destructive restore.
+        await verifyLocalBackup(safety.id);
       } catch (e) {
         throw new Error('Geri yükleme öncesi fotoğraflı güvenlik yedeği doğrulanamadı: ' + (e && e.message ? e.message : e));
       }
@@ -641,13 +652,7 @@
 
     try {
       if (o.photos !== false && obj.photos) {
-        if (api.replaceAllPhotos) {
-          await api.replaceAllPhotos(preparedPhotos);
-        } else if (api.putPhoto) {
-          for (var j = 0; j < preparedPhotos.length; j++) await api.putPhoto(preparedPhotos[j].id, preparedPhotos[j].blob);
-        } else {
-          throw new Error('Fotoğraf geri yükleme desteği bulunamadı');
-        }
+        await api.replaceAllPhotos(preparedPhotos);
         if (api.getAllPhotos) {
           var storedPhotos = await api.getAllPhotos();
           var storedPhotoMap = Object.create(null);
@@ -689,18 +694,29 @@
       }
     } catch (restoreError) {
       var rollbackErrors = [];
-      try { if (oldPhotos && api.replaceAllPhotos) await api.replaceAllPhotos(oldPhotos); }
+      try { if (oldPhotos !== null) await api.replaceAllPhotos(oldPhotos); }
       catch (photoRollbackError) { rollbackErrors.push('Fotoğraflar geri alınamadı'); }
       try {
-        settings = Object.assign({}, DEFAULTS, oldSettings);
-        validate();
-        if (!save()) throw new Error('Ayarlar yazılamadı');
+        restoreSettingsSnapshot(oldSettings);
+        if (oldSettingsRaw === null) localStorage.removeItem(SETTINGS_KEY);
+        else localStorage.setItem(SETTINGS_KEY, oldSettingsRaw);
+        if (localStorage.getItem(SETTINGS_KEY) !== oldSettingsRaw) throw new Error('Önceki ayar verisi geri okunamadı');
       } catch (settingsRollbackError) { rollbackErrors.push('Ayarlar geri alınamadı'); }
       try { api.replaceState(oldState); }
       catch (stateRollbackError) { rollbackErrors.push('Ana kayıtlar geri alınamadı'); }
 
       var message = 'Geri yükleme tamamlanamadı: ' + (restoreError && restoreError.message ? restoreError.message : restoreError);
-      if (rollbackErrors.length) message += '. UYARI: ' + rollbackErrors.join(', ') + '. Güvenlik yedeğini koruyun ve uygulamayı kapatmadan destek alın.';
+      if (rollbackErrors.length) {
+        message += '. UYARI: ' + rollbackErrors.join(', ') + '. Güvenlik yedeğini koruyun ve uygulamayı kapatmadan destek alın.';
+        // A partial rollback must block further writes, and the lock must survive reload.
+        try {
+          if (typeof api.markDataRecoveryRequired === 'function') {
+            api.markDataRecoveryRequired('Geri yükleme geri alınırken bazı veriler doğrulanamadı: ' + rollbackErrors.join(', '));
+          }
+        } catch (lockError) {
+          message += ' Kurtarma kilidi kaydedilemedi; uygulamayı kapatmayın.';
+        }
+      }
       throw new Error(message);
     }
 
@@ -863,6 +879,23 @@
     return rec.payload;
   }
 
+  // Safety snapshots created immediately before restore must have a checksum.
+  // Legacy user snapshots remain readable, but are never accepted as the restore safety point.
+  async function verifyLocalBackup(id) {
+    var db = await openLocalBackupDb();
+    var tx = db.transaction('snapshots', 'readonly');
+    var rec = await localReq(tx.objectStore('snapshots').get(id));
+    if (!rec || !rec.payload) throw new Error('Güvenlik yedeği tekrar okunamadı.');
+    if (typeof rec.checksum !== 'string' || !/^[a-f0-9]{64}$/i.test(rec.checksum)) {
+      throw new Error('Güvenlik yedeğinde SHA-256 doğrulama bilgisi bulunamadı.');
+    }
+    var validationError = validateBackup(rec.payload);
+    if (validationError) throw new Error('Güvenlik yedeği doğrulanamadı: ' + validationError);
+    var actual = await backupChecksum(rec.payload);
+    if (actual !== rec.checksum) throw new Error('Güvenlik yedeğinin SHA-256 doğrulaması başarısız.');
+    return true;
+  }
+
   async function deleteLocalBackup(id) {
     var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
@@ -982,7 +1015,7 @@
     backupFileName: backupFileName,
     dataUrlToBlob: dataUrlToBlob, blobToDataUrl: blobToDataUrl,
     createLocalBackup: createLocalBackup, listLocalBackups: listLocalBackups,
-    getLocalBackup: getLocalBackup, deleteLocalBackup: deleteLocalBackup,
+    getLocalBackup: getLocalBackup, verifyLocalBackup: verifyLocalBackup, deleteLocalBackup: deleteLocalBackup,
     clearLocalBackups: clearLocalBackups, resetAllData: resetAllData,
     restoreLocalBackup: restoreLocalBackup, maybeAutoBackup: maybeAutoBackup,
     pruneLocalBackups: pruneLocalBackups,
