@@ -666,6 +666,34 @@ ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSyn
   }
 }
 
+// --- gps/csv/notify yerel tarih düzeltmeleri (madde 1.3/1.4/1.5) ---
+ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.test(gpsSource));
+{
+  const csvSource = readFileSync(join(root, 'csv-import.js'), 'utf8');
+  const csvContext = {
+    window: {},
+    document: { addEventListener: () => {} },
+    console, Math, Date, setTimeout, clearTimeout
+  };
+  runInNewContext(csvSource, csvContext, { timeout: 3000 });
+  const csvApi = csvContext.window.YakitCSV;
+  const tzPrev = process.env.TZ;
+  try {
+    // Pozitif ofset (Türkiye): yerel gece yarısı -> toISOString bir gün geriye kayardı.
+    process.env.TZ = 'Europe/Istanbul';
+    ok('csv dateKey fallback keeps the local calendar date (positive offset)',
+      csvApi.dateKey('March 5, 2024') === '2024-03-05');
+    // Negatif ofset (ABD): UTC gece yarısı parse edilirse tarih bir gün geriye kayardı.
+    process.env.TZ = 'America/New_York';
+    ok('notify dateKey parses date-only strings in the local calendar (negative offset)',
+      notifyApi.dateKey('2026-12-01') === '2026-12-01');
+    ok('notify dateKey regex accepts ISO date-only strings', notifyApi.dateKey('2026-12-01') !== '');
+  } finally {
+    if (tzPrev === undefined) delete process.env.TZ;
+    else process.env.TZ = tzPrev;
+  }
+}
+
 process.exit(fail ? 1 : 0);
 
 

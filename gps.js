@@ -24,6 +24,11 @@
       endOdo: start + canonicalDistanceKm
     };
   }
+  // Yerel takvim tarihi (UTC kayması yok): YYYY-MM-DD.
+  // startTime/endTime zaten yerel (toTimeString); tarih de yerel olmalı.
+  function localKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   function supported() { return 'geolocation' in navigator; }
   function renderPanel() {
     var host = document.getElementById('gps-panel'); if (!host) return;
@@ -80,8 +85,8 @@
       id: 'gps' + Date.now(), vehicleId: v.id, title: 'GPS gezisi',
       start: start ? ('GPS ' + start.lat.toFixed(4) + ',' + start.lon.toFixed(4)) : 'GPS başlangıç',
       end: end ? ('GPS ' + end.lat.toFixed(4) + ',' + end.lon.toFixed(4)) : 'GPS bitiş',
-      startDate: now.toISOString().slice(0, 10), startTime: startedAt ? new Date(startedAt).toTimeString().slice(0, 5) : now.toTimeString().slice(0, 5),
-      endDate: now.toISOString().slice(0, 10), endTime: now.toTimeString().slice(0, 5),
+      startDate: localKey(now), startTime: startedAt ? new Date(startedAt).toTimeString().slice(0, 5) : now.toTimeString().slice(0, 5),
+      endDate: localKey(now), endTime: now.toTimeString().slice(0, 5),
       startOdo: metrics.startOdo, endOdo: metrics.endOdo, distance: metrics.distance,
       category: 'Diğer', note: 'GPS ile ölçüldü · ' + points.length + ' nokta'
     });

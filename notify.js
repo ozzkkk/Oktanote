@@ -20,7 +20,7 @@
   function dateKey(value) {
     var d;
     if (value instanceof Date) d = value;
-    else if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       var p = value.split('-').map(Number);
       d = new Date(p[0], p[1] - 1, p[2], 12, 0, 0, 0);
     } else d = new Date(value == null ? Date.now() : value);
