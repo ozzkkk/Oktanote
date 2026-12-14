@@ -39,6 +39,8 @@ function createSyncHarness() {
   let failNextBatch = true;
   let failNextVerification = false;
   let batchCommittedSinceVerification = false;
+  let beforeNextBatch = null;
+  let afterNextBatch = null;
 
   function queryFor(table) {
     const query = {
@@ -74,6 +76,7 @@ function createSyncHarness() {
     },
     async rpc(name, args) {
       events.rpcCalls.push({ name, args: clone(args) });
+      if (beforeNextBatch) { const hook = beforeNextBatch; beforeNextBatch = null; hook(); }
       const beforeRows = clone(remoteRows);
       const beforePhotos = clone(remotePhotos);
       let operationCount = 0;
@@ -124,6 +127,7 @@ function createSyncHarness() {
         }
         failNextBatch = false;
         batchCommittedSinceVerification = true;
+        if (afterNextBatch) { const hook = afterNextBatch; afterNextBatch = null; hook(); }
         return { data: { inserted: args.p_upserts.filter(x => x.expected_revision == null).length,
           updated: args.p_upserts.filter(x => x.expected_revision != null).length,
           deleted: args.p_deletes.length, photo_tombstones: args.p_photo_tombstones.length }, error: null };
@@ -176,7 +180,16 @@ function createSyncHarness() {
     getRemotePhotos: () => clone(remotePhotos),
     getLocalPhotos: () => localPhotos.slice(),
     getStorage: key => storage.get(key),
-    setFailNextVerification: () => { failNextVerification = true; }
+    setFailNextVerification: () => { failNextVerification = true; },
+    allowNextBatch: () => { failNextBatch = false; },
+    beforeNextBatch: fn => { beforeNextBatch = fn; },
+    afterNextBatch: fn => { afterNextBatch = fn; },
+    mutateRemoteRecord: (collection, id, mutate) => {
+      const row = remoteRows.find(r => r.collection === collection && r.record_id === id);
+      if (!row) throw new Error('Harness remote row not found');
+      mutate(row); row.revision++;
+    },
+    mutateLocalRefuel: mutate => { const row = state.refuels.find(r => r.id === 'r1'); mutate(row); }
   };
 }
 
@@ -260,6 +273,50 @@ export async function runSyncAtomicChecks() {
     reconciledRemote.filter(r => r.collection === 'expenses' && r.record_id === 'e2').length === 1 &&
     reconciledBundle.records['expenses/e2'].amount === 300 &&
     afterAmbiguousRetry.uploaded === 0);
+
+  // A second device changes the same remote row after our snapshot but before
+  // the atomic RPC. The stale expected_revision must reject our whole batch.
+  const revisionRace = createSyncHarness();
+  revisionRace.beforeNextBatch(() => revisionRace.mutateRemoteRecord('refuels', 'r1', row => { row.data.totalCost = 550; }));
+  let revisionRejected = false;
+  try { await revisionRace.context.window.YakitSync.syncNow(); }
+  catch (error) { revisionRejected = /Atomik bulut kayıt işlemi başarısız/i.test(error.message); }
+  const revisionBaseline = JSON.parse(revisionRace.getStorage(baselineKey));
+  check('stale revision after another device update rejects the atomic batch and preserves the competing cloud edit',
+    revisionRejected &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 550 &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').revision === 2 &&
+    revisionRace.getState().refuels[0].totalCost === 600 &&
+    revisionBaseline['refuels/r1'].totalCost === 500);
+  let revisionConflictShown = false;
+  try { await revisionRace.context.window.YakitSync.syncNow(); }
+  catch (error) { revisionConflictShown = /Çakışan kayıtlar bulundu/i.test(error.message); }
+  check('retry after a revision conflict requests an explicit merge choice instead of overwriting either device',
+    revisionConflictShown &&
+    revisionRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 550 &&
+    revisionRace.getState().refuels[0].totalCost === 600);
+
+  // A local edit made while the RPC is in flight must not be hidden by the
+  // already-committed snapshot or acknowledged by an advanced baseline.
+  const localRace = createSyncHarness();
+  localRace.allowNextBatch();
+  localRace.afterNextBatch(() => localRace.mutateLocalRefuel(row => { row.totalCost = 700; }));
+  let localChangeDetected = false, localRaceError = '';
+  try { await localRace.context.window.YakitSync.syncNow(); }
+  catch (error) { localRaceError = error.message; localChangeDetected = /cihazda yeni değişiklik yapıldı/i.test(error.message); }
+  const localRaceBaseline = JSON.parse(localRace.getStorage(baselineKey));
+  check('local edit during an in-flight RPC is detected and the old baseline is retained ' + JSON.stringify({ error: localRaceError, local: localRace.getState().refuels[0].totalCost, cloud: localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost, baseline: localRaceBaseline['refuels/r1'].totalCost }),
+    localChangeDetected &&
+    localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 600 &&
+    localRace.getState().refuels[0].totalCost === 700 &&
+    localRaceBaseline['refuels/r1'].totalCost === 500);
+  let localConflictShown = false;
+  try { await localRace.context.window.YakitSync.syncNow(); }
+  catch (error) { localConflictShown = /Çakışan kayıtlar bulundu/i.test(error.message); }
+  check('next sync surfaces the in-flight local edit as a conflict instead of silently reverting it',
+    localConflictShown &&
+    localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 600 &&
+    localRace.getState().refuels[0].totalCost === 700);
 
   const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
   const photoRestoreMigration = readFileSync(new URL('../supabase/migrations/20261214000200_verified_photo_resurrection.sql', import.meta.url), 'utf8');
