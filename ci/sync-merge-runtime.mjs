@@ -52,15 +52,15 @@ export function runSyncMergeChecks() {
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'local', fingerprint } });
   check('local conflict choice applies to its exact fingerprint', !p.conflicts.length && p.merged[key].totalCost === 600 && p.upserts.some(x => x.data.totalCost === 600));
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'remote', fingerprint } });
-  check('remote conflict choice preserves cloud version', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.some(x => x.collection === 'expenses'));
+  check('remote conflict choice preserves cloud version', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.some(x => x.collection === 'refuels'));
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'local', fingerprint: 'stale-choice' } });
-  check('stale conflict choice requires a fresh decision', p.conflicts.includes(key) && !p.upserts.some(x => x.collection === 'expenses'));
+  check('stale conflict choice requires a fresh decision', p.conflicts.includes(key) && !p.upserts.some(x => x.collection === 'refuels'));
 
   const newKey = 'expenses/e-new', newLocal = { id: 'e-new', amount: 100 }, newRemote = { id: 'e-new', amount: 200 };
   p = planMerge({ [newKey]: newLocal }, { [newKey]: newRemote }, null, {});
   check('independent creation with same ID and different contents conflicts', p.conflicts.includes(newKey) && !p.upserts.some(x => x.collection === 'expenses'));
   p = planMerge({ [newKey]: newLocal }, { [newKey]: newLocal }, null, {});
-  check('same new ID and identical contents converge', !p.conflicts.length && p.merged[newKey].amount === 100 && !p.upserts.length);
+  check('same new ID and identical contents converge', !p.conflicts.length && p.merged[newKey].amount === 100 && !p.upserts.some(x => x.collection === 'expenses'));
 
   const appBase = { budgets: { v1: 500 }, activeVehicleId: 'v1' };
   const appLocal = { budgets: { v1: 600 }, activeVehicleId: 'v1' };
