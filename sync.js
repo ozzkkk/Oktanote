@@ -366,8 +366,8 @@
       }
     }
 
-    // A tombstone committed by an earlier sync is authoritative on every device.
-    // A referenced tombstone was rejected above, so this local cleanup is safe.
+    // A tombstone committed by an earlier sync is authoritative for unreferenced photos.
+    // Referenced tombstones with verified storage objects are staged for atomic restoration.
     for (var r = 0; r < (remote.data || []).length; r++) {
       var deletedItem = remote.data[r], deletedId = String(deletedItem.photo_id);
       if (deletedItem.deleted_at && localById[deletedId] && !resurrectionIds.has(deletedId)) {
