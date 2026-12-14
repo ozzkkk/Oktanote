@@ -411,7 +411,7 @@
   }
 
   function assertExportableBackup(payload) {
-    assertExportableBackup(payload);
+    if (payload.photoWarning) throw new Error(payload.photoWarning);
     var validationError = validateBackup(payload);
     if (validationError) throw new Error('Yedek doğrulanamadı: ' + validationError);
   }
