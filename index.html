@@ -2074,6 +2074,39 @@
         });
     }
 
+    async function idbReplaceAllPhotos(records) {
+        const db = await openPhotoDb();
+        return new Promise((resolve, reject) => {
+            let tx;
+            try {
+                tx = db.transaction(PHOTO_STORE, 'readwrite');
+                tx.oncomplete = () => {
+                    photoUrlCache.forEach(url => URL.revokeObjectURL(url));
+                    photoUrlCache.clear();
+                    resolve(records.length);
+                };
+                tx.onerror = () => reject(tx.error || new Error('Fotoğraf deposu değiştirilemedi'));
+                tx.onabort = () => reject(tx.error || new Error('Fotoğraf deposu değişikliği iptal edildi'));
+                const store = tx.objectStore(PHOTO_STORE);
+                store.clear();
+                records.forEach(rec => {
+                    store.put({
+                        id: rec.id,
+                        blob: rec.blob,
+                        mime: rec.blob.type,
+                        size: rec.blob.size,
+                        createdAt: Date.now()
+                    });
+                });
+            } catch (error) {
+                if (tx) {
+                    try { tx.abort(); } catch (abortError) {}
+                }
+                reject(error);
+            }
+        });
+    }
+
     async function idbGetPhoto(id) {
         const db = await openPhotoDb();
         return new Promise((resolve, reject) => {
@@ -4089,14 +4122,20 @@
         deletePhoto: async (id) => { await idbDeletePhotos([String(id)]); revokePhotoUrl(String(id)); },
         replaceAllPhotos: async (records) => {
             if (!Array.isArray(records)) throw new Error('Fotoğraf listesi geçersiz');
-            await idbClearPhotos();
+            const normalized = [];
+            const seen = new Set();
             for (const rec of records) {
-                if (!rec || rec.id == null || !(rec.blob instanceof Blob)) {
+                if (!rec || rec.id == null || !String(rec.id).trim() ||
+                    !(rec.blob instanceof Blob) || !rec.blob.size || !/^image\\//i.test(rec.blob.type)) {
                     throw new Error('Fotoğraf kaydı geçersiz');
                 }
-                await idbPutPhoto(String(rec.id), rec.blob);
+                const id = String(rec.id);
+                if (seen.has(id)) throw new Error('Fotoğraf listesinde yinelenen kimlik var');
+                seen.add(id);
+                normalized.push({ id, blob: rec.blob });
             }
-            return records.length;
+            await idbReplaceAllPhotos(normalized);
+            return normalized.length;
         },
         storageInfo: async () => {
             const s = await idbPhotoStats();
