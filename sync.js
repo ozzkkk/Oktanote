@@ -470,56 +470,106 @@
         var names = plan.conflicts.slice(0, 6).join(', ');
         throw new Error('Çakışan kayıtlar bulundu (' + names + (plan.conflicts.length > 6 ? '…' : '') + '). Aşağıdan her kayıt için korunacak sürümü seçin. Hiçbir kayıt üzerine yazılmadı.');
       }
-      // Fotoğrafları kayıt değişikliklerinden önce doğrula/aktar; mevcut nesneler asla körlemesine ezilmez.
+      // Fotoğrafları önce doğrula/aktar. Silme tombstone'ları yalnızca kayıt
+      // batch'iyle aynı Postgres transaction'ında uygulanır.
       var localPhotos = await window.YakitApp.getAllPhotos();
       validatePhotos(localPhotos);
       var referencedPhotoIds = referencedPhotoIdsFromMap(plan.merged);
       var photoStats = await syncPhotos(client, user, localPhotos, referencedPhotoIds);
-      // Fotoğraf aktarımı sırasında yerel kayıt değiştiyse kayıt yazımına başlamadan dur.
+
+      // Fotoğraf aktarımı sırasında yerel kayıt değiştiyse hiçbir kayıt batch'i
+      // başlatma; fotoğraf yüklemeleri yeniden denemede güvenle uzlaştırılabilir.
       var preWriteLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
-      if (!same(preWriteLocalMap, localMap)) throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Bulut kayıtlarına dokunulmadı; tekrar deneyin.');
-      // Optimistic concurrency: yalnızca okuduğumuz revision hâlâ güncelse kayıt yazılır.
-      for (var i = 0; i < plan.upserts.length; i++) {
-        var row = plan.upserts[i], key = row.collection + '/' + row.record_id;
-        var payload = { user_id: user.id, collection: row.collection, record_id: row.record_id, data: row.data };
-        if (Object.prototype.hasOwnProperty.call(remoteState.revisions, key)) {
-          var existingKey = remoteState.physical[key] || { collection: row.collection, record_id: row.record_id };
-          var updated = await client.from('user_records').update({
-              collection: row.collection, record_id: row.record_id, data: row.data
-            })
-            .eq('user_id', user.id).eq('collection', existingKey.collection)
-            .eq('record_id', existingKey.record_id).eq('revision', remoteState.revisions[key])
-            .select('revision');
-          if (updated.error) throw updated.error;
-          if (!updated.data || updated.data.length !== 1) throw new Error('Bulut kaydı başka bir cihazda eşzamanlı değiştirildi (' + key + '). Hiçbir yeni sürümün üzerine yazılmadı; tekrar senkronize edin.');
-        } else {
-          var inserted = await client.from('user_records').insert(payload).select('revision');
-          if (inserted.error) throw new Error('Buluta yeni kayıt eklenemedi (' + key + '): ' + inserted.error.message);
-          if (!inserted.data || inserted.data.length !== 1) throw new Error('Bulut kaydı ekleme doğrulaması başarısız (' + key + ').');
-        }
+      if (!same(preWriteLocalMap, localMap)) {
+        throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Kayıt batch’i başlatılmadı; tekrar deneyin.');
       }
-      for (var d = 0; d < plan.deletes.length; d++) {
-        var deleteKey = plan.deletes[d], parts = deleteKey.split('/');
-        var deleted = await client.from('user_records').delete()
-          .eq('user_id', user.id).eq('collection', parts[0])
-          .eq('record_id', parts.slice(1).join('/')).eq('revision', remoteState.revisions[deleteKey])
-          .select('record_id');
-        if (deleted.error) throw deleted.error;
-        if (!deleted.data || deleted.data.length !== 1) throw new Error('Silinmek üzere olan bulut kaydı başka bir cihazda değiştirildi (' + deleteKey + '). Kayıt korunarak işlem durduruldu.');
-      }
-      // Kullanıcı aktarım sırasında yeni bir kayıt girdiyse eski anlık görüntüyle
-      // state'i değiştirme; sonraki turda güvenli biçimde yeniden uzlaştırılabilir.
-      var latestLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
-      if (!same(latestLocalMap, localMap)) {
-        throw new Error('Senkronizasyon sırasında cihazda yeni değişiklik yapıldı. Yerel kayıtlar korundu; tekrar senkronize edin.');
-      }
+
+      // Yerel birleşik state'i önce kalıcılaştır. RPC başarısız olursa baseline
+      // ilerletilmez; sonraki deneme bu yerel değişiklikleri tekrar uzlaştırabilir.
       var mergedState = mapToState(plan.merged, originalState);
       if (!same(stateToMap(mergedState), stateToMap(originalState))) {
         window.YakitApp.replaceState(mergedState);
       }
+      var mergedLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
+      if (!same(mergedLocalMap, plan.merged)) {
+        throw new Error('Birleştirilmiş yerel kayıtlar doğrulanamadı. Bulut batch’i başlatılmadı.');
+      }
+
+      // Build one authenticated RPC batch. PostgreSQL applies every insert,
+      // update, delete and photo tombstone in one transaction or applies none.
+      var batchUpserts = plan.upserts.map(function (row) {
+        var key = row.collection + '/' + row.record_id;
+        var physical = remoteState.physical[key] || { collection: row.collection, record_id: row.record_id };
+        var hasRevision = Object.prototype.hasOwnProperty.call(remoteState.revisions, key);
+        return {
+          collection: row.collection,
+          record_id: row.record_id,
+          data: row.data,
+          expected_revision: hasRevision ? Number(remoteState.revisions[key]) : null,
+          expected_collection: physical.collection,
+          expected_record_id: physical.record_id
+        };
+      });
+      var batchDeletes = plan.deletes.map(function (deleteKey) {
+        var parts = deleteKey.split('/');
+        var physical = remoteState.physical[deleteKey] || {
+          collection: parts[0], record_id: parts.slice(1).join('/')
+        };
+        var revision = remoteState.revisions[deleteKey];
+        if (!Number.isFinite(Number(revision))) {
+          throw new Error('Silinecek bulut kaydının revision bilgisi eksik (' + deleteKey + ').');
+        }
+        return {
+          expected_collection: physical.collection,
+          expected_record_id: physical.record_id,
+          expected_revision: Number(revision)
+        };
+      });
+
+      var hasBatchChanges = batchUpserts.length || batchDeletes.length || photoStats.photoTombstones.length;
+      if (hasBatchChanges) {
+        var batchResult = await client.rpc('oktanote_apply_sync_batch', {
+          p_upserts: batchUpserts,
+          p_deletes: batchDeletes,
+          p_photo_tombstones: photoStats.photoTombstones
+        });
+        if (batchResult.error) {
+          var rpcError = batchResult.error;
+          var rpcMessage = rpcError && rpcError.message ? rpcError.message : String(rpcError);
+          if ((rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883')) ||
+              /oktanote_apply_sync_batch|function.*not found|schema cache/i.test(rpcMessage)) {
+            throw new Error('Atomik bulut senkronizasyonu için Supabase üzerinde 20261214000100_atomic_sync_batch.sql migration dosyası uygulanmalı. Hiçbir kayıt batch’i uygulanmadı.');
+          }
+          throw new Error('Atomik bulut kayıt işlemi başarısız oldu; batch geri alındı: ' + rpcMessage);
+        }
+      }
+
+      // Verify the committed cloud snapshot before advancing either baseline.
+      var verifiedRemoteResult = await client.from('user_records')
+        .select('collection,record_id,data,revision').eq('user_id', user.id);
+      if (verifiedRemoteResult.error) throw verifiedRemoteResult.error;
+      var verifiedRemote = remoteToMap(verifiedRemoteResult.data || []);
+      if (!same(verifiedRemote.map, plan.merged)) {
+        throw new Error('Bulut batch’i sonrası kayıt doğrulaması eşleşmedi. Cihaz geçmişi ilerletilmedi; tekrar senkronize edin.');
+      }
+
+      // Photo tombstones are now committed with the records. Local photo cleanup
+      // follows the remote commit; failures are retried on the next sync.
+      for (var p = 0; p < photoStats.photoTombstones.length; p++) {
+        try {
+          if (window.YakitApp.deletePhoto) await window.YakitApp.deletePhoto(photoStats.photoTombstones[p]);
+        } catch (photoDeleteError) {
+          console.warn('Bulut silme işareti yazıldı ancak yerel fotoğraf temizlenemedi:', photoDeleteError);
+        }
+      }
+
+      var latestLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
+      if (!same(latestLocalMap, mergedLocalMap)) {
+        throw new Error('Senkronizasyon sırasında cihazda yeni değişiklik yapıldı. Bulut batch’i tamamlandı; baseline ilerletilmedi. Tekrar senkronize edin.');
+      }
+
       var finalMap = stateToMap(window.YakitApp.getState());
-      writeBaseline(user.id, finalMap);
-      writePhotoBaseline(user.id, photoStats.photoIds);
+      writeBaselineBundle(user.id, finalMap, photoStats.photoIds);
       try { localStorage.setItem(LAST_SYNC_PREFIX + user.id, new Date().toISOString()); } catch (_) {}
       try { localStorage.removeItem(conflictKey(user.id)); } catch (_) {}
       return { backup: backup, uploaded: plan.upserts.length, downloaded: Object.keys(plan.merged).filter(function (k) { return !Object.prototype.hasOwnProperty.call(localMap, k); }).length, photos: photoStats };
