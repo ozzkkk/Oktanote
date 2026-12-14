@@ -4,6 +4,10 @@
 
 Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişliğinde telefon çerçevesiyle kullanılır. Geniş ekranlarda uygulama ayrı bir tablet veya masaüstü düzenine geçmez.
 
+## Güvenlik politikası ve barındırma
+
+GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek olarak HTTP başlığı ve frame-ancestors, HSTS, Permissions-Policy ve X-Frame-Options başlıkları tanımlıdır. GitHub Pages bu HTTP başlıklarını yapılandırmaya izin vermez; meta CSP, frame-ancestors veya HSTS yerine geçmez. Uygulamadaki mevcut satır içi kod için CSP `unsafe-inline` kullanır ve kullanıcı tanımlı Photon sunucusu için HTTPS bağlantılarına izin verir; bu nedenle tam bir XSS veya veri sızdırma engeli değildir.
+
 ## Bildirimler
 
 Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İzin verildiğinde desteklenen tarayıcılarda servis çalışanı üzerinden gösterilir. Uygulama kapalıyken kendiliğinden zamanlanmış hatırlatma gönderilmez.
