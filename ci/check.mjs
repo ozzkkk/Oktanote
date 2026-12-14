@@ -230,7 +230,7 @@ const deleteFunction = readFileSync(join(root, 'supabase/functions/delete-accoun
 const accountIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
 ok('account deletion requires explicit cloud-data checkbox confirmation', authDeletionSource.includes('oktanote-delete-cloud-confirm') && authDeletionSource.includes('DELETE_MY_OKTANOTE_ACCOUNT'));
 ok('account deletion invokes authenticated server function', authDeletionSource.includes("functions.invoke('delete-account'") && authDeletionSource.includes('Authorization: \'Bearer \''));
-ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')"));
+ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')") && authDeletionSource.includes("removeItem('oktanote-cloud-sync-owner-v1')") && authDeletionSource.includes('oktanote-cloud-sync-last-success-v1:'));
 ok('account drawer exposes delete account action', accountIndexSource.includes("['Hesabı sil','user-xmark'"));
 ok('update action uses an icon present in the bundled icon font', accountIndexSource.includes("['Güncellemeleri denetle','rotate-left'") && readFileSync(join(root, 'settings-ui.js'), 'utf8').includes("icon: 'rotate-left'"));
 ok('update action is rendered inside its own settings group', /group\('Güncellemeler', \[\s*row\(\{ icon: 'rotate-left'/.test(readFileSync(join(root, 'settings-ui.js'), 'utf8')));
