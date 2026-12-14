@@ -299,11 +299,11 @@ export async function runSyncAtomicChecks() {
   // already-committed snapshot or acknowledged by an advanced baseline.
   const localRace = createSyncHarness();
   localRace.afterNextBatch(() => localRace.mutateLocalRefuel(row => { row.totalCost = 700; }));
-  let localChangeDetected = false;
+  let localChangeDetected = false, localRaceError = '';
   try { await localRace.context.window.YakitSync.syncNow(); }
-  catch (error) { localChangeDetected = /cihazda yeni değişiklik yapıldı/i.test(error.message); }
+  catch (error) { localRaceError = error.message; localChangeDetected = /cihazda yeni değişiklik yapıldı/i.test(error.message); }
   const localRaceBaseline = JSON.parse(localRace.getStorage(baselineKey));
-  check('local edit during an in-flight RPC is detected and the old baseline is retained',
+  check('local edit during an in-flight RPC is detected and the old baseline is retained ' + JSON.stringify({ error: localRaceError, local: localRace.getState().refuels[0].totalCost, cloud: localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost, baseline: localRaceBaseline['refuels/r1'].totalCost }),
     localChangeDetected &&
     localRace.getRemoteRows().find(r => r.collection === 'refuels').data.totalCost === 600 &&
     localRace.getState().refuels[0].totalCost === 700 &&
