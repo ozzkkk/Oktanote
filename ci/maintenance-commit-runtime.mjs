@@ -129,7 +129,7 @@ export function runMaintenanceCommitChecks() {
   check('maintenance remove commits deletion and reports success after commit',
     !remove.context.state.reminders.some(r => r.id === 'm1') &&
     JSON.parse(remove.context.stateRaw()).reminders.length === 1 &&
-    remove.context.events === undefined || remove.events.toasts.includes('Hatırlatıcı silindi'));
+    remove.events.toasts.includes('Hatırlatıcı silindi'));
 
   const cancelledRemove = createMaintenanceHarness({ confirm: false });
   const beforeCancel = cancelledRemove.context.stateRaw();
