@@ -834,10 +834,33 @@
   }
 
   async function resetAllData() {
+    var previousSettings = Object.assign({}, settings);
+    var previousRaw = null;
+    try { previousRaw = localStorage.getItem(SETTINGS_KEY); }
+    catch (readError) { throw new Error('Mevcut ayarlar okunamadı; uygulama içi yedekler korunuyor.'); }
+
     Object.keys(DEFAULTS).forEach(function (k) { settings[k] = DEFAULTS[k]; });
     validate();
-    save();
+    if (!save()) {
+      restoreSettingsSnapshot(previousSettings);
+      try {
+        var currentRaw = localStorage.getItem(SETTINGS_KEY);
+        if (currentRaw !== previousRaw) {
+          if (previousRaw == null) localStorage.removeItem(SETTINGS_KEY);
+          else localStorage.setItem(SETTINGS_KEY, previousRaw);
+        }
+        if (localStorage.getItem(SETTINGS_KEY) !== previousRaw) {
+          throw new Error('Önceki ayar verisi geri okunamadı.');
+        }
+      } catch (rollbackError) {
+        throw new Error('Ayarlar sıfırlanamadı ve önceki ayar dosyası doğrulanamadı. Uygulama içi yedekler silinmedi.');
+      }
+      throw new Error('Ayarlar kaydedilemedi; mevcut ayarlar ve uygulama içi yedekler korundu.');
+    }
+
     try { localStorage.removeItem(AUTO_STATUS_KEY); } catch (e) {}
+    // Backup deletion is deliberately last: never clear recoverable backups
+    // unless the reset settings have first been durably written.
     await clearLocalBackups();
     return true;
   }
