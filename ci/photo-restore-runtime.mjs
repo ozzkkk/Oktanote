@@ -40,7 +40,7 @@ export async function runPhotoRestoreRuntimeChecks() {
   const transactionModes = [];
   let failNextPut = false;
   const fakeDb = {
-    transaction(mode) {
+    transaction(_storeName, mode) {
       transactionModes.push(mode);
       const snapshot = new Map(rows);
       const tx = { oncomplete: null, onerror: null, onabort: null, error: null };
