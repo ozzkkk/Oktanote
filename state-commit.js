@@ -52,11 +52,13 @@
           : undefined;
         snapshotReady = true;
 
-        var mutationResult = mutation(adapters.getState());
+        var draftState = cloneJson(stateSnapshot);
+        var mutationResult = mutation(draftState);
         if (isPromiseLike(mutationResult)) {
           throw new Error('Kayıt değişikliği eşzamanlı olmalı; async işlem commit dışında yürütülmeli.');
         }
 
+        adapters.setState(draftState);
         var stateAfterMutation = adapters.getState();
         var validation = adapters.validateState(stateAfterMutation);
         if (!validationPassed(validation)) {
