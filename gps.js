@@ -3,7 +3,6 @@
   'use strict';
   var watchId = null, points = [], distance = 0, startedAt = null, timer = null;
   function st() { return window.YakitApp && YakitApp.getState(); }
-  function save() { return window.saveState && window.saveState(); }
   function toast(m) { if (window.OktanoteUI) OktanoteUI.toast(m); else if (window.showToast) window.showToast(m); }
   function S() { return window.YakitSettings; }
   function distLabel() { return S() && S().get().distanceUnit === 'mi' ? 'mi' : 'km'; }
