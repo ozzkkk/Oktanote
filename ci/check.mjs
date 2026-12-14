@@ -907,4 +907,8 @@ for (const result of runStateCommitChecks()) ok(result.name, result.passed);
 const { runRefuelCommitChecks } = await import('./refuel-commit-runtime.mjs');
 for (const result of runRefuelCommitChecks()) ok(result.name, result.passed);
 
+// Exercise production expense and trip creation paths against the shared commit helper.
+const { runRecordCommitChecks } = await import('./record-commit-runtime.mjs');
+for (const result of runRecordCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
