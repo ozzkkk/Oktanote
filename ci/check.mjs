@@ -911,4 +911,8 @@ for (const result of runRefuelCommitChecks()) ok(result.name, result.passed);
 const { runRecordCommitChecks } = await import('./record-commit-runtime.mjs');
 for (const result of runRecordCommitChecks()) ok(result.name, result.passed);
 
+// Exercise production vehicle management paths against the shared commit helper.
+const { runVehicleCommitChecks } = await import('./vehicle-commit-runtime.mjs');
+for (const result of runVehicleCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
