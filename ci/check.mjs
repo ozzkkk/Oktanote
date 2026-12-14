@@ -883,4 +883,8 @@ for (const result of await runSyncPhotoReferenceChecks()) ok(result.name, result
 
 // The creation call sites are checked against their actual source files above.
 // Keep process.exit last so every registered assertion is executed.
+// Exercise the isolated production state-commit helper with failure-injection tests.
+const { runStateCommitChecks } = await import('./state-commit-runtime.mjs');
+for (const result of runStateCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
