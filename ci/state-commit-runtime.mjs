@@ -108,6 +108,23 @@ export function runStateCommitChecks() {
   check('afterCommit receives a detached snapshot, not the live state object',
     isolatedEffectResult.ok && isolatedEffect.state.count === 10 && JSON.parse(isolatedEffect.raw).count === 10);
 
+  const recoveryUnlock = fixture();
+  recoveryUnlock.context = { recoveryRequired: true, recoveryReason: 'previous invalid storage' };
+  const recoveryUnlockResult = recoveryUnlock.api.commit(state => { state.count = 12; }, {
+    beforePersist: () => { recoveryUnlock.context = { recoveryRequired: false, recoveryReason: '' }; }
+  });
+  check('beforePersist can unlock a validated restore before writing', recoveryUnlockResult.ok &&
+    recoveryUnlock.context.recoveryRequired === false && recoveryUnlock.state.count === 12);
+
+  const recoveryRollback = fixture({ persistFalse: true });
+  recoveryRollback.context = { recoveryRequired: true, recoveryReason: 'previous invalid storage' };
+  const recoveryRollbackResult = recoveryRollback.api.commit(state => { state.count = 13; }, {
+    beforePersist: () => { recoveryRollback.context = { recoveryRequired: false, recoveryReason: '' }; }
+  });
+  check('failed restore preparation restores the original recovery lock', !recoveryRollbackResult.ok &&
+    recoveryRollbackResult.rollbackOk && recoveryRollback.context.recoveryRequired === true &&
+    recoveryRollback.context.recoveryReason === 'previous invalid storage');
+
   const asyncMutation = fixture();
   const asyncResult = asyncMutation.api.commit(async state => { state.count = 6; });
   check('async mutation is rejected and rolled back', !asyncResult.ok && asyncResult.rollbackOk &&
