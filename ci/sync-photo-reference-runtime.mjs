@@ -18,9 +18,10 @@ function extractFunction(source, signature) {
 export async function runSyncPhotoReferenceChecks() {
   const source = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
   const helper = extractFunction(source, 'function referencedPhotoIdsFromMap(');
+  const assertDecodablePhoto = extractFunction(source, 'async function assertDecodablePhoto(');
   const syncPhotos = extractFunction(source, 'async function syncPhotos(');
-  const context = { Set, Object, Array, String, Error, Date, Promise, Blob, window: { crypto: webcrypto }, BUCKET: 'oktanote-private' };
-  runInNewContext(helper + '\n' + syncPhotos + '\nthis.api = { referencedPhotoIdsFromMap, syncPhotos };', context, { timeout: 3000 });
+  const context = { Set, Object, Array, String, Error, Date, Promise, Blob, URL, createImageBitmap: async blob => { const value = await blob.text(); if (value.includes('not-an-image')) throw new Error('decode failed'); return { width: 1, height: 1, close() {} }; }, window: { crypto: webcrypto }, BUCKET: 'oktanote-private' };
+  runInNewContext(helper + '\n' + assertDecodablePhoto + '\n' + syncPhotos + '\nthis.api = { referencedPhotoIdsFromMap, assertDecodablePhoto, syncPhotos };', context, { timeout: 3000 });
   const api = context.api;
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
@@ -126,5 +127,34 @@ export async function runSyncPhotoReferenceChecks() {
       [{ id: 'photo-a', blob: new Blob(['different-photo'], { type: 'image/jpeg' }) }], new Set(['photo-a']));
   } catch (error) { hashMismatchRejected = /cihazdaki fotoğraf ile bulut dosyası farklı/i.test(error.message); }
   check('a tombstone is not reversed when the local photo differs from the verified cloud object', hashMismatchRejected);
+
+  const corruptLocal = new Blob(['not-an-image-local'], { type: 'image/jpeg' });
+  let corruptLocalRejected = false;
+  try {
+    await api.syncPhotos(makeClient(remoteActive, { updates: [], downloaded: [] }), { id: 'user-1' },
+      [{ id: 'photo-a', blob: corruptLocal }], new Set(['photo-a']));
+  } catch (error) { corruptLocalRejected = /geçerli bir görsel olarak çözümlenemedi/i.test(error.message); }
+  check('referenced local photo is decoded before upload or cloud comparison', corruptLocalRejected);
+
+  const corruptCloudClient = makeClient(remoteActive, { updates: [], downloaded: [] });
+  corruptCloudClient.storage.from = () => ({
+    download: async () => ({ data: new Blob(['not-an-image-cloud'], { type: 'image/jpeg' }), error: null })
+  });
+  let corruptCloudRejected = false;
+  try {
+    await api.syncPhotos(corruptCloudClient, { id: 'user-1' }, [], new Set(['photo-a']));
+  } catch (error) { corruptCloudRejected = /geçerli bir görsel olarak çözümlenemedi/i.test(error.message); }
+  check('downloaded cloud photo is decoded before writing to IndexedDB', corruptCloudRejected);
+
+  const corruptTombstoneClient = makeClient(remoteTombstone, { updates: [], downloaded: [] });
+  corruptTombstoneClient.storage.from = () => ({
+    download: async () => ({ data: new Blob(['not-an-image-tombstone'], { type: 'image/jpeg' }), error: null })
+  });
+  let corruptTombstoneRejected = false;
+  try {
+    await api.syncPhotos(corruptTombstoneClient, { id: 'user-1' }, [], new Set(['photo-a']));
+  } catch (error) { corruptTombstoneRejected = /geçerli bir görsel olarak çözümlenemedi/i.test(error.message); }
+  check('tombstoned cloud photo is decoded before verified resurrection is staged', corruptTombstoneRejected);
+
   return checks;
 }
