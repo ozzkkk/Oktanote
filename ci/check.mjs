@@ -65,7 +65,7 @@ ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.inc
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', draft.expenses)"));
 ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', draft.trips)"));
 ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', draft\.vehicles\)/g) || []).length === 2);
-ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', st.reminders)"));
+ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', draft.reminders)"));
 ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', st().recurring)"));
 ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', s.expenses)"));
 ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', s.refuels)") && idCsvSource.includes("createId('csvE', s.expenses)"));
