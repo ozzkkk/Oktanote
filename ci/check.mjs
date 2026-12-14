@@ -45,6 +45,20 @@ const idIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
 const idBudgetSource = readFileSync(join(root, 'budget.js'), 'utf8');
 const idMaintenanceSource = readFileSync(join(root, 'maintenance.js'), 'utf8');
 const idCsvSource = readFileSync(join(root, 'csv-import.js'), 'utf8');
+const idServiceWorkerSource = readFileSync(join(root, 'sw.js'), 'utf8');
+const stateCommitTagIndex = idIndexSource.indexOf('<script src="./state-commit.js"></script>');
+const dataSafetyTagIndex = idIndexSource.indexOf('<script src="./data-safety.js"></script>');
+ok('shared state commit helper loads after data safety and before app initialization',
+  dataSafetyTagIndex >= 0 && stateCommitTagIndex > dataSafetyTagIndex);
+ok('shared state commit helper is included in the offline app shell',
+  idServiceWorkerSource.includes("'./state-commit.js'"));
+ok('shared commit adapter validates through the existing data safety schema',
+  /validateState:\s*candidate\s*=>\s*window\.YakitDataSafety\.inspect\(JSON\.stringify\(candidate\)\)/.test(idIndexSource));
+ok('shared commit adapter preserves detailed saveState errors',
+  /persist:\s*\(\)\s*=>\s*\{\s*if\s*\(!saveState\(\)\)\s*throw new Error\(lastSaveStateError/.test(idIndexSource));
+ok('production refuel save uses the shared commit helper',
+  /function saveRefuel\(\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
+
 ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', state.expenses)"));
 ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', state.trips)"));
