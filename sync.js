@@ -404,13 +404,14 @@
     }
 
     // A tombstone committed by an earlier sync is authoritative for unreferenced photos.
-    // Referenced tombstones with verified storage objects are staged for atomic restoration.
+    // Stage local cleanup only; do not delete local bytes until records and cloud state
+    // have both passed the final consistency checks in runSyncInternal.
+    var photoCleanupIds = [];
     for (var r = 0; r < (remote.data || []).length; r++) {
       var deletedItem = remote.data[r], deletedId = String(deletedItem.photo_id);
       if (deletedItem.deleted_at && localById[deletedId] && !resurrectionIds.has(deletedId)) {
         if (!window.YakitApp.deletePhoto) throw new Error('Bu uygulama sürümü fotoğraf silme eşitlemesini desteklemiyor.');
-        await window.YakitApp.deletePhoto(deletedId);
-        delete localById[deletedId];
+        if (!referencedPhotoIds.has(deletedId)) photoCleanupIds.push(deletedId);
       }
     }
 
@@ -493,9 +494,35 @@
       downloaded: downloaded,
       photoIds: Array.from(localIds),
       photoTombstones: photoTombstones,
+      photoCleanupIds: photoCleanupIds,
       photoResurrections: photoResurrections
     };
   }
+
+  async function cleanupSyncPhotos(photoStats) {
+    var ids = Array.from(new Set(
+      (photoStats && photoStats.photoTombstones || []).concat(photoStats && photoStats.photoCleanupIds || [])
+    ));
+    if (!ids.length) return [];
+    if (!window.YakitApp || typeof window.YakitApp.deletePhoto !== 'function') {
+      throw new Error('Bu uygulama sürümü fotoğraf silme eşitlemesini desteklemiyor.');
+    }
+    var deleted = [];
+    for (var i = 0; i < ids.length; i++) {
+      // Re-check live references immediately before deletion. A record may have
+      // been edited while the remote batch was running; never remove its photo.
+      var currentRefs = referencedPhotoIdsFromMap(stateToMap(window.YakitApp.getState()));
+      if (currentRefs.has(ids[i])) continue;
+      try {
+        await window.YakitApp.deletePhoto(ids[i]);
+        deleted.push(ids[i]);
+      } catch (photoDeleteError) {
+        console.warn('Bulut silme işareti yazıldı ancak yerel fotoğraf temizlenemedi:', photoDeleteError);
+      }
+    }
+    return deleted;
+  }
+
   async function runSyncInternal() {
     if (busy) throw new Error('Senkronizasyon zaten çalışıyor.');
     if (!enabled()) throw new Error('Önce bulut senkronizasyonunu etkinleştirin.');
@@ -637,20 +664,14 @@
         throw new Error('Bulut batch’i sonrası kayıt doğrulaması eşleşmedi. Cihaz geçmişi ilerletilmedi; tekrar senkronize edin.');
       }
 
-      // Photo tombstones are now committed with the records. Local photo cleanup
-      // follows the remote commit; failures are retried on the next sync.
-      for (var p = 0; p < photoStats.photoTombstones.length; p++) {
-        try {
-          if (window.YakitApp.deletePhoto) await window.YakitApp.deletePhoto(photoStats.photoTombstones[p]);
-        } catch (photoDeleteError) {
-          console.warn('Bulut silme işareti yazıldı ancak yerel fotoğraf temizlenemedi:', photoDeleteError);
-        }
-      }
-
       var latestLocalMap = stateToMap(JSON.parse(JSON.stringify(window.YakitApp.getState())));
       if (!same(latestLocalMap, mergedLocalMap)) {
         throw new Error('Senkronizasyon sırasında cihazda yeni değişiklik yapıldı. Bulut batch’i tamamlandı; baseline ilerletilmedi. Tekrar senkronize edin.');
       }
+
+      // Destructive local photo cleanup is last: only after cloud verification and
+      // the final live-record check. A newly referenced photo is always retained.
+      await cleanupSyncPhotos(photoStats);
 
       var finalMap = stateToMap(window.YakitApp.getState());
       writeBaselineBundle(user.id, finalMap, photoStats.photoIds);
