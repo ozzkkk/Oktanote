@@ -137,4 +137,44 @@ try { await api.shareBackup(); }
 catch (error) { invalidMimeExportRejected = /Yedek doğrulanamadı|fotoğraf/i.test(error.message); }
 check('share export rejects a referenced non-image Blob before sharing', invalidMimeExportRejected);
 
+
+// A MIME-labelled payload is not necessarily a decodable image. Reject it
+// before the photo store, settings, or live state can be modified.
+const fakeImageDecoder = async blob => {
+  if (await blob.text() !== 'valid-image-fixture') throw new Error('not a decodable image');
+  return { width: 1, height: 1, close() {} };
+};
+context.createImageBitmap = fakeImageDecoder;
+let photoWrites = 0;
+let restoredPhotos = [];
+liveState = JSON.parse(JSON.stringify(baseState));
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => liveState,
+  getAllPhotos: async () => restoredPhotos,
+  replaceAllPhotos: async records => { photoWrites++; restoredPhotos = records; },
+  replaceState: next => { liveState = JSON.parse(JSON.stringify(next)); }
+};
+const invalidImageBackup = validBackup(7);
+invalidImageBackup.state.refuels = [{ id: 'r-invalid-image', photos: ['idb:bad-image'] }];
+invalidImageBackup.photos = { 'bad-image': 'data:image/png;base64,' + Buffer.from('not-an-image').toString('base64') };
+let invalidImageRejected = false;
+try { await api.restoreBackup(invalidImageBackup, { safety: false }); }
+catch (error) { invalidImageRejected = /fotoğraf doğrulanamadı/i.test(error.message); }
+check('restore rejects MIME-labelled non-image bytes before writing photos', invalidImageRejected);
+check('invalid image restore leaves existing photos and records untouched',
+  photoWrites === 0 && restoredPhotos.length === 0 && liveState.refuels.length === 0);
+
+const validImageBackup = validBackup(7);
+validImageBackup.state.refuels = [{ id: 'r-valid-image', photos: ['idb:good-image'] }];
+validImageBackup.photos = { 'good-image': 'data:image/png;base64,' + Buffer.from('valid-image-fixture').toString('base64') };
+let validImageRestore = false;
+try {
+  const result = await api.restoreBackup(validImageBackup, { safety: false });
+  validImageRestore = result.photoCount === 1;
+} catch (_) {}
+check('restore accepts a decodable image and verifies its stored photo reference',
+  validImageRestore && photoWrites === 1 && restoredPhotos.length === 1 &&
+  liveState.refuels[0].photos[0] === 'idb:good-image');
+
 export { checks };
