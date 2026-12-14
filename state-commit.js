@@ -72,6 +72,13 @@
           throw new Error('Yeni kayıt verisi serileştirilemedi.');
         }
 
+        if (typeof options.beforePersist === 'function') {
+          var beforePersistResult = options.beforePersist(adapters.getState(), cloneJson(stateSnapshot));
+          if (isPromiseLike(beforePersistResult)) {
+            throw new Error('beforePersist işlemi eşzamanlı olmalı.');
+          }
+        }
+
         var persistResult = adapters.persist();
         if (isPromiseLike(persistResult)) {
           throw new Error('Kalıcı kayıt fonksiyonu eşzamanlı olmalı.');
