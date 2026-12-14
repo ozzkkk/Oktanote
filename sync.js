@@ -146,7 +146,9 @@
     if (!next.vehicles.some(function (v) { return v.id === next.activeVehicleId; })) {
       next.activeVehicleId = next.vehicles[0] ? next.vehicles[0].id : null;
     }
-    return next;
+    return window.YakitApp && window.YakitApp.normalizeState
+      ? window.YakitApp.normalizeState(next)
+      : next;
   }
   function remoteToMap(rows) {
     var map = {}, revisions = {}, physical = {};
