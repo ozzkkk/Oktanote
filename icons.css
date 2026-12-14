@@ -109,3 +109,11 @@ font-display:block;src:url("./fa-brands-subset.woff2") format("woff2");}
 .fa-van-shuttle:before{content:"\f5b6";}
 .fa-wand-magic-sparkles:before{content:"\e2ca";}
 .fa-xmark:before{content:"\f00d";}
+/* v12.9 — madde 3.5: kullanılan ama kuralı olmayan ikonlar (FA 6.4.0 codepoint) */
+.fa-arrow-down:before{content:"\f063";}
+.fa-chevron-down:before{content:"\f078";}
+.fa-circle:before{content:"\f111";}
+.fa-eye:before{content:"\f06e";}
+.fa-right-from-bracket:before{content:"\f2f5";}
+.fa-user-xmark:before{content:"\f235";}
+.fa-right-to-bracket:before{content:"\f2f6";}

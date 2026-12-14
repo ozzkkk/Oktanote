@@ -1,5 +1,9 @@
 # Oktanote v12.1.0 — E-posta hesabı altyapısı
 
+## Ekran düzeni
+
+Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişliğinde telefon çerçevesiyle kullanılır. Geniş ekranlarda uygulama ayrı bir tablet veya masaüstü düzenine geçmez.
+
 ## v12.1.0 değişiklikleri
 - Supabase e-posta/şifre ile hesap oluşturma ve oturum açma altyapısı eklendi.
 - Şifre sıfırlama ve yeni şifre belirleme akışları eklendi.

@@ -324,7 +324,7 @@
       return '<button type="button" data-val="' + esc(o.value) + '" class="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition">' +
         '<span class="flex-1 min-w-0"><span class="block text-[13px] font-semibold text-slate-800">' + esc(o.label) + '</span>' +
         (o.desc ? '<span class="block text-[11px] text-slate-400 mt-0.5">' + esc(o.desc) + '</span>' : '') + '</span>' +
-        (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-regular fa-circle text-slate-200"></i>') +
+        (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-solid fa-circle text-slate-200"></i>') +
         '</button>';
     }).join('');
     back.classList.remove('hidden');
@@ -345,7 +345,7 @@
     return '<button type="button" data-city=\'' + esc(JSON.stringify({ id: c.id || '', name: c.name, lat: c.lat, lon: c.lon })) + '\' class="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition">' +
       '<span class="flex-1 min-w-0"><span class="block text-[13px] font-semibold text-slate-800">' + esc(c.name) + '</span>' +
       '<span class="block text-[11px] text-slate-400 mt-0.5">' + esc(c.desc || (c.id ? 'İl merkezi · plaka ' + c.id : Number(c.lat).toFixed(3) + ', ' + Number(c.lon).toFixed(3))) + '</span></span>' +
-      (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-regular fa-circle text-slate-200"></i>') +
+      (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-solid fa-circle text-slate-200"></i>') +
       '</button>';
   }
 
