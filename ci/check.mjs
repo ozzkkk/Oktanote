@@ -274,7 +274,7 @@ ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.d
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version and service worker cache generation match the image restore validation release', appVer === '12.9.36' && cacheVer === '12.9.36-restore-rollback-lock');
+ok('app version and service worker cache generation match the restore rollback lock release', appVer === '12.9.36' && cacheVer === '12.9.36-restore-rollback-lock');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
@@ -283,6 +283,10 @@ ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
 
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('app blocks writes while recovery is required', indexHtml.includes('if (dataRecoveryRequired)') && indexHtml.includes('return false;'));
+ok('restore rollback failures persist a recovery lock across reloads', indexHtml.includes("const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock'") && indexHtml.includes('function markDataRecoveryRequired(reason)') && indexHtml.includes('persistentRecoveryLock.active === true'));
+ok('successful validated restore clears the persistent recovery lock transactionally', indexHtml.includes('clearDataRecoveryLock();') && indexHtml.includes('restoreDataRecoveryLock(snapshot.recoveryLockRaw)'));
+ok('restore refuses photo replacement without snapshot and atomic replacement APIs', readFileSync(join(root, 'settings.js'), 'utf8').includes('Fotoğraf deposu güvenli ve geri alınabilir biçimde değiştirilemiyor.'));
+ok('pre-restore safety snapshot is read back and SHA-256 verified', readFileSync(join(root, 'settings.js'), 'utf8').includes('await verifyLocalBackup(safety.id)') && /async function verifyLocalBackup\(id\)/.test(readFileSync(join(root, 'settings.js'), 'utf8')));
 ok('app offers raw local data export', /downloadDataRecoveryBackup/.test(indexHtml) && /dataRecoveryRaw/.test(indexHtml));
 ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw));
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
