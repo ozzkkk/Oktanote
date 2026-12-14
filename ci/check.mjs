@@ -45,7 +45,7 @@ const idIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
 const idBudgetSource = readFileSync(join(root, 'budget.js'), 'utf8');
 const idMaintenanceSource = readFileSync(join(root, 'maintenance.js'), 'utf8');
 const idCsvSource = readFileSync(join(root, 'csv-import.js'), 'utf8');
-ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', state.refuels)"));
+ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', state.expenses)"));
 ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', state.trips)"));
 ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', state\.vehicles\)/g) || []).length === 2);
