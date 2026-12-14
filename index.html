@@ -1725,38 +1725,62 @@
     function resetDemoData() {
         const message = 'Araçlarınız, yakıt dolumları, giderler, geziler, bakım hatırlatıcıları, fotoğraflar, ayarlar ve uygulama içi yedekler silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?';
         if (!confirm(message)) return;
-        const oldUrls = Array.from(photoUrlCache.values());
-        oldUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) {} });
-        photoUrlCache.clear();
-        sessionAddedPhotoIds.clear();
+
         // Aynı hesabın farklı cihazlarında sıfırlama aynı boş araç kimliğini üretir.
-        // Böylece iki cihaz bağımsız sıfırlansa bile senkronizasyonda çift "Aracım" oluşmaz.
-        // Bulut senkronizasyon baseline'ları özellikle korunur: bunlar eski bulut
-        // kayıtlarının silinmesini diğer cihaza güvenli biçimde iletmek için gereklidir.
+        // Bulut senkronizasyon baseline'ları özellikle korunur.
         const emptyVehicleId = 'v-oktanote-empty-default';
-        state = {
-            activeVehicleId: emptyVehicleId,
-            vehicles: [{ id: emptyVehicleId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }],
-            refuels: [], expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
-        };
-        state.activeVehicleId = state.vehicles[0].id;
-        dataRecoveryRequired = false; dataRecoveryRaw = null; dataRecoveryReason = '';
-        recentStations = [];
-        try {
-            localStorage.removeItem(RECENT_STATIONS_KEY);
-            localStorage.removeItem(PHOTON_BASE_KEY);
-            localStorage.removeItem('yakitTakipWeatherCache');
-            localStorage.removeItem('oktanoteNotifyLog');
-        } catch (e) {}
-        if (window.YakitSettings && window.YakitSettings.resetAllData) {
-            window.YakitSettings.resetAllData().catch(e => console.warn('Ayar/yedek temizliği tamamlanamadı:', e));
+        const result = stateCommit.commit(draft => {
+            Object.keys(draft).forEach(key => { delete draft[key]; });
+            Object.assign(draft, {
+                activeVehicleId: emptyVehicleId,
+                vehicles: [{
+                    id: emptyVehicleId, name: 'Aracım', odometer: 0,
+                    fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate'
+                }],
+                refuels: [], expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
+            });
+        }, {
+            // Kullanıcı açıkça tüm verileri sıfırladı. Kurtarma kilidi yalnızca
+            // yeni boş kayıt kalıcı olarak yazılmaya hazırlanırken kaldırılır.
+            beforePersist: () => {
+                dataRecoveryRequired = false;
+                dataRecoveryRaw = null;
+                dataRecoveryReason = '';
+            },
+            afterCommit: () => {
+                try {
+                    photoUrlCache.forEach((url, id) => {
+                        try { revokePhotoUrl(id); } catch (error) { console.warn('Fotoğraf URL temizliği başarısız:', error); }
+                    });
+                    photoUrlCache.clear();
+                    sessionAddedPhotoIds.clear();
+                    recentStations = [];
+                    [RECENT_STATIONS_KEY, PHOTON_BASE_KEY, 'yakitTakipWeatherCache', 'oktanoteNotifyLog'].forEach(key => {
+                        try { localStorage.removeItem(key); } catch (error) {}
+                    });
+                    if (window.YakitSettings && window.YakitSettings.resetAllData) {
+                        window.YakitSettings.resetAllData().catch(error => console.warn('Ayar/yedek temizliği tamamlanamadı:', error));
+                    }
+                    if (window.YakitI18n && window.YakitI18n.setLang) {
+                        window.YakitI18n.setLang('tr', { force: true });
+                    }
+                    idbClearPhotos().catch(error => console.warn('Fotoğraf deposu temizlenemedi:', error));
+                    renderAll();
+                    toggleDrawer(false);
+                    showToast('Tüm kayıtlar silindi; boş araçla başlandı');
+                } catch (error) {
+                    console.error('Kayıtlar sıfırlandı ancak ek temizlik tamamlanamadı:', error);
+                    showToast('Kayıtlar sıfırlandı; bazı geçici veriler temizlenemedi.');
+                }
+            }
+        });
+
+        if (!result.ok) {
+            const error = result.error || new Error('Veriler sıfırlanamadı.');
+            showToast(result.rollbackOk === false
+                ? 'Sıfırlama başarısız oldu. Önceki verinin geri yüklenmesi doğrulanamadı; veri güvenliği kilidi etkinleştirildi.'
+                : 'Veriler sıfırlanamadı: ' + (error.message || String(error)));
         }
-        if (window.YakitI18n && window.YakitI18n.setLang) window.YakitI18n.setLang('tr', { force: true });
-        saveState();
-        idbClearPhotos().catch(e => console.warn('Fotoğraf deposu temizlenemedi:', e));
-        renderAll();
-        toggleDrawer(false);
-        showToast('Tüm kayıtlar silindi; boş araçla başlandı');
     }
 
     function showDataRecoveryNotice() {
