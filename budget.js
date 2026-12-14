@@ -16,18 +16,14 @@
     if (d.getDate() < day) d.setDate(0);
     return d.toISOString().slice(0, 10);
   }
-  function ensure() {
-    var s = st(); if (!s) return;
-    if (!s.budgets || typeof s.budgets !== 'object') s.budgets = {};
-    if (!Array.isArray(s.recurring)) s.recurring = [];
-  }
   function status(vehicleId) {
     var s = st(); if (!s) return null;
-    ensure();
     var id = vehicleId || s.activeVehicleId;
-    var budget = Number(s.budgets[id]) || 0;
+    var budgets = s.budgets && typeof s.budgets === 'object' && !Array.isArray(s.budgets) ? s.budgets : {};
+    var refuels = Array.isArray(s.refuels) ? s.refuels : [];
+    var budget = Number(budgets[id]) || 0;
     var mk = monthKey();
-    var spent = s.refuels.filter(function (r) { return r.vehicleId === id && String(r.date || '').slice(0, 7) === mk; })
+    var spent = refuels.filter(function (r) { return r.vehicleId === id && String(r.date || '').slice(0, 7) === mk; })
       .reduce(function (a, r) { return a + (Number(r.totalCost) || 0); }, 0);
     return { budget: budget, spent: spent, pct: budget > 0 ? Math.min(999, Math.round(spent / budget * 100)) : 0, month: mk };
   }
@@ -50,8 +46,8 @@
       (over ? '<div class="mt-1.5 text-[11px] text-rose-600 font-semibold">Bütçe aşıldı</div>' : '') + '</div>';
   }
   function openSettings() {
-    var v = active(); if (!v) return; ensure();
-    var s = st(); var cur = Number(s.budgets[v.id]) || '';
+    var v = active(); if (!v) return;
+    var s = st(); var cur = Number(s.budgets && s.budgets[v.id]) || '';
     var html = '<div class="space-y-3">' +
       '<p class="text-xs text-slate-500">Bu araç için aylık yakıt bütçesi. Ana sayfada ilerleme gösterilir.</p>' +
       '<label class="block text-xs font-semibold text-slate-600">Aylık bütçe</label>' +
@@ -97,9 +93,9 @@
     });
   }
   // ---------- tekrarlayan giderler ----------
-  function listFor(vehicleId) { ensure(); var s = st(); return s.recurring.filter(function (r) { return r.vehicleId === vehicleId; }); }
+  function listFor(vehicleId) { var s = st(); return s && Array.isArray(s.recurring) ? s.recurring.filter(function (r) { return r.vehicleId === vehicleId; }) : []; }
   function openRecurring() {
-    var v = active(); if (!v) return; ensure();
+    var v = active(); if (!v) return;
     var rows = listFor(v.id);
     var html = '<div class="space-y-3">' +
       '<p class="text-xs text-slate-500">Sigorta, bakım gibi giderler zamanı gelince otomatik eklenir.</p>' +
@@ -203,6 +199,6 @@
     }
     return added;
   }
-  document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { ensure(); processDue(); renderHome(); }, 800); });
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { processDue(); renderHome(); }, 800); });
   window.YakitBudget = { status: status, renderHome: renderHome, openSettings: openSettings, openRecurring: openRecurring, processDue: processDue, listFor: listFor };
 })();
