@@ -97,11 +97,11 @@
         var afterCommitError = null;
         if (typeof options.afterCommit === 'function') {
           try {
-            var effectResult = options.afterCommit(adapters.getState());
+            var effectResult = options.afterCommit(cloneJson(adapters.getState()), cloneJson(stateSnapshot));
             if (isPromiseLike(effectResult)) {
               effectResult.catch(function (error) {
                 if (typeof adapters.onPostCommitError === 'function') {
-                  adapters.onPostCommitError(error);
+                  try { adapters.onPostCommitError(error); } catch (ignored) {}
                 }
               });
             }
