@@ -1,6 +1,6 @@
 # Oktanote
 
-Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü `settings.js` içindeki `APP_VERSION` değeridir (12.9.28).
+Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.28**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
 
 ## Ekran düzeni
 
@@ -25,6 +25,12 @@ Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İz
 - Yedek alıp geri yüklemek için Ayarlar → Yedekler bölümünü kullanın. Dışa aktarılan yedekler şifreli değildir; güvenli bir yerde saklayın.
 - Ayarlar’daki tüm verileri sıfırlama işlemi yerel kayıtları, fotoğrafları ve uygulama içi yedekleri siler; boş bir araç bırakır. Önce yedek alın.
 - Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir.
+
+## Sürüm yönetimi
+
+`version.json` içindeki `appVersion` uygulama sürümünün tek kaynağıdır. `node tools/sync-version.mjs` komutu uygulama sürüm sabitini, birinci taraf dosya başlıklarını ve belgelerdeki güncel sürüm bilgisini eşitler; `node tools/sync-version.mjs --check` uyumsuzlukları değişiklik yapmadan denetler. Üçüncü taraf kütüphanelerin ve geçmiş sürüm notlarının sürümleri değiştirilmez. Hukuki belge sürümü ve OCR motor önbelleği uygulama sürümünden bağımsızdır.
+
+`cacheRevision`, servis çalışanının önbellek neslini uygulama sürümünden bağımsız değiştirmeye yarar. Uygulama kabuğundaki dosyalar değiştiğinde, uygulama sürümü değişmese bile `version.json` içinde bu değeri yenileyin ve eşitleme komutunu çalıştırın; aksi hâlde kurulu cihazlar eski dosyaları kullanabilir.
 
 ## Geliştirme ve yayın
 

@@ -14,7 +14,7 @@ The migration creates:
 
 RLS policies scope table access to `auth.uid()`. Storage policies require the first object-path segment to equal the authenticated user's UUID.
 
-## App sync behavior (v12.4.0)
+## App sync behavior (v12.9.28)
 
 - Sync is **off by default**. Opening or signing into an account does not upload local data.
 - The user must open the account panel and explicitly enable cloud sync. Once enabled and signed in, sync runs on app startup and on the in-app exit action; users may also start it manually. Page closing triggers a best-effort sync, which browsers may interrupt.

@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — İletişim formu, kurallar ve şartlar
+/* Oktanote v12.9.28 — İletişim formu, kurallar ve şartlar
  * Bağımsız modül: window.YakitContact
  *
  * Tasarım (sunucusuz):

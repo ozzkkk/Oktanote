@@ -2,7 +2,7 @@ OKTANOTE — KURULUM VE YAYIN
 
 Uygulama: https://ozzkkk.github.io/Oktanote/
 Depo: https://github.com/ozzkkk/Oktanote
-Güncel sürüm numarası settings.js içindeki APP_VERSION değeridir.
+Güncel uygulama sürümü: 12.9.28 (kaynak: version.json).
 
 KULLANIM
 - Siteyi desteklenen güncel bir tarayıcıda açın. İlk yüklemeden sonra temel uygulama çevrimdışı kullanılabilir.
@@ -18,6 +18,8 @@ YEREL TEST
 1. Depoyu indirin ve dizine girin.
 2. python3 serve.py komutunu çalıştırın, sonra gösterilen yerel adresi açın.
 3. node ci/check.mjs ile otomatik kontrolleri çalıştırın.
+- Sürüm güncellemesinde version.json dosyasını değiştirip node tools/sync-version.mjs çalıştırın.
+- Kabuk dosyaları değişirse cacheRevision değerini de yenileyin.
 4. Yayın öncesi mobil/masaüstü, çevrimdışı kullanım ve yedek geri yüklemeyi ayrıca test edin.
 
 YAYIN

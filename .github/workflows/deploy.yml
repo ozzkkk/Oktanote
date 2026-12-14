@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Verify version metadata
+        run: node tools/sync-version.mjs --check
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload site

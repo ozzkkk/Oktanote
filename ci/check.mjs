@@ -1,5 +1,6 @@
 // Oktanote CI — bağımlılıksız statik doğrulama
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { execFileSync } from 'node:child_process';
@@ -163,9 +164,11 @@ ok('advanced report renders period-filtered consumption, price and cost charts',
 ok('period CSV exports selected refuels and other expenses', /period\.refuels/.test(accountIndexSource) && /period\.expenses/.test(accountIndexSource) && /period\.range\.start/.test(accountIndexSource));
 ok('period PDF action is labeled for selected report period', accountIndexSource.includes('Dönem Raporunu PDF Kaydet') && advancedReports.includes('report-print-period'));
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
+const versions = JSON.parse(readFileSync(join(root, 'version.json'), 'utf8'));
+const expectedCache = `${versions.appVersion}-${versions.cacheRevision}`;
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-clean1', appVer + ' / ' + cacheVer);
+ok('application and cache versions match version.json', appVer === versions.appVersion && cacheVer === expectedCache, appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -189,7 +192,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-clean1');
+ok('service worker cache has an independent revision', cacheVer === expectedCache && cacheVer !== appVer);
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
@@ -238,8 +241,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.28', /var APP_VERSION = '12\.9\.28'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-clean1'/.test(sw));
+ok('application version is synchronized with version.json', appVer === versions.appVersion);
+ok('service worker cache revision matches version.json', cacheVer === expectedCache);
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -823,10 +826,10 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   try { await install(); } catch { requiredRejected = true; }
   ok('missing critical shell file prevents partial-version installation', requiredRejected);
   missingPath = '';
-  const shell = await cachesMock.open('yakit-takip-shell-12.9.28-clean1');
+  const shell = await cachesMock.open(`yakit-takip-shell-${expectedCache}`);
   await shell.delete('./screenshot-phone.png');
   const fetched = await runInNewContext("handleStatic(new Request('https://example.test/app/screenshot-phone.png'))", ctx);
-  const runtime = await cachesMock.open('yakit-takip-runtime-12.9.28-clean1');
+  const runtime = await cachesMock.open(`yakit-takip-runtime-${expectedCache}`);
   ok('missing optional asset is fetched and cached when requested later', fetched.ok && !!(await runtime.match('./screenshot-phone.png')));
   const shared = await cachesMock.open('yakit-takip-share');
   await shared.put('./__shared_receipt__', new Response('old', { headers: { 'X-Shared-At': String(Date.now() - 25 * 60 * 60 * 1000) } }));
@@ -854,6 +857,32 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   ok('generated files and dependency directories are ignored', ['node_modules/', '*.log', '.DS_Store', '*.tgz', '__pycache__/'].every(item => ignore.includes(item)));
   ok('obsolete demo reset translation is removed', !readFileSync(join(root, 'i18n.js'), 'utf8').includes('default demo data loaded'));
   ok('historical release notes are archived separately', existsSync(join(root, 'CHANGELOG.md')) && docs[0].includes('CHANGELOG.md'));
+}
+
+// Version sync is tested in an isolated copy, including drift and regeneration.
+{
+  let syncOk = false;
+  try { execFileSync(process.execPath, [join(root, 'tools/sync-version.mjs'), '--check'], { stdio: 'pipe' }); syncOk = true; } catch (_) {}
+  ok('all release metadata matches version.json', syncOk);
+  const tmp = mkdtempSync(join(tmpdir(), 'oktanote-version-'));
+  try {
+    mkdirSync(join(tmp, 'tools'), { recursive: true });
+    mkdirSync(join(tmp, 'supabase'), { recursive: true });
+    copyFileSync(join(root, 'tools/sync-version.mjs'), join(tmp, 'tools/sync-version.mjs'));
+    for (const name of readdirSync(root).filter(name => name.endsWith('.js') && !name.startsWith('tesseract') && name !== 'leaflet.js' && !name.startsWith('supabase-js-'))) copyFileSync(join(root, name), join(tmp, name));
+    for (const name of ['version.json', 'pwa.css', 'serve.py', 'README.md', 'KURULUM.txt', 'supabase/README.md']) copyFileSync(join(root, name), join(tmp, name));
+    const next = { appVersion: '99.88.77', cacheRevision: 'test2' };
+    writeFileSync(join(tmp, 'version.json'), JSON.stringify(next));
+    const script = join(tmp, 'tools/sync-version.mjs');
+    let driftDetected = false;
+    try { execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' }); } catch (_) { driftDetected = true; }
+    execFileSync(process.execPath, [script], { stdio: 'pipe' });
+    let fixed = false;
+    try { execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' }); fixed = true; } catch (_) {}
+    const generatedSettings = readFileSync(join(tmp, 'settings.js'), 'utf8');
+    const generatedSw = readFileSync(join(tmp, 'sw.js'), 'utf8');
+    ok('version sync detects drift and regenerates app and independent cache versions', driftDetected && fixed && generatedSettings.includes("var APP_VERSION = '99.88.77';") && generatedSw.includes("const CACHE_VERSION = '99.88.77-test2';"));
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
 process.exit(fail ? 1 : 0);

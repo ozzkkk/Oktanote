@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
+/* Oktanote v12.9.28 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
  * Bağımsız modül: window.YakitSettings
  * Veri modeli: state.settings (localStorage içinde, ana state ile birlikte)
  */
@@ -6,7 +6,7 @@
   'use strict';
 
   var SETTINGS_KEY = 'yakitTakipSettings';
-  // v10.9: tek kaynak — sürüm her yerde buradan okunur
+  // version.json kaynağından tools/sync-version.mjs ile eşitlenir.
   var APP_VERSION = '12.9.28';
 
   var DEFAULTS = {

@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — ortak modal yardımcıları */
+/* Oktanote v12.9.28 — ortak modal yardımcıları */
 (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

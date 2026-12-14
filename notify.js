@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — yerel bildirimler (push sunucusu yok) */
+/* Oktanote v12.9.28 — yerel bildirimler (push sunucusu yok) */
 (function () {
   'use strict';
   var LOG_KEY = 'oktanoteNotifyLog';

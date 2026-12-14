@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — aylık yakıt bütçesi + tekrarlayan giderler */
+/* Oktanote v12.9.28 — aylık yakıt bütçesi + tekrarlayan giderler */
 (function () {
   'use strict';
   function app() { return window.YakitApp; }
