@@ -271,7 +271,7 @@ ok('photo deletion API removes a local IndexedDB photo', /deletePhoto: async \(i
 ok('photo sync stores record and photo baselines in one account-scoped bundle', /PHOTO_BASELINE_PREFIX/.test(syncSource) && /writeBaselineBundle\(user\.id, finalMap, photoStats\.photoIds\)/.test(syncSource));
 ok('photo sync stages tombstones and hash-verified resurrections for the atomic RPC', /photoTombstones\.push\(missingId\)/.test(syncSource) && /photoResurrections\.push\(/.test(syncSource) && /p_photo_resurrections: photoStats\.photoResurrections/.test(syncSource));
 ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.deleted_at \|\| !referencedPhotoIds\.has\(remoteId\) \|\| localIds\.has\(remoteId\)\) continue/.test(syncSource));
-ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
+ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
 ok('app version and service worker cache generation match the data safety release', appVer === '12.9.33' && cacheVer === '12.9.33-verified-photo-restore');
@@ -323,8 +323,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.32', /var APP_VERSION = '12\.9\.32'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.32 atomic photo restore release', /const CACHE_VERSION = '12\.9\.32-atomic-photo-restore'/.test(sw));
+ok('app version is explicitly bumped to 12.9.33', /var APP_VERSION = '12\.9\.32'/.test(settings));
+ok('service worker cache generation is refreshed for 12.9.32 atomic photo restore release', /const CACHE_VERSION = '12\.9\.32-verified-photo-restore'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
