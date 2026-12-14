@@ -1727,7 +1727,8 @@
         if (!confirm(message)) return;
 
         // Aynı hesabın farklı cihazlarında sıfırlama aynı boş araç kimliğini üretir.
-        // Bulut senkronizasyon baseline'ları özellikle korunur.
+        // Bulut senkronizasyon baseline'ları özellikle korunur: bunlar eski bulut
+        // kayıtlarının silinmesini diğer cihaza güvenli biçimde iletmek için gereklidir.
         const emptyVehicleId = 'v-oktanote-empty-default';
         const result = stateCommit.commit(draft => {
             Object.keys(draft).forEach(key => { delete draft[key]; });
