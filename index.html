@@ -3989,7 +3989,13 @@
         const result = stateCommit.commit(draft => {
             if (!draft.vehicles.some(v => v.id === id)) throw new Error('Seçilen araç bulunamadı.');
             draft.activeVehicleId = id;
-        }, { afterCommit: () => { renderAll(); showToast('Aktif araç değiştirildi'); } });
+        }, { afterCommit: () => {
+            try { renderAll(); showToast('Aktif araç değiştirildi'); }
+            catch (error) {
+                console.error('Aktif araç değiştirildi ancak ekran yenilenemedi:', error);
+                showToast('Aktif araç kaydedildi; ekran yenilenirken bir sorun oluştu.');
+            }
+        }});
         if (!result.ok) {
             const error = result.error || new Error('Aktif araç değiştirilemedi.');
             showToast(result.rollbackOk === false
@@ -4032,8 +4038,13 @@
             vehicle.icon = editVehicleIcon;
             vehicle.color = editVehicleColor;
         }, { afterCommit: () => {
-            document.getElementById('edit-vehicle-modal').classList.add('hidden');
-            renderAll(); showToast('Araç bilgileri güncellendi');
+            try {
+                document.getElementById('edit-vehicle-modal').classList.add('hidden');
+                renderAll(); showToast('Araç bilgileri güncellendi');
+            } catch (error) {
+                console.error('Araç güncellendi ancak ekran yenilenemedi:', error);
+                showToast('Araç bilgileri kaydedildi; ekran yenilenirken bir sorun oluştu.');
+            }
         }});
         if (!result.ok) {
             const error = result.error || new Error('Araç bilgileri güncellenemedi.');
@@ -4073,15 +4084,20 @@
             }
         }, {
             afterCommit: (_committed, previous) => {
-                const removedRefuels = previous.refuels.filter(r => r.vehicleId === id);
-                const photoIds = collectIdbPhotoIds(removedRefuels);
-                if (photoIds.length) {
-                    photoIds.forEach(revokePhotoUrl);
-                    idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
+                try {
+                    const removedRefuels = previous.refuels.filter(r => r.vehicleId === id);
+                    const photoIds = collectIdbPhotoIds(removedRefuels);
+                    if (photoIds.length) {
+                        photoIds.forEach(revokePhotoUrl);
+                        idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
+                    }
+                    document.getElementById('edit-vehicle-modal').classList.add('hidden');
+                    renderAll();
+                    showToast(isLast ? 'Araç ve kayıtları silindi; boş araç oluşturuldu' : 'Araç ve kayıtları silindi');
+                } catch (error) {
+                    console.error('Araç silindi ancak ekran güncellenemedi:', error);
+                    showToast('Araç silindi; ekran yenilenirken bir sorun oluştu.');
                 }
-                document.getElementById('edit-vehicle-modal').classList.add('hidden');
-                renderAll();
-                showToast(isLast ? 'Araç ve kayıtları silindi; boş araç oluşturuldu' : 'Araç ve kayıtları silindi');
             }
         });
         if (!result.ok) {
