@@ -3953,22 +3953,40 @@
         getState: () => state,
         commitState: (mutation, options) => stateCommit.commit(mutation, options),
         replaceState: (next) => {
-            // Başarısız localStorage yazımını sessizce geçme: yedek geri yükleme
-            // işleminin yarım başarılı görünmesini engelle.
             const serialized = JSON.stringify(next);
             if (!serialized || !Array.isArray(next && next.vehicles)) {
                 throw new Error('Geri yüklenecek ana kayıt yapısı geçersiz');
             }
-            localStorage.setItem(STORAGE_KEY, serialized);
-            const loaded = loadState();
-            if (!loaded || !Array.isArray(loaded.vehicles) || !loaded.vehicles.length) {
-                throw new Error('Geri yüklenen kayıtlar doğrulanamadı');
+            const inspection = window.YakitDataSafety.inspect(serialized);
+            if (!inspection.ok) throw new Error(inspection.reason || 'Geri yüklenecek kayıtlar doğrulanamadı');
+
+            const normalized = normalizeStateData(inspection.data);
+            const result = stateCommit.commit(draft => {
+                Object.keys(draft).forEach(key => { delete draft[key]; });
+                Object.assign(draft, normalized);
+            }, {
+                // Geçerli yedek geri yüklenirken mevcut kurtarma kilidi kontrollü
+                // olarak kaldırılır. Herhangi bir yazma hatasında helper kilidi geri kurar.
+                beforePersist: () => {
+                    dataRecoveryRequired = false;
+                    dataRecoveryRaw = null;
+                    dataRecoveryReason = '';
+                },
+                afterCommit: () => {
+                    sessionAddedPhotoIds.clear();
+                    photoUrlCache.forEach((url, id) => revokePhotoUrl(id));
+                    try { renderAll(); }
+                    catch (error) {
+                        console.error('Geri yükleme tamamlandı ancak ekran yenilenemedi:', error);
+                    }
+                }
+            });
+            if (!result.ok) {
+                const error = result.error || new Error('Geri yükleme kaydedilemedi.');
+                throw new Error(result.rollbackOk === false
+                    ? 'Geri yükleme başarısız oldu; önceki kayıt geri yüklemesi doğrulanamadı. Veri güvenliği kilidi etkinleştirildi.'
+                    : 'Geri yükleme başarısız oldu: ' + (error.message || String(error)));
             }
-            state = loaded;
-            sessionAddedPhotoIds.clear();
-            photoUrlCache.forEach((url, id) => revokePhotoUrl(id));
-            if (!saveState()) throw new Error('Geri yüklenen kayıtlar kalıcı olarak kaydedilemedi');
-            renderAll();
             return true;
         },
         getAllPhotos: async () => {
