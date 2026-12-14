@@ -266,7 +266,14 @@ export async function runSyncAtomicChecks() {
     /grant execute on function public\.oktanote_apply_sync_batch\(jsonb, jsonb, jsonb\)\s+to authenticated/i.test(migration) &&
     /revoke all on function public\.oktanote_apply_sync_batch[\s\S]*?from public, anon, authenticated, service_role/i.test(migration) &&
     !/security definer/i.test(migration));
-  check('verified photo resurrection RPC is SECURITY INVOKER and authenticated-only',\n    /oktanote_apply_sync_batch_v2/.test(photoRestoreMigration) &&\n    /p_photo_resurrections jsonb/i.test(photoRestoreMigration) &&\n    /security invoker/i.test(photoRestoreMigration) &&\n    /grant execute on function public\\.oktanote_apply_sync_batch_v2\\(jsonb, jsonb, jsonb, jsonb\\)\\s+to authenticated/i.test(photoRestoreMigration) &&\n    /metadata->>'sha256'\\s*=\\s*v_expected_sha256/i.test(photoRestoreMigration) &&\n    /deleted_at\\s*=\\s*null/i.test(photoRestoreMigration));\n  check('Supabase migration enforces revision checks, per-user write serialization and photo reference guards',
+  check('verified photo resurrection RPC is SECURITY INVOKER and authenticated-only',
+    /oktanote_apply_sync_batch_v2/.test(photoRestoreMigration) &&
+    /p_photo_resurrections jsonb/i.test(photoRestoreMigration) &&
+    /security invoker/i.test(photoRestoreMigration) &&
+    /grant execute on function public\\.oktanote_apply_sync_batch_v2\\(jsonb, jsonb, jsonb, jsonb\\)\\s+to authenticated/i.test(photoRestoreMigration) &&
+    /metadata->>'sha256'\\s*=\\s*v_expected_sha256/i.test(photoRestoreMigration) &&
+    /deleted_at\\s*=\\s*null/i.test(photoRestoreMigration));
+  check('Supabase migration enforces revision checks, per-user write serialization and photo reference guards',
     /revision\s*=\s*v_expected_revision/i.test(migration) &&
     /pg_advisory_xact_lock/i.test(migration) &&
     /still referenced by a cloud record/i.test(migration) &&
