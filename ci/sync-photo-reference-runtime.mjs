@@ -97,6 +97,15 @@ export async function runSyncPhotoReferenceChecks() {
     restoredStats.photoResurrections[0].photo_id === 'photo-a' &&
     restoredStats.photoResurrections[0].expected_sha256 === 'hash-cloud-photo');
 
+  const cloudOnlyRestore = { updates: [], downloaded: [], deleted: [] };
+  const cloudOnlyStats = await api.syncPhotos(
+    makeClient(remoteTombstone, cloudOnlyRestore), { id: 'user-1' }, [], new Set(['photo-a'])
+  );
+  check('a missing local photo can be recovered from a verified tombstoned cloud object',
+    cloudOnlyRestore.downloaded.some(item => item.id === 'photo-a') &&
+    cloudOnlyStats.photoResurrections.length === 1 &&
+    cloudOnlyStats.photoIds.includes('photo-a'));
+
   const missingObject = { updates: [], downloaded: [], deleted: [] };
   const tombstoneWithoutObject = [{ photo_id: 'photo-a', storage_path: 'missing/object',
     metadata: { sha256: 'hash-cloud-photo' }, deleted_at: '2026-12-13T00:00:00.000Z' }];
