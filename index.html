@@ -3867,31 +3867,35 @@
         const odo = readDistInput('new-vehicle-odo') || 0;
         const tank = readVolInput('new-vehicle-tank') || 50;
         const fuel = document.getElementById('new-vehicle-fuel')?.value || 'Benzin';
-
-        if (!name) {
-            showToast('Lütfen araç adı girin');
-            return;
+        if (!name) { showToast('Lütfen araç adı girin'); return; }
+        const result = stateCommit.commit(draft => {
+            const addedVehicle = {
+                id: window.YakitDataSafety.createId('v', draft.vehicles),
+                name, odometer: odo, fuelType: fuel, tankCapacity: tank,
+                icon: newVehicleIcon, color: newVehicleColor
+            };
+            draft.vehicles.push(addedVehicle);
+            draft.activeVehicleId = addedVehicle.id;
+        }, {
+            afterCommit: () => {
+                try {
+                    document.getElementById('new-vehicle-name').value = '';
+                    document.getElementById('new-vehicle-odo').value = '';
+                    document.getElementById('new-vehicle-tank').value = '';
+                    newVehicleIcon = 'car'; newVehicleColor = 'slate';
+                    renderNewVehicleIconBtn(); renderAll(); showToast('Araç eklendi');
+                } catch (error) {
+                    console.error('Araç eklendi ancak ekran güncellenemedi:', error);
+                    showToast('Araç eklendi; ekran yenilenirken bir sorun oluştu.');
+                }
+            }
+        });
+        if (!result.ok) {
+            const error = result.error || new Error('Araç eklenemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Araç eklenemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Araç eklenemedi: ' + (error.message || String(error)));
         }
-
-        const newV = {
-            id: window.YakitDataSafety.createId('v', state.vehicles),
-            name: name,
-            odometer: odo,
-            fuelType: fuel,
-            tankCapacity: tank,
-            icon: newVehicleIcon,
-            color: newVehicleColor
-        };
-
-        state.vehicles.push(newV);
-        state.activeVehicleId = newV.id;
-        saveState();
-        document.getElementById('new-vehicle-name').value = '';
-        document.getElementById('new-vehicle-odo').value = '';
-        document.getElementById('new-vehicle-tank').value = '';
-        newVehicleIcon = 'car'; newVehicleColor = 'slate'; renderNewVehicleIconBtn();
-        renderAll();
-        showToast('Araç eklendi');
     }
 
     // ===== v7: ARAÇ SİMGESİ =====
@@ -3982,10 +3986,16 @@
     };
 
     function selectVehicle(id) {
-        state.activeVehicleId = id;
-        saveState();
-        renderAll();
-        showToast('Aktif araç değiştirildi');
+        const result = stateCommit.commit(draft => {
+            if (!draft.vehicles.some(v => v.id === id)) throw new Error('Seçilen araç bulunamadı.');
+            draft.activeVehicleId = id;
+        }, { afterCommit: () => { renderAll(); showToast('Aktif araç değiştirildi'); } });
+        if (!result.ok) {
+            const error = result.error || new Error('Aktif araç değiştirilemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Araç değiştirilemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Araç değiştirilemedi: ' + (error.message || String(error)));
+        }
     }
 
     function openEditVehicleModal(id) {
@@ -4006,51 +4016,80 @@
 
     function saveVehicleEdit() {
         const id = document.getElementById('edit-vehicle-id').value;
-        const v = state.vehicles.find(item => item.id === id);
-        if (!v) return;
-        v.name = document.getElementById('edit-vehicle-name').value.trim() || v.name;
-        v.odometer = readDistInput('edit-vehicle-odo') || v.odometer;
-        v.tankCapacity = readVolInput('edit-vehicle-tank') || v.tankCapacity;
-        v.fuelType = document.getElementById('edit-vehicle-fuel').value;
-        v.icon = editVehicleIcon;
-        v.color = editVehicleColor;
-        saveState();
-        document.getElementById('edit-vehicle-modal').classList.add('hidden');
-        renderAll();
-        showToast('Araç bilgileri güncellendi');
+        const existing = state.vehicles.find(item => item.id === id);
+        if (!existing) return;
+        const name = document.getElementById('edit-vehicle-name').value.trim();
+        const odometer = readDistInput('edit-vehicle-odo');
+        const tankCapacity = readVolInput('edit-vehicle-tank');
+        const fuelType = document.getElementById('edit-vehicle-fuel').value;
+        const result = stateCommit.commit(draft => {
+            const vehicle = draft.vehicles.find(item => item.id === id);
+            if (!vehicle) throw new Error('Düzenlenecek araç artık bulunamıyor.');
+            vehicle.name = name || vehicle.name;
+            vehicle.odometer = odometer || vehicle.odometer;
+            vehicle.tankCapacity = tankCapacity || vehicle.tankCapacity;
+            vehicle.fuelType = fuelType;
+            vehicle.icon = editVehicleIcon;
+            vehicle.color = editVehicleColor;
+        }, { afterCommit: () => {
+            document.getElementById('edit-vehicle-modal').classList.add('hidden');
+            renderAll(); showToast('Araç bilgileri güncellendi');
+        }});
+        if (!result.ok) {
+            const error = result.error || new Error('Araç bilgileri güncellenemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Araç güncellenemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Araç güncellenemedi: ' + (error.message || String(error)));
+        }
     }
 
     function deleteVehicle() {
         const id = document.getElementById('edit-vehicle-id').value;
-        const v = state.vehicles.find(item => item.id === id);
-        if (!v) return;
+        const vehicle = state.vehicles.find(item => item.id === id);
+        if (!vehicle) return;
         const isLast = state.vehicles.length === 1;
         const message = isLast
-            ? `"${v.name}" ve ona bağlı tüm dolum/gider/gezi/bakım kayıtları silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Emin misiniz?`
-            : `"${v.name}" ve ona bağlı tüm dolum/gider/gezi/bakım kayıtları silinecek. Emin misiniz?`;
+            ? `"${vehicle.name}" ve ona bağlı tüm dolum/gider/gezi/bakım kayıtları silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Emin misiniz?`
+            : `"${vehicle.name}" ve ona bağlı tüm dolum/gider/gezi/bakım kayıtları silinecek. Emin misiniz?`;
         if (!confirm(message)) return;
-        const removedRefuels = state.refuels.filter(r => r.vehicleId === id);
-        const photoIds = collectIdbPhotoIds(removedRefuels);
-        photoIds.forEach(revokePhotoUrl);
-        idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
-        state.vehicles = state.vehicles.filter(item => item.id !== id);
-        state.refuels = state.refuels.filter(r => r.vehicleId !== id);
-        state.expenses = state.expenses.filter(e => e.vehicleId !== id);
-        state.trips = state.trips.filter(t => t.vehicleId !== id);
-        state.reminders = state.reminders.filter(r => r.vehicleId !== id);
-        state.recurring = state.recurring.filter(r => r.vehicleId !== id);
-        if (state.budgets && typeof state.budgets === 'object') delete state.budgets[id];
-        if (!state.vehicles.length) {
-            const replacementId = window.YakitDataSafety.createId('v', state.vehicles);
-            state.vehicles = [{ id: replacementId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }];
-            state.activeVehicleId = replacementId;
-        } else if (state.activeVehicleId === id || !state.vehicles.some(item => item.id === state.activeVehicleId)) {
-            state.activeVehicleId = state.vehicles[0].id;
+
+        const result = stateCommit.commit(draft => {
+            draft.vehicles = draft.vehicles.filter(item => item.id !== id);
+            draft.refuels = draft.refuels.filter(r => r.vehicleId !== id);
+            draft.expenses = draft.expenses.filter(e => e.vehicleId !== id);
+            draft.trips = draft.trips.filter(t => t.vehicleId !== id);
+            draft.reminders = draft.reminders.filter(r => r.vehicleId !== id);
+            draft.recurring = draft.recurring.filter(r => r.vehicleId !== id);
+            if (draft.budgets && typeof draft.budgets === 'object') delete draft.budgets[id];
+            if (!draft.vehicles.length) {
+                const replacementId = window.YakitDataSafety.createId('v', draft.vehicles);
+                draft.vehicles = [{
+                    id: replacementId, name: 'Aracım', odometer: 0,
+                    fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate'
+                }];
+                draft.activeVehicleId = replacementId;
+            } else if (draft.activeVehicleId === id || !draft.vehicles.some(item => item.id === draft.activeVehicleId)) {
+                draft.activeVehicleId = draft.vehicles[0].id;
+            }
+        }, {
+            afterCommit: (_committed, previous) => {
+                const removedRefuels = previous.refuels.filter(r => r.vehicleId === id);
+                const photoIds = collectIdbPhotoIds(removedRefuels);
+                if (photoIds.length) {
+                    photoIds.forEach(revokePhotoUrl);
+                    idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
+                }
+                document.getElementById('edit-vehicle-modal').classList.add('hidden');
+                renderAll();
+                showToast(isLast ? 'Araç ve kayıtları silindi; boş araç oluşturuldu' : 'Araç ve kayıtları silindi');
+            }
+        });
+        if (!result.ok) {
+            const error = result.error || new Error('Araç ve kayıtları silinemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Araç silinemedi. Önceki verinin geri yüklenmesi doğrulanamadı; veri güvenliği kilidi etkinleştirildi.'
+                : 'Araç silinemedi: ' + (error.message || String(error)));
         }
-        saveState();
-        document.getElementById('edit-vehicle-modal').classList.add('hidden');
-        renderAll();
-        showToast(isLast ? 'Araç ve kayıtları silindi; boş araç oluşturuldu' : 'Araç ve kayıtları silindi');
     }
 
     function downloadCSVReport() {
