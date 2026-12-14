@@ -8,6 +8,7 @@ function fixture(options = {}) {
   let corruptReadBack = false;
   let persistedCount = 0;
   let failRestore = false;
+  let ignoreRestore = false;
   let context = { recoveryRequired: false, recoveryReason: '' };
   const events = [];
   const apiContext = { window: {} };
@@ -18,7 +19,7 @@ function fixture(options = {}) {
     setState: value => { state = value; },
     readPersisted: () => corruptReadBack && persistedCount > 0 ? raw + ' ' : raw,
     writePersisted: value => { if (failWrite) throw new Error('storage write failed'); raw = value; },
-    restorePersisted: value => { if (failRestore) throw new Error('storage restore failed'); raw = value; },
+    restorePersisted: value => { if (failRestore) throw new Error('storage restore failed'); if (!ignoreRestore) raw = value; },
     validateState: value => value && Number.isInteger(value.count) && Array.isArray(value.items)
       ? { ok: true } : { ok: false, reason: 'fixture state invalid' },
     persist: () => {
@@ -39,6 +40,7 @@ function fixture(options = {}) {
     set failWrite(value) { failWrite = value; },
     set corruptReadBack(value) { corruptReadBack = value; },
     set failRestore(value) { failRestore = value; },
+    set ignoreRestore(value) { ignoreRestore = value; },
     set context(value) { context = value; },
     get context() { return context; }
   };
@@ -83,6 +85,13 @@ export function runStateCommitChecks() {
   const mismatchResult = mismatch.api.commit(state => { state.count = 4; });
   check('read-back mismatch triggers rollback', !mismatchResult.ok && mismatchResult.rollbackOk &&
     mismatch.state.count === 1 && JSON.parse(mismatch.raw).count === 1);
+
+  const silentRollbackFailure = fixture();
+  silentRollbackFailure.corruptReadBack = true;
+  silentRollbackFailure.ignoreRestore = true;
+  const silentRollbackResult = silentRollbackFailure.api.commit(state => { state.count = 11; });
+  check('silent storage rollback failure is detected by read-back verification',
+    !silentRollbackResult.ok && silentRollbackResult.rollbackOk === false);
 
   const postCommitFailure = fixture();
   const postCommitResult = postCommitFailure.api.commit(state => { state.count = 5; }, {
