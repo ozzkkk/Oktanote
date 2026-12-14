@@ -221,9 +221,13 @@ before insert or update on public.user_records
 for each row execute function public.oktanote_reject_tombstoned_photo_refs();
 
 revoke all on function public.oktanote_lock_user_record_write()
-  from public, anon, authenticated, service_role;
+  from public, anon, service_role;
 revoke all on function public.oktanote_reject_tombstoned_photo_refs()
-  from public, anon, authenticated, service_role;
+  from public, anon, service_role;
+grant execute on function public.oktanote_lock_user_record_write()
+  to authenticated;
+grant execute on function public.oktanote_reject_tombstoned_photo_refs()
+  to authenticated;
 
 revoke all on function public.oktanote_apply_sync_batch(jsonb, jsonb, jsonb)
   from public, anon, authenticated, service_role;
