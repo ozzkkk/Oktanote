@@ -2260,7 +2260,6 @@
                 showToast(result.rollbackOk === false
                     ? 'Fotoğraf taşıma kaydı başarısız. Veri güvenliği kilidi etkinleştirildi; eski fotoğraflar korunuyor.'
                     : 'Fotoğraflar taşındı ancak kayıt güncellenemedi; eski fotoğraflar korundu.');
-                if (failed > 0) showToast(`⚠️ ${failed} fotoğraf taşınamadı, eski yerde kaldı`);
                 return 0;
             }
         }
