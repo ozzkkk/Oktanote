@@ -36,12 +36,21 @@ function createSyncHarness() {
   ]);
   const events = { rpcCalls: [], deletedLocalPhotos: [], directRecordWrites: 0, baselineWrites: 0 };
   let failNextBatch = true;
+  let failNextVerification = false;
+  let batchCommittedSinceVerification = false;
 
   function queryFor(table) {
     const query = {
       select() { return query; },
       eq() { return query; },
       then(resolve, reject) {
+        if (table === 'user_records' && batchCommittedSinceVerification) {
+          batchCommittedSinceVerification = false;
+          if (failNextVerification) {
+            failNextVerification = false;
+            return Promise.resolve({ data: null, error: { message: 'simulated network loss after cloud commit' } }).then(resolve, reject);
+          }
+        }
         const data = table === 'user_records' ? clone(remoteRows) : clone(remotePhotos);
         return Promise.resolve({ data, error: null }).then(resolve, reject);
       }
@@ -104,6 +113,7 @@ function createSyncHarness() {
           if (photo) photo.deleted_at = '2026-12-14T10:00:00.000Z';
         }
         failNextBatch = false;
+        batchCommittedSinceVerification = true;
         return { data: { inserted: args.p_upserts.filter(x => x.expected_revision == null).length,
           updated: args.p_upserts.filter(x => x.expected_revision != null).length,
           deleted: args.p_deletes.length, photo_tombstones: args.p_photo_tombstones.length }, error: null };
@@ -214,6 +224,31 @@ export async function runSyncAtomicChecks() {
     bundle.photoIds.length === 0 &&
     !harness.getStorage(photoBaselineKey) &&
     harness.events.baselineWrites === 1);
+
+  // The RPC may commit even when the client loses the verification response.
+  // A retry must reconcile the committed cloud state without duplicating records.
+  harness.getState().expenses.push({ id: 'e2', vehicleId: 'v1', category: 'Bakım', amount: 300, date: '2026-12-14' });
+  const beforeAmbiguousBundle = JSON.parse(harness.getStorage(baselineKey));
+  failNextVerification = true;
+  let verificationNetworkFailure = false;
+  try { await harness.context.window.YakitSync.syncNow(); }
+  catch (error) { verificationNetworkFailure = /simulated network loss after cloud commit/.test(error.message); }
+  const ambiguousRemote = harness.getRemoteRows();
+  const ambiguousBundle = JSON.parse(harness.getStorage(baselineKey));
+  check('network loss after a committed RPC keeps the local edit and does not advance the old baseline',
+    verificationNetworkFailure &&
+    ambiguousRemote.filter(r => r.collection === 'expenses' && r.record_id === 'e2').length === 1 &&
+    harness.getState().expenses.some(e => e.id === 'e2') &&
+    !Object.prototype.hasOwnProperty.call(ambiguousBundle.records, 'expenses/e2') &&
+    ambiguousBundle.records['refuels/r1'].totalCost === beforeAmbiguousBundle.records['refuels/r1'].totalCost);
+
+  const afterAmbiguousRetry = await harness.context.window.YakitSync.syncNow();
+  const reconciledBundle = JSON.parse(harness.getStorage(baselineKey));
+  const reconciledRemote = harness.getRemoteRows();
+  check('retry after an ambiguous commit reconciles the existing cloud row without duplicating it',
+    reconciledRemote.filter(r => r.collection === 'expenses' && r.record_id === 'e2').length === 1 &&
+    reconciledBundle.records['expenses/e2'].amount === 300 &&
+    afterAmbiguousRetry.uploaded === 0);
 
   const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
   check('Supabase atomic RPC is SECURITY INVOKER and grants execution only to authenticated',
