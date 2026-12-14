@@ -74,7 +74,7 @@ function createRefuelHarness(options = {}) {
     restorePersisted: value => { raw = value; },
     validateState: value => context.window.YakitDataSafety.inspect(JSON.stringify(value)),
     persist: () => {
-      if (failWrite) return false;
+      if (failWrite) throw new Error('QuotaExceededError: quota exceeded');
       raw = JSON.stringify(context.state);
       return true;
     },
@@ -136,7 +136,7 @@ export function runRefuelCommitChecks() {
   check('failed refuel persistence does not close modal or show success',
     failed.events.closed === 0 && failed.events.rendered === 0 &&
     !failed.events.toasts.some(x => x === 'Yeni yakıt dolumu eklendi') &&
-    failed.events.diagnostics.length === 1);
+    failed.events.diagnostics.length === 1 && failed.events.diagnostics[0].message.includes('QuotaExceededError'));
 
   const guarded = createRefuelHarness({ guardWarnings: true });
   guarded.context.window.YakitGuards = { check: () => [{ message: 'duplicate' }] };
