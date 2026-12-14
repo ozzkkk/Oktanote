@@ -68,7 +68,7 @@ ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSour
 ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', draft.reminders)"));
 ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', draft.recurring)"));
 ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', draft.expenses)"));
-ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', s.refuels)") && idCsvSource.includes("createId('csvE', s.expenses)"));
+ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', draft.refuels)") && idCsvSource.includes("createId('csvE', draft.expenses)"));
 const goodLocalState = { activeVehicleId: 'v1', vehicles: [{ id: 'v1', name: 'Test' }], refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {} };
 ok('local data safety accepts valid state', inspectLocalData(JSON.stringify(goodLocalState)).ok);
 ok('local data safety rejects malformed JSON', !inspectLocalData('{broken').ok);
@@ -937,5 +937,11 @@ for (const result of runReplaceStateChecks()) ok(result.name, result.passed);
 // Exercise the production full-reset path, including photo cleanup and recovery lock behavior.
 const { runResetCommitChecks } = await import('./reset-commit-runtime.mjs');
 for (const result of runResetCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production CSV imports and GPS trip creation against the shared commit helper.
+const { runCsvCommitChecks } = await import('./csv-import-commit-runtime.mjs');
+for (const result of runCsvCommitChecks()) ok(result.name, result.passed);
+const { runGpsCommitChecks } = await import('./gps-commit-runtime.mjs');
+for (const result of runGpsCommitChecks()) ok(result.name, result.passed);
 
 process.exit(fail ? 1 : 0);
