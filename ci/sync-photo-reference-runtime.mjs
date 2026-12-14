@@ -19,9 +19,11 @@ export async function runSyncPhotoReferenceChecks() {
   const source = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
   const helper = extractFunction(source, 'function referencedPhotoIdsFromMap(');
   const assertDecodablePhoto = extractFunction(source, 'async function assertDecodablePhoto(');
+  const stateToMap = extractFunction(source, 'function stateToMap(');
+  const cleanupSyncPhotos = extractFunction(source, 'async function cleanupSyncPhotos(');
   const syncPhotos = extractFunction(source, 'async function syncPhotos(');
-  const context = { Set, Object, Array, String, Error, Date, Promise, Blob, URL, createImageBitmap: async blob => { const value = await blob.text(); if (value.includes('not-an-image')) throw new Error('decode failed'); return { width: 1, height: 1, close() {} }; }, window: { crypto: webcrypto }, BUCKET: 'oktanote-private' };
-  runInNewContext(helper + '\n' + assertDecodablePhoto + '\n' + syncPhotos + '\nthis.api = { referencedPhotoIdsFromMap, assertDecodablePhoto, syncPhotos };', context, { timeout: 3000 });
+  const context = { COLLECTIONS: ['vehicles', 'refuels', 'expenses', 'trips', 'reminders', 'recurring'], Set, Object, Array, String, Error, Date, Promise, Blob, URL, console: { warn() {} }, createImageBitmap: async blob => { const value = await blob.text(); if (value.includes('not-an-image')) throw new Error('decode failed'); return { width: 1, height: 1, close() {} }; }, window: { crypto: webcrypto }, BUCKET: 'oktanote-private' };
+  runInNewContext(helper + '\n' + stateToMap + '\n' + assertDecodablePhoto + '\n' + cleanupSyncPhotos + '\n' + syncPhotos + '\nthis.api = { referencedPhotoIdsFromMap, assertDecodablePhoto, cleanupSyncPhotos, syncPhotos };', context, { timeout: 3000 });
   const api = context.api;
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
@@ -155,6 +157,31 @@ export async function runSyncPhotoReferenceChecks() {
     await api.syncPhotos(corruptTombstoneClient, { id: 'user-1' }, [], new Set(['photo-a']));
   } catch (error) { corruptTombstoneRejected = /geçerli bir görsel olarak çözümlenemedi/i.test(error.message); }
   check('tombstoned cloud photo is decoded before verified resurrection is staged', corruptTombstoneRejected);
+
+
+  const stagedDelete = { updates: [], downloaded: [], deleted: [] };
+  context.window.YakitApp.deletePhoto = async id => stagedDelete.deleted.push(id);
+  const stagedStats = await api.syncPhotos(
+    makeClient(remoteTombstone, stagedDelete), { id: 'user-1' },
+    [{ id: 'photo-a', blob: new Blob(['cloud-photo'], { type: 'image/jpeg' }) }], new Set()
+  );
+  check('existing cloud tombstones stage local photo cleanup without deleting before final sync verification',
+    stagedStats.photoCleanupIds.includes('photo-a') && stagedDelete.deleted.length === 0);
+
+  const cleanupEvents = [];
+  let liveCleanupState = { vehicles: [{ id: 'v1', name: 'Test' }], refuels: [], expenses: [], trips: [], reminders: [], recurring: [] };
+  context.window.YakitApp = {
+    getState: () => liveCleanupState,
+    deletePhoto: async id => cleanupEvents.push(id)
+  };
+  await api.cleanupSyncPhotos({ photoTombstones: ['photo-b'], photoCleanupIds: ['photo-a', 'photo-b'] });
+  check('final cleanup deduplicates photo IDs and deletes only after caller verification',
+    cleanupEvents.join(',') === 'photo-b,photo-a');
+  cleanupEvents.length = 0;
+  liveCleanupState.refuels.push({ id: 'r-live', photos: ['idb:photo-c'] });
+  await api.cleanupSyncPhotos({ photoCleanupIds: ['photo-c', 'photo-d'] });
+  check('final cleanup rechecks live records and preserves a photo newly referenced during sync',
+    cleanupEvents.join(',') === 'photo-d');
 
   return checks;
 }
