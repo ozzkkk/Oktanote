@@ -3674,20 +3674,44 @@
             showToast('Lütfen geçerli tutar girin');
             return;
         }
-        const newExpense = {
-            id: window.YakitDataSafety.createId('e', state.expenses),
-            vehicleId: getActiveVehicle().id,
-            category: document.getElementById('expense-category').value,
-            amount: amount,
-            date: document.getElementById('expense-date').value,
-            note: document.getElementById('expense-note').value.trim()
-        };
-        state.expenses.push(newExpense);
-        saveState();
-        document.getElementById('expense-modal').classList.add('hidden');
-        renderAll();
-        showToast('Maliyet eklendi');
-        if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(newExpense);
+
+        const category = document.getElementById('expense-category').value;
+        const date = document.getElementById('expense-date').value;
+        const note = document.getElementById('expense-note').value.trim();
+        let savedExpense = null;
+
+        const result = stateCommit.commit(draft => {
+            const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+            savedExpense = {
+                id: window.YakitDataSafety.createId('e', draft.expenses),
+                vehicleId: vehicle.id,
+                category,
+                amount,
+                date,
+                note
+            };
+            draft.expenses.push(savedExpense);
+        }, {
+            afterCommit: () => {
+                try {
+                    document.getElementById('expense-modal').classList.add('hidden');
+                    renderAll();
+                    showToast('Maliyet eklendi');
+                    if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(savedExpense);
+                } catch (error) {
+                    console.error('Maliyet kaydedildi ancak ekran güncellenemedi:', error);
+                    showToast('Maliyet kaydedildi; ekran yenilenirken bir sorun oluştu.');
+                }
+            }
+        });
+
+        if (!result.ok) {
+            const error = result.error || new Error('Maliyet kaydedilemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Maliyet kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Maliyet kaydedilemedi: ' + (error.message || String(error)));
+        }
     }
 
     function openTripModal() {
@@ -3725,30 +3749,48 @@
         const endOdo = readDistInput('trip-end-odo') || 0;
         const dist = Math.max(0, endOdo - startOdo);
 
-        const newTrip = {
-            id: window.YakitDataSafety.createId('t', state.trips),
-            vehicleId: getActiveVehicle().id,
+        const tripData = {
             title: document.getElementById('trip-title')?.value.trim() || `${start} - ${end}`,
             category: document.getElementById('trip-category')?.value || 'Kişisel',
-            start: start,
-            end: end,
+            start,
+            end,
             startDate: document.getElementById('trip-start-date')?.value,
             startTime: document.getElementById('trip-start-time')?.value,
             endDate: document.getElementById('trip-end-date')?.value,
             endTime: document.getElementById('trip-end-time')?.value,
-            startOdo: startOdo,
-            endOdo: endOdo,
+            startOdo,
+            endOdo,
             distance: dist
         };
 
-        state.trips.push(newTrip);
-        if (endOdo > getActiveVehicle().odometer) {
-            getActiveVehicle().odometer = endOdo;
+        const result = stateCommit.commit(draft => {
+            const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+            draft.trips.push({
+                id: window.YakitDataSafety.createId('t', draft.trips),
+                vehicleId: vehicle.id,
+                ...tripData
+            });
+            if (endOdo > vehicle.odometer) vehicle.odometer = endOdo;
+        }, {
+            afterCommit: () => {
+                try {
+                    document.getElementById('trip-modal').classList.add('hidden');
+                    renderAll();
+                    showToast('Gezi kaydedildi');
+                } catch (error) {
+                    console.error('Gezi kaydedildi ancak ekran güncellenemedi:', error);
+                    showToast('Gezi kaydedildi; ekran yenilenirken bir sorun oluştu.');
+                }
+            }
+        });
+
+        if (!result.ok) {
+            const error = result.error || new Error('Gezi kaydedilemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Gezi kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Gezi kaydedilemedi: ' + (error.message || String(error)));
         }
-        saveState();
-        document.getElementById('trip-modal').classList.add('hidden');
-        renderAll();
-        showToast('Gezi kaydedildi');
     }
 
     function setTripMapOfflineState() {
