@@ -1,0 +1,231 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+
+function createSyncHarness() {
+  const uid = 'user-1';
+  const photoId = 'photo-deleted';
+  const baseMap = {
+    'vehicles/v1': { id: 'v1', name: 'Test araç', odometer: 1000, tankCapacity: 50, fuelType: 'Benzin' },
+    'refuels/r1': { id: 'r1', vehicleId: 'v1', odometer: 1000, liters: 10, totalCost: 500, pricePerLiter: 50, photos: ['idb:' + photoId] },
+    'trips/t1': { id: 't1', vehicleId: 'v1', title: 'Eski gezi', distance: 10 },
+    'app_state/__app_state__': { budgets: { v1: 1000 }, activeVehicleId: 'v1' }
+  };
+  let state = {
+    activeVehicleId: 'v1',
+    vehicles: [clone(baseMap['vehicles/v1'])],
+    refuels: [{ ...clone(baseMap['refuels/r1']), totalCost: 600, photos: [] }],
+    expenses: [{ id: 'e1', vehicleId: 'v1', category: 'Bakım', amount: 250, date: '2026-12-14' }],
+    trips: [],
+    reminders: [],
+    budgets: { v1: 1200 },
+    recurring: []
+  };
+  let remoteRows = Object.keys(baseMap).map(key => {
+    const parts = key.split('/');
+    return { user_id: uid, collection: parts[0], record_id: parts.slice(1).join('/'), data: clone(baseMap[key]), revision: 1 };
+  });
+  let remotePhotos = [{ user_id: uid, photo_id: photoId, storage_path: uid + '/' + photoId,
+    mime_type: 'image/jpeg', metadata: { sha256: 'hash' }, deleted_at: null }];
+  const localPhotos = [{ id: photoId, blob: new Blob(['photo bytes'], { type: 'image/jpeg' }) }];
+  const storage = new Map([
+    ['oktanote-cloud-sync-enabled-v1', 'true'],
+    ['oktanote-cloud-sync-baseline-v1:' + uid, JSON.stringify(baseMap)],
+    ['oktanote-cloud-sync-photo-baseline-v1:' + uid, JSON.stringify([photoId])]
+  ]);
+  const events = { rpcCalls: [], deletedLocalPhotos: [], directRecordWrites: 0, baselineWrites: 0 };
+  let failNextBatch = true;
+
+  function queryFor(table) {
+    const query = {
+      select() { return query; },
+      eq() { return query; },
+      then(resolve, reject) {
+        const data = table === 'user_records' ? clone(remoteRows) : clone(remotePhotos);
+        return Promise.resolve({ data, error: null }).then(resolve, reject);
+      }
+    };
+    return query;
+  }
+
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: uid } } }, error: null }) },
+    from(table) {
+      if (table === 'user_records' || table === 'user_photos') {
+        return {
+          select() { return queryFor(table); },
+          insert() { events.directRecordWrites++; throw new Error('Direct table writes must not be used by atomic sync.'); },
+          update() { events.directRecordWrites++; throw new Error('Direct table writes must not be used by atomic sync.'); },
+          delete() { events.directRecordWrites++; throw new Error('Direct table writes must not be used by atomic sync.'); }
+        };
+      }
+      throw new Error('Unexpected table: ' + table);
+    },
+    async rpc(name, args) {
+      events.rpcCalls.push({ name, args: clone(args) });
+      const beforeRows = clone(remoteRows);
+      const beforePhotos = clone(remotePhotos);
+      let operationCount = 0;
+      try {
+        for (const item of args.p_upserts) {
+          if (item.expected_revision == null) {
+            if (remoteRows.some(r => r.user_id === uid && r.collection === item.collection && r.record_id === item.record_id)) {
+              throw new Error('duplicate insert');
+            }
+            remoteRows.push({ user_id: uid, collection: item.collection, record_id: item.record_id, data: clone(item.data), revision: 1 });
+          } else {
+            const row = remoteRows.find(r => r.user_id === uid &&
+              r.collection === item.expected_collection && r.record_id === item.expected_record_id &&
+              r.revision === item.expected_revision);
+            if (!row) throw new Error('revision conflict');
+            row.collection = item.collection;
+            row.record_id = item.record_id;
+            row.data = clone(item.data);
+            row.revision++;
+          }
+          operationCount++;
+          if (failNextBatch && operationCount === 1) throw new Error('simulated failure after first SQL statement');
+        }
+        for (const item of args.p_deletes) {
+          const index = remoteRows.findIndex(r => r.user_id === uid &&
+            r.collection === item.expected_collection && r.record_id === item.expected_record_id &&
+            r.revision === item.expected_revision);
+          if (index < 0) throw new Error('delete revision conflict');
+          remoteRows.splice(index, 1);
+          operationCount++;
+          if (failNextBatch && operationCount === 1) throw new Error('simulated failure after first SQL statement');
+        }
+        for (const id of args.p_photo_tombstones) {
+          const stillReferenced = remoteRows.some(r => r.user_id === uid && r.collection === 'refuels' &&
+            Array.isArray(r.data.photos) && r.data.photos.includes('idb:' + id));
+          if (stillReferenced) throw new Error('photo still referenced');
+          const photo = remotePhotos.find(p => p.user_id === uid && p.photo_id === id);
+          if (photo) photo.deleted_at = '2026-12-14T10:00:00.000Z';
+        }
+        failNextBatch = false;
+        return { data: { inserted: args.p_upserts.filter(x => x.expected_revision == null).length,
+          updated: args.p_upserts.filter(x => x.expected_revision != null).length,
+          deleted: args.p_deletes.length, photo_tombstones: args.p_photo_tombstones.length }, error: null };
+      } catch (error) {
+        // Simulate PostgreSQL transaction rollback: all table changes are reverted.
+        remoteRows = beforeRows;
+        remotePhotos = beforePhotos;
+        failNextBatch = false;
+        return { data: null, error: { code: '40001', message: error.message } };
+      }
+    }
+  };
+
+  const context = {
+    window: {
+      YakitAuth: { getClient: async () => client },
+      YakitSettings: { createLocalBackup: async () => ({ warning: null }) },
+      YakitApp: {
+        getState: () => state,
+        normalizeState: value => value,
+        replaceState: next => { state = clone(next); return true; },
+        getAllPhotos: async () => localPhotos.slice(),
+        deletePhoto: async id => {
+          events.deletedLocalPhotos.push(id);
+          const index = localPhotos.findIndex(p => p.id === id);
+          if (index >= 0) localPhotos.splice(index, 1);
+        },
+        putPhoto: async () => {}
+      },
+      addEventListener() {}
+    },
+    document: { addEventListener() {} },
+    localStorage: {
+      getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+      setItem(key, value) {
+        if (key === 'oktanote-cloud-sync-baseline-v1:' + uid) events.baselineWrites++;
+        storage.set(key, value);
+      },
+      removeItem(key) { storage.delete(key); }
+    },
+    Blob,
+    Set, Map, Object, Array, String, Number, Boolean, Math, Date, JSON, Promise, Error,
+    console: { warn() {}, error() {}, log() {} }
+  };
+  runInNewContext(readFileSync(new URL('../sync.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
+  return {
+    context, events,
+    getState: () => state,
+    getRemoteRows: () => clone(remoteRows),
+    getRemotePhotos: () => clone(remotePhotos),
+    getLocalPhotos: () => localPhotos.slice(),
+    getStorage: key => storage.get(key)
+  };
+}
+
+export async function runSyncAtomicChecks() {
+  const checks = [];
+  const check = (name, passed) => checks.push({ name, passed: !!passed });
+  const harness = createSyncHarness();
+
+  let firstFailed = false;
+  try { await harness.context.window.YakitSync.syncNow(); }
+  catch (error) { firstFailed = /Atomik bulut kayıt işlemi başarısız/i.test(error.message); }
+
+  const firstRemote = harness.getRemoteRows();
+  const firstPhoto = harness.getRemotePhotos()[0];
+  const baselineKey = 'oktanote-cloud-sync-baseline-v1:user-1';
+  const photoBaselineKey = 'oktanote-cloud-sync-photo-baseline-v1:user-1';
+  check('sync uses one RPC batch rather than sequential user_records writes',
+    harness.events.rpcCalls.length === 1 &&
+    harness.events.rpcCalls[0].name === 'oktanote_apply_sync_batch' &&
+    harness.events.directRecordWrites === 0);
+  check('partial RPC failure leaves every cloud record unchanged',
+    firstFailed && firstRemote.length === 4 &&
+    firstRemote.find(r => r.collection === 'refuels').data.totalCost === 500 &&
+    firstRemote.some(r => r.collection === 'trips' && r.record_id === 't1') &&
+    !firstRemote.some(r => r.collection === 'expenses' && r.record_id === 'e1'));
+  check('failed RPC batch does not tombstone or locally delete the referenced photo',
+    firstPhoto.deleted_at === null &&
+    harness.getLocalPhotos().some(p => p.id === 'photo-deleted') &&
+    harness.events.deletedLocalPhotos.length === 0);
+  check('failed RPC batch does not advance either sync baseline',
+    JSON.parse(harness.getStorage(baselineKey))['refuels/r1'].totalCost === 500 &&
+    JSON.parse(harness.getStorage(photoBaselineKey))[0] === 'photo-deleted' &&
+    harness.events.baselineWrites === 0);
+  check('local merged records remain durable after a cloud batch failure for safe retry',
+    harness.getState().refuels[0].totalCost === 600 &&
+    harness.getState().trips.length === 0 &&
+    harness.getState().expenses.some(e => e.id === 'e1'));
+
+  const second = await harness.context.window.YakitSync.syncNow();
+  const finalRemote = harness.getRemoteRows();
+  const finalPhoto = harness.getRemotePhotos()[0];
+  const bundle = JSON.parse(harness.getStorage(baselineKey));
+  check('retry commits the complete remote record batch and verifies the cloud snapshot',
+    second.uploaded >= 3 &&
+    finalRemote.find(r => r.collection === 'refuels').data.totalCost === 600 &&
+    finalRemote.some(r => r.collection === 'expenses' && r.record_id === 'e1') &&
+    !finalRemote.some(r => r.collection === 'trips' && r.record_id === 't1'));
+  check('photo tombstone is included in the same atomic RPC and local cleanup follows success',
+    harness.events.rpcCalls[1].args.p_photo_tombstones.includes('photo-deleted') &&
+    !!finalPhoto.deleted_at &&
+    harness.events.deletedLocalPhotos.includes('photo-deleted') &&
+    harness.getLocalPhotos().length === 0);
+  check('record and photo baselines advance together in one combined local write',
+    bundle._format === 'oktanote-sync-baseline' &&
+    bundle.records['refuels/r1'].totalCost === 600 &&
+    bundle.photoIds.length === 0 &&
+    !harness.getStorage(photoBaselineKey) &&
+    harness.events.baselineWrites === 1);
+
+  const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
+  check('Supabase atomic RPC is SECURITY INVOKER and grants execution only to authenticated',
+    /security invoker/i.test(migration) &&
+    /grant execute on function public\.oktanote_apply_sync_batch\(jsonb, jsonb, jsonb\)\s+to authenticated/i.test(migration) &&
+    /revoke all on function public\.oktanote_apply_sync_batch[\s\S]*?from public, anon, authenticated, service_role/i.test(migration) &&
+    !/security definer/i.test(migration));
+  check('Supabase migration enforces revision checks, per-user write serialization and photo reference guards',
+    /revision\s*=\s*v_expected_revision/i.test(migration) &&
+    /pg_advisory_xact_lock/i.test(migration) &&
+    /still referenced by a cloud record/i.test(migration) &&
+    /oktanote_reject_tombstoned_photo_refs/i.test(migration));
+
+  return checks;
+}
