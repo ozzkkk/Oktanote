@@ -16,8 +16,7 @@
 
   function createStateCommit(adapters) {
     adapters = adapters || {};
-    var required = ['getState', 'setState', 'readPersisted', 'writePersisted',
-      'restorePersisted', 'validateState', 'persist'];
+    var required = ['getState', 'setState', 'readPersisted', 'restorePersisted', 'validateState', 'persist'];
     for (var i = 0; i < required.length; i++) {
       if (typeof adapters[required[i]] !== 'function') {
         throw new Error('StateCommit adapter eksik: ' + required[i]);
