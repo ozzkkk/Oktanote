@@ -77,6 +77,15 @@ function createSyncHarness() {
       const beforePhotos = clone(remotePhotos);
       let operationCount = 0;
       try {
+        for (const item of (args.p_photo_resurrections || [])) {
+          const photo = remotePhotos.find(p => p.user_id === uid && p.photo_id === item.photo_id);
+          if (!photo || !photo.deleted_at || !photo.metadata || photo.metadata.sha256 !== item.expected_sha256) {
+            throw new Error('photo resurrection hash conflict');
+          }
+          photo.deleted_at = null;
+          operationCount++;
+          if (failNextBatch && operationCount === 1) throw new Error('simulated failure after first SQL statement');
+        }
         for (const item of args.p_upserts) {
           if (item.expected_revision == null) {
             if (remoteRows.some(r => r.user_id === uid && r.collection === item.collection && r.record_id === item.record_id)) {
@@ -185,7 +194,7 @@ export async function runSyncAtomicChecks() {
   const photoBaselineKey = 'oktanote-cloud-sync-photo-baseline-v1:user-1';
   check('sync uses one RPC batch rather than sequential user_records writes',
     harness.events.rpcCalls.length === 1 &&
-    harness.events.rpcCalls[0].name === 'oktanote_apply_sync_batch' &&
+    harness.events.rpcCalls[0].name === 'oktanote_apply_sync_batch_v2' &&
     harness.events.directRecordWrites === 0);
   check('partial RPC failure leaves every cloud record unchanged',
     firstFailed && firstRemote.length === 4 &&
@@ -252,11 +261,19 @@ export async function runSyncAtomicChecks() {
     afterAmbiguousRetry.uploaded === 0);
 
   const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
+  const photoRestoreMigration = readFileSync(new URL('../supabase/migrations/20261214000200_verified_photo_resurrection.sql', import.meta.url), 'utf8');
   check('Supabase atomic RPC is SECURITY INVOKER and grants execution only to authenticated',
     /security invoker/i.test(migration) &&
     /grant execute on function public\.oktanote_apply_sync_batch\(jsonb, jsonb, jsonb\)\s+to authenticated/i.test(migration) &&
     /revoke all on function public\.oktanote_apply_sync_batch[\s\S]*?from public, anon, authenticated, service_role/i.test(migration) &&
     !/security definer/i.test(migration));
+  check('verified photo resurrection RPC is SECURITY INVOKER and authenticated-only',
+    /oktanote_apply_sync_batch_v2/.test(photoRestoreMigration) &&
+    /p_photo_resurrections jsonb/i.test(photoRestoreMigration) &&
+    /security invoker/i.test(photoRestoreMigration) &&
+    /grant execute on function public\.oktanote_apply_sync_batch_v2\(jsonb, jsonb, jsonb, jsonb\)\s+to authenticated/i.test(photoRestoreMigration) &&
+    /metadata->>'sha256'\s*=\s*v_expected_sha256/i.test(photoRestoreMigration) &&
+    /deleted_at\s*=\s*null/i.test(photoRestoreMigration));
   check('Supabase migration enforces revision checks, per-user write serialization and photo reference guards',
     /revision\s*=\s*v_expected_revision/i.test(migration) &&
     /pg_advisory_xact_lock/i.test(migration) &&

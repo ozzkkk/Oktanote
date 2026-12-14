@@ -250,7 +250,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and service worker cache generation are aligned', appVer === '12.9.32' && cacheVer === '12.9.32-atomic-photo-restore', appVer + ' / ' + cacheVer);
+ok('app version and service worker cache generation are aligned', appVer === '12.9.33' && cacheVer === '12.9.33-verified-photo-restore', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -261,7 +261,7 @@ ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
 ok('cloud sync is opt-in by default', /function enabled\(\)[^\n]*getItem\(ENABLED_KEY\) === 'true'/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
-ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch'"));
+ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
 ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
 ok('cloud sync checks for local edits during transfer', /latestLocalMap/.test(syncSource) && /Senkronizasyon sırasında cihazda yeni değişiklik/.test(syncSource));
 ok('cloud sync sends expected revisions for updates and SQL enforces them', /expected_revision: hasRevision \? Number\(remoteState\.revisions\[key\]\) : null/.test(syncSource) && /revision\s*=\s*v_expected_revision/i.test(readFileSync(join(root, 'supabase/migrations/20261214000100_atomic_sync_batch.sql'), 'utf8')));
@@ -269,15 +269,15 @@ ok('cloud sync sends expected revisions for deletes and SQL enforces them', /exp
 ok('cloud photos are SHA-256 checked before reuse', /async function sha256\(blob\)/.test(syncSource) && /remoteHash !== localHash/.test(syncSource));
 ok('photo deletion API removes a local IndexedDB photo', /deletePhoto: async \(id\) => \{ await idbDeletePhotos\(\[String\(id\)\]\)/.test(accountIndexSource));
 ok('photo sync stores record and photo baselines in one account-scoped bundle', /PHOTO_BASELINE_PREFIX/.test(syncSource) && /writeBaselineBundle\(user\.id, finalMap, photoStats\.photoIds\)/.test(syncSource));
-ok('photo sync stages tombstones from the previous photo baseline for the atomic RPC', /if \(previousIds\)/.test(syncSource) && /photoTombstones\.push\(missingId\)/.test(syncSource) && /p_photo_tombstones: photoStats\.photoTombstones/.test(syncSource));
+ok('photo sync stages tombstones and hash-verified resurrections for the atomic RPC', /photoTombstones\.push\(missingId\)/.test(syncSource) && /photoResurrections\.push\(/.test(syncSource) && /p_photo_resurrections: photoStats\.photoResurrections/.test(syncSource));
 ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.deleted_at \|\| !referencedPhotoIds\.has\(remoteId\) \|\| localIds\.has\(remoteId\)\) continue/.test(syncSource));
-ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
-ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
+ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
+ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version and service worker cache generation match the data safety release', appVer === '12.9.32' && cacheVer === '12.9.32-atomic-photo-restore');
+ok('app version and service worker cache generation match the data safety release', appVer === '12.9.33' && cacheVer === '12.9.33-verified-photo-restore');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
-ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch'"));
+ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
 ok('account UI exposes explicit cloud sync controls', /YakitSync\.renderPanel\(\)/.test(readFileSync(join(root, 'auth.js'), 'utf8')) && /YakitSync\.bindPanel/.test(readFileSync(join(root, 'auth.js'), 'utf8')));
 ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
 
@@ -323,8 +323,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.32', /var APP_VERSION = '12\.9\.32'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.32 atomic photo restore release', /const CACHE_VERSION = '12\.9\.32-atomic-photo-restore'/.test(sw));
+ok('app version is explicitly bumped to 12.9.33', /var APP_VERSION = '12\.9\.33'/.test(settings));
+ok('service worker cache generation is refreshed for 12.9.33 verified photo restore release', /const CACHE_VERSION = '12\.9\.33-verified-photo-restore'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));

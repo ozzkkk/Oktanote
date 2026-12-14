@@ -65,7 +65,7 @@ export async function runSyncPhotoReferenceChecks() {
 
   const restored = { updates: [], downloaded: [] };
   context.readPhotoBaseline = () => ['photo-a'];
-  context.sha256 = async blob => 'hash-' + blob.size;
+  context.sha256 = async blob => 'hash-' + await blob.text();
   context.window.YakitApp = {
     putPhoto: async (id, blob) => restored.downloaded.push({ id, size: blob.size }),
     deletePhoto: async () => {}
@@ -84,26 +84,35 @@ export async function runSyncPhotoReferenceChecks() {
     deleted.updates.length === 0 && deletedStats.photoIds.length === 0 &&
     deletedStats.photoTombstones.length === 1 && deletedStats.photoTombstones[0] === 'photo-a');
 
-  const conflict = { updates: [], downloaded: [] };
-  const remoteTombstone = [{ photo_id: 'photo-a', storage_path: 'user-1/photo-a', metadata: {}, deleted_at: '2026-12-13T00:00:00.000Z' }];
-  let danglingReferenceRejected = false;
-  try {
-    await api.syncPhotos(makeClient(remoteTombstone, conflict), { id: 'user-1' }, [], new Set(['photo-a']));
-  } catch (error) { danglingReferenceRejected = /bulutta silinmiş/i.test(error.message); }
-  check('cloud tombstone cannot silently leave a live record with a missing photo', danglingReferenceRejected);
+  const remoteTombstone = [{ photo_id: 'photo-a', storage_path: 'user-1/photo-a',
+    metadata: { sha256: 'hash-cloud-photo' }, deleted_at: '2026-12-13T00:00:00.000Z' }];
+  const restoredTombstone = { updates: [], downloaded: [], deleted: [] };
+  context.window.YakitApp.putPhoto = async (id, blob) => restoredTombstone.downloaded.push({ id, size: blob.size });
+  const restoredStats = await api.syncPhotos(
+    makeClient(remoteTombstone, restoredTombstone), { id: 'user-1' },
+    [{ id: 'photo-a', blob: new Blob(['cloud-photo'], { type: 'image/jpeg' }) }], new Set(['photo-a'])
+  );
+  check('a tombstoned photo is eligible for restoration only after local and cloud SHA-256 match',
+    restoredStats.photoResurrections.length === 1 &&
+    restoredStats.photoResurrections[0].photo_id === 'photo-a' &&
+    restoredStats.photoResurrections[0].expected_sha256 === 'hash-cloud-photo');
 
-  const localTombstoneConflict = { updates: [], downloaded: [], deleted: [] };
-  context.window.YakitApp.deletePhoto = async id => localTombstoneConflict.deleted.push(id);
-  let referencedTombstoneRejected = false;
+  const missingObject = { updates: [], downloaded: [], deleted: [] };
+  const tombstoneWithoutObject = [{ photo_id: 'photo-a', storage_path: 'missing/object',
+    metadata: { sha256: 'hash-cloud-photo' }, deleted_at: '2026-12-13T00:00:00.000Z' }];
+  let missingObjectRejected = false;
   try {
-    await api.syncPhotos(
-      makeClient(remoteTombstone, localTombstoneConflict),
-      { id: 'user-1' },
-      [{ id: 'photo-a', blob: new Blob(['local-photo'], { type: 'image/jpeg' }) }],
-      new Set(['photo-a'])
-    );
-  } catch (error) { referencedTombstoneRejected = /bulutta silinmiş/i.test(error.message); }
-  check('cloud tombstone does not silently delete a local photo still referenced by a record',
-    referencedTombstoneRejected && localTombstoneConflict.deleted.length === 0);
+    await api.syncPhotos(makeClient(tombstoneWithoutObject, missingObject), { id: 'user-1' },
+      [{ id: 'photo-a', blob: new Blob(['cloud-photo'], { type: 'image/jpeg' }) }], new Set(['photo-a']));
+  } catch (error) { missingObjectRejected = /bulut dosyası doğrulanamadı/i.test(error.message); }
+  check('a tombstone is not reversed when the actual storage object is missing', missingObjectRejected);
+
+  const mismatch = { updates: [], downloaded: [], deleted: [] };
+  let hashMismatchRejected = false;
+  try {
+    await api.syncPhotos(makeClient(remoteTombstone, mismatch), { id: 'user-1' },
+      [{ id: 'photo-a', blob: new Blob(['different-photo'], { type: 'image/jpeg' }) }], new Set(['photo-a']));
+  } catch (error) { hashMismatchRejected = /cihazdaki fotoğraf ile bulut dosyası farklı/i.test(error.message); }
+  check('a tombstone is not reversed when the local photo differs from the verified cloud object', hashMismatchRejected);
   return checks;
 }
