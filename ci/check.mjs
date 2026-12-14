@@ -260,7 +260,7 @@ ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf
 
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
 ok('cloud sync opt-in is bound to one authenticated account', /var OWNER_KEY = 'oktanote-cloud-sync-owner-v1'/.test(syncSource) && /function assertSyncOwner\(user\)/.test(syncSource) && /assertSyncOwner\(user\)/.test(syncSource) && /setEnabled\(true, ownerAuth\.user\.id\)/.test(syncSource));
-ok('cloud sync verifies account ownership before taking a safety backup or reading cloud records', syncSource.indexOf('assertSyncOwner(user)') < syncSource.indexOf("createLocalBackup('safety')") && syncSource.indexOf('assertSyncOwner(user)') < syncSource.indexOf("from('user_records').select"));
+ok('cloud sync verifies account ownership before taking a safety backup or reading cloud records', syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("createLocalBackup('safety')") && syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("from('user_records').select"));
 ok('cloud sync is opt-in by default', /function enabled\(\)[\s\S]*?getItem\(ENABLED_KEY\) === 'true'[\s\S]*?getItem\(OWNER_KEY\)/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
 ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
