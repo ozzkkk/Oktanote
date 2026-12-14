@@ -23,6 +23,7 @@ function fixture(options = {}) {
     validateState: value => value && Number.isInteger(value.count) && Array.isArray(value.items)
       ? { ok: true } : { ok: false, reason: 'fixture state invalid' },
     persist: () => {
+      if (options.partialWriteFailure) { raw = JSON.stringify(state); persistedCount++; return false; }
       if (options.persistFalse || failWrite) return false;
       raw = JSON.stringify(state);
       persistedCount++;
@@ -130,7 +131,7 @@ export function runStateCommitChecks() {
   check('async mutation is rejected and rolled back', !asyncResult.ok && asyncResult.rollbackOk &&
     asyncMutation.state.count === 1);
 
-  const rollbackFailure = fixture({ persistFalse: true });
+  const rollbackFailure = fixture({ partialWriteFailure: true });
   rollbackFailure.failRestore = true;
   rollbackFailure.api.commit(state => { state.count = 7; }, { onError: (_error, info) => {
     check('rollback failure is explicitly surfaced to caller', info.rollbackOk === false);
