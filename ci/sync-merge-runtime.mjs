@@ -21,7 +21,7 @@ export function runSyncMergeChecks() {
   runInNewContext(functions.join('\n') + '\nthis.planMerge = planMerge; this.stable = stable;', context, { timeout: 3000 });
   const planMerge = context.planMerge;
   const results = [];
-  const check = (name, passed) => results.push({ name, passed: !!passed });
+  const check = (name, passed) => results.push({ name: name + (passed ? '' : ' — ' + JSON.stringify(p)), passed: !!passed });
   const key = 'refuels/r1';
   const baseRecord = { id: 'r1', totalCost: 500, liters: 10 };
   const localEdit = { id: 'r1', totalCost: 600, liters: 10 };
