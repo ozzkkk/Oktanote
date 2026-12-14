@@ -260,7 +260,8 @@ export async function runSyncAtomicChecks() {
     reconciledBundle.records['expenses/e2'].amount === 300 &&
     afterAmbiguousRetry.uploaded === 0);
 
-  const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');\n  const photoRestoreMigration = readFileSync(new URL('../supabase/migrations/20261214000200_verified_photo_resurrection.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../supabase/migrations/20261214000100_atomic_sync_batch.sql', import.meta.url), 'utf8');
+  const photoRestoreMigration = readFileSync(new URL('../supabase/migrations/20261214000200_verified_photo_resurrection.sql', import.meta.url), 'utf8');
   check('Supabase atomic RPC is SECURITY INVOKER and grants execution only to authenticated',
     /security invoker/i.test(migration) &&
     /grant execute on function public\.oktanote_apply_sync_batch\(jsonb, jsonb, jsonb\)\s+to authenticated/i.test(migration) &&
