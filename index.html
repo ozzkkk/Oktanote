@@ -2419,26 +2419,48 @@
     function deleteRefuelRecord(id) {
         if (!confirm('Bu dolum kaydı silinecek. Emin misiniz?')) return;
         openTimelineMenuId = null;
-        const removed = state.refuels.find(r => r.id === id);
-        // Kayda bağlı IndexedDB fotoğraflarını da temizle
-        if (removed) {
-            const photoIds = collectIdbPhotoIds([removed]);
-            photoIds.forEach(revokePhotoUrl);
-            idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
-        }
-        state.refuels = state.refuels.filter(r => r.id !== id);
-        
-        // Araç güncel kilometresini kalan kayıtlara göre senkronize et
-        const vehicle = getActiveVehicle();
-        const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
-        if (vRefuels.length > 0) {
-            const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
-            vehicle.odometer = maxOdo;
-        }
 
-        saveState();
-        renderAll();
-        showToast('Kayıt silindi');
+        const commitResult = stateCommit.commit(draft => {
+            const removed = draft.refuels.find(r => r.id === id);
+            draft.refuels = draft.refuels.filter(r => r.id !== id);
+
+            // Araç güncel kilometresini kalan kayıtlara göre senkronize et.
+            const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
+            if (vehicle) {
+                const vRefuels = draft.refuels.filter(r => r.vehicleId === vehicle.id);
+                if (vRefuels.length > 0) {
+                    const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
+                    vehicle.odometer = maxOdo;
+                }
+            }
+        }, {
+            afterCommit: (_committed, previous) => {
+                // Fotoğraflar ancak dolum kaydının silinmesi kalıcı olarak
+                // doğrulandıktan sonra temizlenir.
+                const removed = previous.refuels.find(r => r.id === id);
+                const photoIds = removed ? collectIdbPhotoIds([removed]) : [];
+                if (photoIds.length) {
+                    photoIds.forEach(revokePhotoUrl);
+                    idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));
+                }
+                renderAll();
+                showToast('Kayıt silindi');
+            },
+            onError: (error, info) => {
+                if (info && info.rollbackOk === false) {
+                    console.error('Dolum silme işleminde geri alma doğrulanamadı.', error);
+                }
+            }
+        });
+
+        if (!commitResult.ok) {
+            const error = commitResult.error || new Error('Dolum kaydı silinemedi.');
+            const message = commitResult.rollbackOk === false
+                ? 'Kayıt silinemedi. Önceki verinin geri yüklenmesi doğrulanamadı; veri güvenliği kilidi etkinleştirildi.'
+                : 'Kayıt silinemedi: ' + (error.message || String(error));
+            console.error('Dolum silme hatası:', error);
+            showToast(message);
+        }
     }
 
     function openEditRefuelModal(id) {
