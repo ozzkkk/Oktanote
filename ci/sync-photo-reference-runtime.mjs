@@ -98,6 +98,7 @@ export async function runSyncPhotoReferenceChecks() {
     restoredStats.photoResurrections[0].expected_sha256 === 'hash-cloud-photo');
 
   const cloudOnlyRestore = { updates: [], downloaded: [], deleted: [] };
+  context.window.YakitApp.putPhoto = async (id, blob) => cloudOnlyRestore.downloaded.push({ id, size: blob.size });
   const cloudOnlyStats = await api.syncPhotos(
     makeClient(remoteTombstone, cloudOnlyRestore), { id: 'user-1' }, [], new Set(['photo-a'])
   );
