@@ -944,4 +944,8 @@ for (const result of runCsvCommitChecks()) ok(result.name, result.passed);
 const { runGpsCommitChecks } = await import('./gps-commit-runtime.mjs');
 for (const result of runGpsCommitChecks()) ok(result.name, result.passed);
 
+// Exercise migration of legacy base64 photos into IndexedDB without risking the original references.
+const { runPhotoMigrationCommitChecks } = await import('./photo-migration-commit-runtime.mjs');
+for (const result of await runPhotoMigrationCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
