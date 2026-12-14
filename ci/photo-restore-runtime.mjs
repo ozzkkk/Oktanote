@@ -83,17 +83,40 @@ export async function runPhotoRestoreRuntimeChecks() {
     String,
     Date,
     console,
-    setTimeout
-  };
+    setTimeout,
+    currentRefuelPhotos: ['idb:pmxlu50rncwc94b'],
+    showToast: message => { context.toast = message; },
+    document: {
+      body: { appendChild(element) { element.parentElement = this; } },
+      getElementById(id) { return id === 'refuel-photo-viewer' ? context.viewer : id === 'refuel-photo-viewer-image' ? context.viewerImage : null; }
+    },
+    viewer: {
+      id: 'refuel-photo-viewer',
+      parentElement: { id: 'app-root' },
+      style: {},
+      attributes: {},
+      classes: new Set(['hidden']),
+      classList: {
+        remove(name) { context.viewer.classes.delete(name); },
+        add(name) { context.viewer.classes.add(name); }
+      },
+      setAttribute(name, value) { context.viewer.attributes[name] = value; }
+    },
+    viewerImage: {
+      src: '',
+      removeAttribute(name) { if (name === 'src') this.src = ''; }
+    }
 
   const functions = [
     extractFunction(source, 'async function idbPutPhoto('),
     extractFunction(source, 'async function idbGetPhoto('),
     extractFunction(source, 'async function idbClearPhotos('),
     extractFunction(source, 'async function resolvePhotoUrl('),
+    extractFunction(source, 'async function openRefuelPhoto('),
+    extractFunction(source, 'function closeRefuelPhotoViewer('),
     extractMethod(source, 'replaceAllPhotos: async (records) => {')
   ];
-  runInNewContext(functions.join('\n') + '\nthis.photoApi = { idbPutPhoto, idbGetPhoto, idbClearPhotos, resolvePhotoUrl, replaceAllPhotos };', context, { timeout: 3000 });
+  runInNewContext(functions.join('\n') + '\nthis.photoApi = { idbPutPhoto, idbGetPhoto, idbClearPhotos, resolvePhotoUrl, openRefuelPhoto, closeRefuelPhotoViewer, replaceAllPhotos };', context, { timeout: 3000 });
   const api = context.photoApi;
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
@@ -108,6 +131,18 @@ export async function runPhotoRestoreRuntimeChecks() {
   check('photo reference resolves to a blob URL after restore', typeof url === 'string' && url.startsWith('blob:'));
   check('resolved URL is created from the restored JPEG blob',
     created.length === 1 && created[0].blob.type === 'image/jpeg' && created[0].blob.size === original.size);
+
+  await api.openRefuelPhoto(0);
+  check('restored photo thumbnail click opens the full-screen viewer', 
+    context.viewerImage.src === url && !context.viewer.classes.has('hidden') &&
+    context.viewer.attributes['aria-hidden'] === 'false');
+  check('photo viewer is moved above app modal stacking contexts',
+    context.viewer.parentElement === context.document.body &&
+    context.viewer.style.position === 'fixed' && context.viewer.style.zIndex === '2147483647');
+  api.closeRefuelPhotoViewer({ target: context.viewer });
+  check('photo viewer close clears the image and hides the viewer',
+    context.viewerImage.src === '' && context.viewer.classes.has('hidden') &&
+    context.viewer.attributes['aria-hidden'] === 'true');
 
   const cachedUrl = await api.resolvePhotoUrl('idb:pmxlu50rncwc94b');
   check('repeated photo resolution reuses the cached object URL', cachedUrl === url && created.length === 1);
