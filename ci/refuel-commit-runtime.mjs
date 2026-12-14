@@ -91,7 +91,7 @@ function createRefuelHarness(options = {}) {
 
 export function runRefuelCommitChecks() {
   const checks = [];
-  const check = (name, passed) => checks.push({ name, passed: !!passed });
+  const check = (name, passed, detail = '') => checks.push({ name: name + (!passed && detail ? ' — ' + detail : ''), passed: !!passed });
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const productionFunction = extractFunction(html, '    function saveRefuel() {', '    function calculateTrip() {');
 
@@ -100,12 +100,12 @@ export function runRefuelCommitChecks() {
   add.context.saveRefuel();
   check('production saveRefuel creates a new record through the shared commit helper',
     add.context.state.refuels.length === 1 && add.context.state.refuels[0].id.startsWith('r') &&
-    JSON.parse(add.context.stateRaw()).refuels.length === 1);
+    JSON.parse(add.context.stateRaw()).refuels.length === 1, JSON.stringify({ diagnostics: add.events.diagnostics, toasts: add.events.toasts, state: add.context.state }));
   check('new refuel updates vehicle odometer and tank capacity in the same commit',
-    add.context.state.vehicles[0].odometer === 1100 && add.context.state.vehicles[0].tankCapacity === 55);
+    add.context.state.vehicles[0].odometer === 1100 && add.context.state.vehicles[0].tankCapacity === 55, JSON.stringify({ diagnostics: add.events.diagnostics, state: add.context.state }));
   check('successful refuel commit closes modal, renders and shows success once',
     add.events.closed === 1 && add.events.rendered === 1 &&
-    add.events.toasts.filter(x => x === 'Yeni yakıt dolumu eklendi').length === 1);
+    add.events.toasts.filter(x => x === 'Yeni yakıt dolumu eklendi').length === 1, JSON.stringify({ diagnostics: add.events.diagnostics, toasts: add.events.toasts }));
 
   const editState = {
     activeVehicleId: 'v1',
