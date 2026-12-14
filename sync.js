@@ -320,15 +320,38 @@
     // Every photo still referenced by the merged records must exist locally or in
     // active cloud storage. Missing local IndexedDB data is restored from cloud;
     // it is never interpreted as an intentional delete.
-    referencedPhotoIds.forEach(function (id) {
-      var remotePhoto = remoteById[id];
+    var photoResurrections = [];
+    var resurrectionIds = new Set();
+    for (var refId of referencedPhotoIds) {
+      var remotePhoto = remoteById[refId];
       if (remotePhoto && remotePhoto.deleted_at) {
-        throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + '). Kayıt değiştirilmedi; fotoğraf bağlantısını güvenli biçimde düzeltin.');
+        // A tombstone may be reversed only when the actual cloud object still
+        // exists and its SHA-256 matches both the cloud metadata and local copy.
+        var tombstoneFile = await client.storage.from(BUCKET).download(remotePhoto.storage_path);
+        if (tombstoneFile.error || !tombstoneFile.data || !tombstoneFile.data.size) {
+          throw new Error('Silinmiş işaretli fotoğrafın bulut dosyası doğrulanamadı (' + refId + '). Hiçbir kayıt değiştirilmedi.');
+        }
+        var cloudHash = await sha256(tombstoneFile.data);
+        var storedHash = remotePhoto.metadata && remotePhoto.metadata.sha256;
+        if (!storedHash || storedHash !== cloudHash) {
+          throw new Error('Silinmiş işaretli fotoğrafın bulut bütünlük özeti eşleşmiyor (' + refId + '). Hiçbir kayıt değiştirilmedi.');
+        }
+        if (localById[refId]) {
+          var localTombstoneHash = await sha256(localById[refId].blob);
+          if (localTombstoneHash !== cloudHash) {
+            throw new Error('Cihazdaki fotoğraf ile bulut dosyası farklı (' + refId + '). Fotoğraf veya kayıt değiştirilmedi.');
+          }
+        } else {
+          await window.YakitApp.putPhoto(refId, tombstoneFile.data);
+          localById[refId] = { id: refId, blob: tombstoneFile.data };
+        }
+        photoResurrections.push({ photo_id: refId, expected_sha256: cloudHash });
+        resurrectionIds.add(refId);
       }
-      if (!localById[id] && !remotePhoto) {
-        throw new Error('Kayıtlara bağlı fotoğraf bulunamadı (' + id + '). Bulut kaydı değiştirilmedi; yedek ve fotoğraf deposunu kontrol edin.');
+      if (!localById[refId] && !remotePhoto) {
+        throw new Error('Kayıtlara bağlı fotoğraf bulunamadı (' + refId + '). Bulut kaydı değiştirilmedi; yedek ve fotoğraf deposunu kontrol edin.');
       }
-    });
+    }
 
     // Deletion is only planned here. The tombstone is written in the same database
     // transaction as record upserts/deletes, so a failed record batch cannot hide a
@@ -546,7 +569,7 @@
         };
       });
 
-      var hasBatchChanges = batchUpserts.length || batchDeletes.length || photoStats.photoTombstones.length;
+      var hasBatchChanges = batchUpserts.length || batchDeletes.length || photoStats.photoTombstones.length || photoStats.photoResurrections.length;
       if (hasBatchChanges) {
         var batchResult = await client.rpc('oktanote_apply_sync_batch', {
           p_upserts: batchUpserts,
@@ -557,8 +580,8 @@
           var rpcError = batchResult.error;
           var rpcMessage = rpcError && rpcError.message ? rpcError.message : String(rpcError);
           if ((rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883')) ||
-              /oktanote_apply_sync_batch|function.*not found|schema cache/i.test(rpcMessage)) {
-            throw new Error('Atomik bulut senkronizasyonu için Supabase üzerinde 20261214000100_atomic_sync_batch.sql migration dosyası uygulanmalı. Hiçbir kayıt batch’i uygulanmadı.');
+              /oktanote_apply_sync_batch_v2|function.*not found|schema cache/i.test(rpcMessage)) {
+            throw new Error('Atomik bulut senkronizasyonu için Supabase üzerinde 20261214000200_verified_photo_resurrection.sql migration dosyası uygulanmalı. Hiçbir kayıt batch’i uygulanmadı.');
           }
           throw new Error('Atomik bulut kayıt işlemi başarısız oldu; batch geri alındı: ' + rpcMessage);
         }
