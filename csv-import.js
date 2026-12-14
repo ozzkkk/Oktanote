@@ -160,46 +160,77 @@
     return { ok: true, rec: { date: date, time: time, odometer: isFinite(odo) ? odo : 0, liters: liters, pricePerLiter: price, totalCost: total, station: cell('station') || '', fuelType: cell('fuel') || '', note: cell('note') || 'CSV içe aktarma', fullTank: true, photos: [] } };
   }
   function doImport() {
-    var s = st(); if (!s || !parsed) return;
+    var current = st(); if (!current || !parsed) return;
     var vid = document.getElementById('csv-vehicle').value;
-    var m = mapping(); var added = 0, skipped = 0;
-    var originalRefuels = s.refuels.slice();
-    var originalExpenses = s.expenses.slice();
-    var targetVehicle = s.vehicles.find(function (v) { return v.id === vid; });
-    var originalOdometer = targetVehicle ? targetVehicle.odometer : null;
-    parsed.rows.forEach(function (row, i) {
-      var v = validateRow(row, m); if (!v.ok) { skipped++; return; }
-      var r = v.rec;
-      if (kind === 'refuel') {
-        var dup = s.refuels.some(function (x) {
-          var sameSource = r.importSourceGuid && x.importSourceGuid === r.importSourceGuid;
-          var sameDetails = x.vehicleId === vid && x.date === r.date && (x.time || '') === (r.time || '') &&
-            Number(x.odometer) === Number(r.odometer) && Math.abs(Number(x.liters) - r.liters) < 0.001 &&
-            Math.abs(Number(x.totalCost) - r.totalCost) < 0.02;
-          return sameSource || sameDetails;
-        });
-        if (dup) { skipped++; return; }
-        s.refuels.push(Object.assign({ id: window.YakitDataSafety.createId('csv', s.refuels), vehicleId: vid }, r));
-      } else {
-        s.expenses.push(Object.assign({ id: window.YakitDataSafety.createId('csvE', s.expenses), vehicleId: vid }, r));
-      }
-      added++;
-    });
-    if (kind === 'refuel' && added) {
-      var target = s.vehicles.find(function (v) { return v.id === vid; });
-      if (target) target.odometer = Math.max(Number(target.odometer) || 0, ...s.refuels.filter(function (x) { return x.vehicleId === vid; }).map(function (x) { return Number(x.odometer) || 0; }));
-      s.refuels.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.odometer) - Number(a.odometer)); });
-    }
-    if (!save()) {
-      s.refuels = originalRefuels;
-      s.expenses = originalExpenses;
-      if (targetVehicle) targetVehicle.odometer = originalOdometer;
-      toast('Kayıtlar cihazda saklanamadı; içe aktarma geri alındı.');
+    var m = mapping();
+    var added = 0, skipped = 0;
+
+    if (!parsed.rows.length) {
+      OktanoteUI.close('csv-modal');
+      toast('İçe aktarılacak kayıt bulunamadı');
       return;
     }
-    if (window.renderAll) renderAll();
-    OktanoteUI.close('csv-modal');
-    toast(added + ' kayıt içe aktarıldı' + (skipped ? ', ' + skipped + ' atlandı' : ''));
+
+    var result = window.YakitApp.commitState(function (draft) {
+      if (!Array.isArray(draft.refuels)) draft.refuels = [];
+      if (!Array.isArray(draft.expenses)) draft.expenses = [];
+      var targetVehicle = draft.vehicles.find(function (v) { return v.id === vid; });
+      if (!targetVehicle) throw new Error('CSV için seçilen araç bulunamadı.');
+
+      parsed.rows.forEach(function (row) {
+        var validated = validateRow(row, m);
+        if (!validated.ok) { skipped++; return; }
+        var record = validated.rec;
+        if (kind === 'refuel') {
+          var duplicate = draft.refuels.some(function (existing) {
+            var sameSource = record.importSourceGuid && existing.importSourceGuid === record.importSourceGuid;
+            var sameDetails = existing.vehicleId === vid && existing.date === record.date &&
+              (existing.time || '') === (record.time || '') &&
+              Number(existing.odometer) === Number(record.odometer) &&
+              Math.abs(Number(existing.liters) - record.liters) < 0.001 &&
+              Math.abs(Number(existing.totalCost) - record.totalCost) < 0.02;
+            return sameSource || sameDetails;
+          });
+          if (duplicate) { skipped++; return; }
+          draft.refuels.push(Object.assign({
+            id: window.YakitDataSafety.createId('csv', draft.refuels),
+            vehicleId: vid
+          }, record));
+        } else {
+          draft.expenses.push(Object.assign({
+            id: window.YakitDataSafety.createId('csvE', draft.expenses),
+            vehicleId: vid
+          }, record));
+        }
+        added++;
+      });
+
+      if (kind === 'refuel' && added) {
+        targetVehicle.odometer = Math.max(
+          Number(targetVehicle.odometer) || 0,
+          ...draft.refuels.filter(function (x) { return x.vehicleId === vid; })
+            .map(function (x) { return Number(x.odometer) || 0; })
+        );
+        draft.refuels.sort(function (a, b) {
+          return String(b.date || '').localeCompare(String(a.date || '')) ||
+            (Number(b.odometer) - Number(a.odometer));
+        });
+      }
+    }, {
+      afterCommit: function () {
+        if (window.renderAll) renderAll();
+        OktanoteUI.close('csv-modal');
+        toast(added + ' kayıt içe aktarıldı' + (skipped ? ', ' + skipped + ' atlandı' : ''));
+      }
+    });
+
+    if (!result.ok) {
+      toast(result.rollbackOk === false
+        ? 'İçe aktarma başarısız oldu. Önceki verinin geri yüklenmesi doğrulanamadı; veri güvenliği kilidi etkinleştirildi.'
+        : 'Kayıtlar cihazda saklanamadı; içe aktarma geri alındı. ' +
+          (result.error && result.error.message ? result.error.message : ''));
+      return;
+    }
   }
   window.YakitCSV = { open: open, parseCSV: parseCSV, num: num, dateKey: dateKey };
 })();
