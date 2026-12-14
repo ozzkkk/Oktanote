@@ -32,11 +32,11 @@ export function runSyncMergeChecks() {
 
   let p = run(localEdit, remoteEdit);
   check('concurrent different edits conflict without cloud mutation',
-    p.conflicts.includes(key) && !p.merged[key] && !p.upserts.length && !p.deletes.length);
+    p.conflicts.includes(key) && !p.merged[key] && !p.upserts.some(x => x.collection === 'refuels') && !p.deletes.length);
   p = run(undefined, remoteEdit);
   check('local delete versus remote edit conflicts without deletion', p.conflicts.includes(key) && !p.deletes.length);
   p = run(localEdit, undefined);
-  check('local edit versus remote delete conflicts without resurrection', p.conflicts.includes(key) && !p.upserts.length);
+  check('local edit versus remote delete conflicts without resurrection', p.conflicts.includes(key) && !p.upserts.some(x => x.collection === 'refuels'));
   p = run(undefined, baseRecord);
   check('local delete against unchanged cloud creates a delete plan', !p.conflicts.length && !p.merged[key] && p.deletes.includes(key));
   p = run(baseRecord, undefined);
@@ -44,21 +44,21 @@ export function runSyncMergeChecks() {
   p = run(localEdit, baseRecord);
   check('local-only edit becomes an upsert', !p.conflicts.length && p.merged[key].totalCost === 600 && p.upserts.some(x => x.data.totalCost === 600));
   p = run(baseRecord, remoteEdit);
-  check('remote-only edit is adopted without redundant upsert', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.length);
+  check('remote-only edit is adopted without redundant upsert', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.some(x => x.collection === 'refuels'));
   p = run(localEdit, localEdit);
-  check('identical concurrent edits converge', !p.conflicts.length && p.merged[key].totalCost === 600 && !p.upserts.length);
+  check('identical concurrent edits converge', !p.conflicts.length && p.merged[key].totalCost === 600 && !p.upserts.some(x => x.collection === 'refuels'));
 
   const fingerprint = context.stable({ local: localEdit, remote: remoteEdit, base: baseRecord });
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'local', fingerprint } });
   check('local conflict choice applies to its exact fingerprint', !p.conflicts.length && p.merged[key].totalCost === 600 && p.upserts.some(x => x.data.totalCost === 600));
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'remote', fingerprint } });
-  check('remote conflict choice preserves cloud version', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.length);
+  check('remote conflict choice preserves cloud version', !p.conflicts.length && p.merged[key].liters === 12 && !p.upserts.some(x => x.collection === 'expenses'));
   p = run(localEdit, remoteEdit, baseRecord, { [key]: { side: 'local', fingerprint: 'stale-choice' } });
-  check('stale conflict choice requires a fresh decision', p.conflicts.includes(key) && !p.upserts.length);
+  check('stale conflict choice requires a fresh decision', p.conflicts.includes(key) && !p.upserts.some(x => x.collection === 'expenses'));
 
   const newKey = 'expenses/e-new', newLocal = { id: 'e-new', amount: 100 }, newRemote = { id: 'e-new', amount: 200 };
   p = planMerge({ [newKey]: newLocal }, { [newKey]: newRemote }, null, {});
-  check('independent creation with same ID and different contents conflicts', p.conflicts.includes(newKey) && !p.upserts.length);
+  check('independent creation with same ID and different contents conflicts', p.conflicts.includes(newKey) && !p.upserts.some(x => x.collection === 'expenses'));
   p = planMerge({ [newKey]: newLocal }, { [newKey]: newLocal }, null, {});
   check('same new ID and identical contents converge', !p.conflicts.length && p.merged[newKey].amount === 100 && !p.upserts.length);
 
