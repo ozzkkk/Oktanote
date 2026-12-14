@@ -3127,7 +3127,8 @@
                         removedPhotoIds = old.photos.filter(p => isIdbRef(p) && !kept.has(p)).map(refToId);
                     }
                     const idx = draft.refuels.findIndex(r => r.id === editId);
-                    if (idx !== -1) draft.refuels[idx] = { ...draft.refuels[idx], ...recordData };
+                    if (idx === -1) throw new Error('Düzenlenecek dolum kaydı artık bulunamıyor.');
+                    draft.refuels[idx] = { ...draft.refuels[idx], ...recordData };
                 } else {
                     draft.refuels.push({
                         id: window.YakitDataSafety.createId('r', draft.refuels),
