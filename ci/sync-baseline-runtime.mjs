@@ -15,13 +15,15 @@ function extractFunction(source, signature) {
 
 export function runSyncBaselineChecks() {
   const source = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
-  const names = ['baselineKey', 'photoBaselineKey', 'readBaseline', 'readPhotoBaseline', 'writeBaselineBundle'];
+  const names = ['enabled', 'setEnabled', 'assertSyncOwner', 'baselineKey', 'photoBaselineKey', 'readBaseline', 'readPhotoBaseline', 'writeBaselineBundle'];
   const functions = names.map(name => extractFunction(source, 'function ' + name + '('));
   const store = new Map();
   let failWrite = false;
   let writes = 0;
   const context = {
     Object, Array, Set, Date, JSON, Error,
+    ENABLED_KEY: 'oktanote-cloud-sync-enabled-v1',
+    OWNER_KEY: 'oktanote-cloud-sync-owner-v1',
     BASELINE_PREFIX: 'oktanote-cloud-sync-baseline-v1:',
     PHOTO_BASELINE_PREFIX: 'oktanote-cloud-sync-photo-baseline-v1:',
     localStorage: {
@@ -34,7 +36,7 @@ export function runSyncBaselineChecks() {
       removeItem(key) { store.delete(key); }
     }
   };
-  runInNewContext(functions.join('\n') + '\nthis.api = { baselineKey, photoBaselineKey, readBaseline, readPhotoBaseline, writeBaselineBundle };', context, { timeout: 3000 });
+  runInNewContext(functions.join('\n') + '\nthis.api = { enabled, setEnabled, assertSyncOwner, baselineKey, photoBaselineKey, readBaseline, readPhotoBaseline, writeBaselineBundle };', context, { timeout: 3000 });
   const api = context.api;
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
@@ -79,6 +81,32 @@ export function runSyncBaselineChecks() {
   check('legacy app-state baseline key migrates in memory without losing budget data',
     api.readBaseline('legacy')['app_state/__app_state__'].budgets.v1 === 100 &&
     !Object.prototype.hasOwnProperty.call(api.readBaseline('legacy'), 'budgets/__app_state__'));
+
+
+  store.set('oktanote-cloud-sync-enabled-v1', 'true');
+  check('legacy device-wide sync preference without an account owner is not treated as enabled',
+    api.enabled() === false);
+  let legacyOwnerRejected = false;
+  try { api.assertSyncOwner({ id: 'user-a' }); }
+  catch (error) { legacyOwnerRejected = /eski senkronizasyon tercihi bir hesaba bağlı değil/i.test(error.message); }
+  check('legacy sync preference cannot start a cloud transfer until explicit account opt-in',
+    legacyOwnerRejected && api.enabled() === false);
+
+  api.setEnabled(true, 'user-a');
+  check('enabling sync binds the opt-in to the authenticated account',
+    api.enabled() === true && store.get('oktanote-cloud-sync-owner-v1') === 'user-a');
+  check('the same account can continue its existing automatic sync preference',
+    api.assertSyncOwner({ id: 'user-a' }) === true && api.enabled() === true);
+  let crossAccountRejected = false;
+  try { api.assertSyncOwner({ id: 'user-b' }); }
+  catch (error) { crossAccountRejected = /başka bir hesap için etkinleştirilmişti/i.test(error.message); }
+  check('switching accounts disables sync before any data transfer',
+    crossAccountRejected && api.enabled() === false &&
+    store.get('oktanote-cloud-sync-enabled-v1') === 'false' &&
+    !store.has('oktanote-cloud-sync-owner-v1'));
+  api.setEnabled(true, 'user-b');
+  check('a different account requires and can complete a separate explicit opt-in',
+    api.enabled() === true && store.get('oktanote-cloud-sync-owner-v1') === 'user-b');
 
   return checks;
 }
