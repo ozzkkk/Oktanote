@@ -1659,6 +1659,16 @@
       const worker = await ensureWorker();
       const pre = (window.YakitOCR && window.YakitOCR.preprocessImage) || preprocessImage;
       const passes = [];
+      let mergedCount = -1;
+      let mergedCache;
+      function currentMerge() {
+        // Geçiş eklenmedikçe aynı sonuçları tekrar birleştirme.
+        if (mergedCount !== passes.length) {
+          mergedCache = passes.length > 1 ? mergeResults(passes) : passes[0];
+          mergedCount = passes.length;
+        }
+        return mergedCache;
+      }
 
       // --- 1. geçiş ---
       setProgress('Görüntü iyileştiriliyor', 5);
@@ -1700,7 +1710,7 @@
       }
 
       // --- 3. geçiş: karanlık / gölgeli / eğri fişler için yerel eşikleme ---
-      let mergedSoFar = passes.length > 1 ? mergeResults(passes) : p1;
+      const mergedSoFar = currentMerge();
       const weak = !mergedSoFar.consistent || mergedSoFar.foundCount < 5 ||
         ['liters', 'price', 'total', 'date'].some(k => !mergedSoFar.fields[k]) ||
         needsNumericConfidencePass(mergedSoFar);
@@ -1719,7 +1729,7 @@
       }
 
       // --- 4. geçiş: hâlâ litre/fiyat eksikse parlak fiş bölgesini kırpıp oku ---
-      let m2 = passes.length > 1 ? mergeResults(passes) : p1;
+      const m2 = currentMerge();
       const stillWeak = !m2.fields.liters || !m2.fields.price || !m2.consistent;
       if ((stillWeak || o.passes === 4) && passes.length < 4) {
         setProgress('Fiş bölgesi kırpılarak okunuyor', 86);
@@ -1736,7 +1746,7 @@
       }
 
       // --- 5. geçiş: hâlâ zayıfsa CLAHE + deskew (agresif ön işleme) ---
-      let m3 = passes.length > 1 ? mergeResults(passes) : p1;
+      const m3 = currentMerge();
       // 4 geçişte hiçbir alan bulunamadıysa (fiş olmayan fotoğraf) 5. geçiş zaman kaybıdır.
       const weak5 = m3.foundCount > 0 && (!m3.fields.liters || !m3.fields.price || !m3.consistent);
       if ((weak5 || o.passes === 5) && passes.length < 5) {
@@ -1754,7 +1764,7 @@
       }
 
       setProgress('Sonuçlar birleştiriliyor', 92);
-      const merged = passes.length > 1 ? mergeResults(passes) : p1;
+      const merged = currentMerge();
       reconcileNumeric(merged.fields);
       attachFieldConfidence(merged.fields, merged.passes || passes.length);
       applyPrintedTotalEvidence(merged);

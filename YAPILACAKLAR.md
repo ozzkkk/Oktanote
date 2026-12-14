@@ -63,15 +63,15 @@
 
 ## 6. 🧹 Silinmesi / temizlenmesi gerekenler
 
-- [ ] **6.1 `ci/check.mjs:639` — `process.exit()` dosyanın ortasında.** 645 satırlık dosyada çıkışın **altında kalan 2 test hiç çalışmıyor** (`reset uses stable shared empty vehicle ID`, `reset preserves cloud sync baselines…`) → sahte yeşil CI. Çıkışı en sona taşı; `node ci/check.mjs` ile 234 test çalıştığını doğrula.
-- [ ] **6.2 `ocr.js:1703-1739` — `mergedSoFar`/`m2`/`m3` her seferinde `mergeResults(passes)` yeniden hesaplıyor** ama sonuçlar tekrar kullanılmıyor → 3 israf çağrı (binlerce satır metin üzerinde). Tek hesapla yeniden kullan.
-- [ ] **6.3 `serve.py:32`** — hâlâ `Yakıt Takip v7` yazıyor → `Oktanote`.
-- [ ] **6.4 Eski depo adı her yerde:** `README.md:112`, `KURULUM.txt:53,69`, `legal.js:17` → `ozzkkk/OktaNote-v11.4.1`; gerçek depo `ozzkkk/Oktanote`.
-- [ ] **6.5 `README.md` sürüm yığını + yanlış durum:** 20 üst üste sürüm başlığı (v11.4→v12.1), başlık 12.1.0 ama uygulama **12.9.28**; `:116` "v11.5 henüz test aşamasındadır" artık yanlış. Sadeleştir, geçmişi `CHANGELOG.md`'ye taşı.
-- [ ] **6.6 `KURULUM.txt`** v12.0.1'de başlıyor, `:67` "v11.5 henüz test aşamasında" diyor — güncelle/sil.
+- [x] **6.1 `ci/check.mjs:639` — `process.exit()` dosyanın ortasında.** 645 satırlık dosyada çıkışın **altında kalan 2 test hiç çalışmıyor** (`reset uses stable shared empty vehicle ID`, `reset preserves cloud sync baselines…`) → sahte yeşil CI. Çıkışı en sona taşı; `node ci/check.mjs` ile 234 test çalıştığını doğrula.
+- [x] **6.2 `ocr.js:1703-1739` — `mergedSoFar`/`m2`/`m3` her seferinde `mergeResults(passes)` yeniden hesaplıyor** ama sonuçlar tekrar kullanılmıyor → 3 israf çağrı (binlerce satır metin üzerinde). Geçiş sayısı değişmediği sürece birleştirilmiş sonuç yeniden kullanılıyor; yeni geçiş gelirse yeniden hesaplanıyor.
+- [x] **6.3 `serve.py:32`** — hâlâ `Yakıt Takip v7` yazıyor → `Oktanote`.
+- [x] **6.4 Eski depo adı her yerde:** `README.md:112`, `KURULUM.txt:53,69`, `legal.js:17` → `ozzkkk/OktaNote-v11.4.1`; gerçek depo `ozzkkk/Oktanote`.
+- [x] **6.5 `README.md` sürüm yığını + yanlış durum:** 20 üst üste sürüm başlığı (v11.4→v12.1), başlık 12.1.0 ama uygulama **12.9.28**; `:116` "v11.5 henüz test aşamasındadır" artık yanlış. Sadeleştir, geçmişi `CHANGELOG.md`'ye taşı.
+- [x] **6.6 `KURULUM.txt`** v12.0.1'de başlıyor, `:67` "v11.5 henüz test aşamasında" diyor — güncelle/sil.
 - [ ] **6.7 Sürüm kaosu → tek kaynak:** `settings.js:10` `12.9.28` doğru; buna karşılık **23 JS dosyası başlığı v11.3–v11.5**, `pwa.css` v11.3, `sw.js` yorumu v11.4.1, `serve.py` v7, README 12.1.0, KURULUM 12.0.1, `supabase/README` 12.4.0, `legal.js` 11.7.0. Bir `version.json` + otomatik başlık senkronu (CI kontrolüyle).
-- [ ] **6.8 `.gitignore` yok** → `node_modules/`, `*.log`, `.DS_Store`, paket dosyaları ekle.
-- [ ] **6.9 `i18n.js:313` ölü anahtar** ("…demo verileri yüklenecek…" — artık hiçbir yerde kullanılmıyor, gerçek mesaj farklı) → sil/güncelle.
+- [x] **6.8 `.gitignore` yok** → `node_modules/`, `*.log`, `.DS_Store`, paket dosyaları ekle.
+- [x] **6.9 `i18n.js:313` ölü anahtar** ("…demo verileri yüklenecek…" — artık hiçbir yerde kullanılmıyor, gerçek mesaj farklı) → sil/güncelle.
 
 ## 7. 🌍 i18n (İngilizce kapsamı)
 

@@ -29,7 +29,7 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 with Server(('0.0.0.0', PORT), Handler) as httpd:
-    print(f'Yakıt Takip v7 → http://localhost:{PORT}')
+    print(f'Oktanote → http://localhost:{PORT}')
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

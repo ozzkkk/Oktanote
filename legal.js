@@ -14,7 +14,7 @@
   var DEVELOPER_TR = 'Oktanote geliştiricisi';
   var DEVELOPER_EN = 'the Oktanote developer';
   var EMAIL = 'o.elver@gmail.com';
-  var REPO = 'https://github.com/ozzkkk/OktaNote-v11.4.1';
+  var REPO = 'https://github.com/ozzkkk/Oktanote';
 
   function lang(l) {
     if (l === 'tr' || l === 'en') return l;

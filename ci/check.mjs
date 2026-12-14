@@ -165,7 +165,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-pwa1', appVer + ' / ' + cacheVer);
+ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-clean1', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -189,7 +189,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-pwa1');
+ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-clean1');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
@@ -239,7 +239,7 @@ ok('automatic update check runs after service worker registration', pwaJs.includ
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
 ok('app version is explicitly bumped to 12.9.28', /var APP_VERSION = '12\.9\.28'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-pwa1'/.test(sw));
+ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-clean1'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -367,6 +367,18 @@ const sampleReceipt = [
   'TOPKDV *16,67',
   'TOPLAM *100,00'
 ].join('\n');
+// Exercise the real multi-pass flow and count merge calls per unchanged pass set.
+{
+  const instrumented = ocrSource.replace('function mergeResults(results) {', 'function mergeResults(results) { window.__mergeCalls++;');
+  const flow = { window: { __mergeCalls: 0 }, document: { addEventListener: () => {}, getElementById: () => null }, console, Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
+  runInNewContext(instrumented, flow, { timeout: 5000 });
+  let reads = 0;
+  flow.window.YakitOCR.state.ready = true;
+  flow.window.YakitOCR.state.worker = { recognize: async () => { reads++; return { data: { text: sampleReceipt, tsv: '', confidence: 90 } }; } };
+  flow.window.YakitOCR.preprocessImage = async () => ({});
+  const result = await flow.window.YakitOCR.recognizeFile({}, { passes: 2 });
+  ok('OCR reuses merges until a new recognition pass is added', reads >= 2 && flow.window.__mergeCalls === reads - 1 && result.passes === reads && result.fields.total.value === 100);
+}
 const receiptTotal = ocrApi.parseReceipt(sampleReceipt).fields.total;
 ok('printed Opet Ultra Force product-line total is preferred over calculated amount', !!receiptTotal && receiptTotal.value === 100 && !receiptTotal.computed);
 const productFuel = ocrApi.extractFuelType(['Ultra Force 95   %20   *100,00']);
@@ -811,10 +823,10 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   try { await install(); } catch { requiredRejected = true; }
   ok('missing critical shell file prevents partial-version installation', requiredRejected);
   missingPath = '';
-  const shell = await cachesMock.open('yakit-takip-shell-12.9.28-pwa1');
+  const shell = await cachesMock.open('yakit-takip-shell-12.9.28-clean1');
   await shell.delete('./screenshot-phone.png');
   const fetched = await runInNewContext("handleStatic(new Request('https://example.test/app/screenshot-phone.png'))", ctx);
-  const runtime = await cachesMock.open('yakit-takip-runtime-12.9.28-pwa1');
+  const runtime = await cachesMock.open('yakit-takip-runtime-12.9.28-clean1');
   ok('missing optional asset is fetched and cached when requested later', fetched.ok && !!(await runtime.match('./screenshot-phone.png')));
   const shared = await cachesMock.open('yakit-takip-share');
   await shared.put('./__shared_receipt__', new Response('old', { headers: { 'X-Shared-At': String(Date.now() - 25 * 60 * 60 * 1000) } }));
@@ -827,10 +839,21 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   ok('fresh shared image survives service worker activation', !!(await shared.match('./__shared_receipt__')));
 }
 
-process.exit(fail ? 1 : 0);
 
 
 // Resetting on multiple devices must create the same empty vehicle identity.
 const appHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('reset uses stable shared empty vehicle ID', appHtml.includes("const emptyVehicleId = 'v-oktanote-empty-default'") && /activeVehicleId: emptyVehicleId/.test(appHtml) && /id: emptyVehicleId/.test(appHtml));
 ok('reset preserves cloud sync baselines for remote deletion propagation', appHtml.includes('Bulut senkronizasyon baseline') && appHtml.includes('eski bulut') && appHtml.includes('silinmesini diğer cihaza'));
+
+// Documentation and repository hygiene regressions.
+{
+  const docs = ['README.md', 'KURULUM.txt', 'legal.js'].map(f => readFileSync(join(root, f), 'utf8'));
+  ok('active documentation uses current repository', docs.every(text => !text.includes('ozzkkk/OktaNote-v11.4.1')) && docs[2].includes('https://github.com/ozzkkk/Oktanote'));
+  const ignore = readFileSync(join(root, '.gitignore'), 'utf8');
+  ok('generated files and dependency directories are ignored', ['node_modules/', '*.log', '.DS_Store', '*.tgz', '__pycache__/'].every(item => ignore.includes(item)));
+  ok('obsolete demo reset translation is removed', !readFileSync(join(root, 'i18n.js'), 'utf8').includes('default demo data loaded'));
+  ok('historical release notes are archived separately', existsSync(join(root, 'CHANGELOG.md')) && docs[0].includes('CHANGELOG.md'));
+}
+
+process.exit(fail ? 1 : 0);
