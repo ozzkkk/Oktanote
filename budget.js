@@ -3,7 +3,6 @@
   'use strict';
   function app() { return window.YakitApp; }
   function st() { return app() && app().getState ? app().getState() : null; }
-  function save() { if (window.saveState) return window.saveState(); return false; }
   function repaint() { if (window.renderAll) window.renderAll(); renderHome(); }
   function S() { return window.YakitSettings; }
   function money(n) { return S() ? S().money(n) : String(n); }
