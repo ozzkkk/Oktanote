@@ -2,7 +2,6 @@
 (function () {
   'use strict';
   function st() { return window.YakitApp && YakitApp.getState(); }
-  function save() { return window.saveState && window.saveState(); }
   function toast(m) { if (window.OktanoteUI) OktanoteUI.toast(m); else if (window.showToast) window.showToast(m); }
   function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
   function num(v) {
