@@ -5,7 +5,7 @@
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.28-ui2';
+const CACHE_VERSION = '12.9.28-sec1';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -49,6 +49,7 @@ const APP_SHELL = [
   './stations.js',
   './gps.js',
   './auth.js',
+  './supabase-js-2.117.2.js',
   './sync.js',
   './LICENSES.txt',
   './settings.js',

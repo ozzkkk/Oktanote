@@ -3,13 +3,27 @@
 // Required secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (provided by Supabase runtime).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
+// Set ALLOWED_ORIGINS to comma-separated exact origins before deploying.
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("Origin") || "";
+  const allowed = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const corsHeaders: Record<string, string> = {
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+  if (!origin || !allowed.includes(origin)) {
+    return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+      status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  corsHeaders["Access-Control-Allow-Origin"] = origin;
+  function json(payload: Record<string, unknown>, status: number) {
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -61,10 +75,3 @@ Deno.serve(async (req: Request) => {
     return json({ error: error instanceof Error ? error.message : "Hesap silme işlemi tamamlanamadı." }, 500);
   }
 });
-
-function json(payload: Record<string, unknown>, status: number) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

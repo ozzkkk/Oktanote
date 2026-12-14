@@ -165,7 +165,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-ui2', appVer + ' / ' + cacheVer);
+ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-sec1', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -189,7 +189,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-ui2');
+ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-sec1');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
@@ -239,7 +239,7 @@ ok('automatic update check runs after service worker registration', pwaJs.includ
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
 ok('app version is explicitly bumped to 12.9.28', /var APP_VERSION = '12\.9\.28'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-ui2'/.test(sw));
+ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-sec1'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -736,6 +736,30 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   handlers.notificationclick({ notification: { close: () => { closed = true; } }, waitUntil: promise => { clickWork = promise; } });
   await clickWork;
   ok('notification click closes notification and focuses the application', closed && focused);
+}
+
+// Security hardening: offline SDK, escaping, and configurable account-deletion CORS.
+{
+  ok('pinned Supabase SDK is local and included in the offline shell',
+    authDeletionSource.includes("'./supabase-js-2.117.2.js'") &&
+    existsSync(join(root, 'supabase-js-2.117.2.js')) && sw.includes("'./supabase-js-2.117.2.js'"));
+  const escSource = authDeletionSource.match(/function esc\(value\) \{[\s\S]*?\n  \}/)[0];
+  const escapeFallback = runInNewContext('(function(){ function ui(){ return null; } ' + escSource + '; return esc; })()');
+  ok('auth fallback HTML-escapes untrusted text without discarding characters',
+    escapeFallback(`<x a="b">&'</x>`) === '&lt;x a=&quot;b&quot;&gt;&amp;&#39;&lt;/x&gt;');
+  let handler;
+  let configured = 'https://allowed.example,https://other.example';
+  const mockDeno = { env: { get: key => key === 'ALLOWED_ORIGINS' ? configured : '' }, serve: fn => { handler = fn; } };
+  const edgeJs = deleteFunction.replace(/^import .*;\s*$/m, '')
+    .replace(/req: Request/g, 'req').replace(/: Record<string, string>/g, '')
+    .replace(/payload: Record<string, unknown>/g, 'payload').replace(/status: number/g, 'status');
+  runInNewContext(edgeJs, { Deno: mockDeno, Response, console, createClient: () => { throw new Error('must not reach DB'); } });
+  const allowed = await handler(new Request('https://api.example/delete', { method: 'OPTIONS', headers: { Origin: 'https://allowed.example' } }));
+  const denied = await handler(new Request('https://api.example/delete', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }));
+  configured = '';
+  const unset = await handler(new Request('https://api.example/delete', { method: 'OPTIONS', headers: { Origin: 'https://allowed.example' } }));
+  ok('account deletion CORS allows only configured exact origins', allowed.status === 200 && allowed.headers.get('access-control-allow-origin') === 'https://allowed.example' && denied.status === 403 && !denied.headers.get('access-control-allow-origin') && unset.status === 403);
+  ok('account deletion responses vary by origin', allowed.headers.get('vary') === 'Origin');
 }
 
 process.exit(fail ? 1 : 0);
