@@ -92,6 +92,13 @@ export function runStateCommitChecks() {
     !!postCommitResult.afterCommitError && postCommitFailure.state.count === 5 &&
     JSON.parse(postCommitFailure.raw).count === 5);
 
+  const isolatedEffect = fixture();
+  const isolatedEffectResult = isolatedEffect.api.commit(state => { state.count = 10; }, {
+    afterCommit: committedState => { committedState.count = 100; }
+  });
+  check('afterCommit receives a detached snapshot, not the live state object',
+    isolatedEffectResult.ok && isolatedEffect.state.count === 10 && JSON.parse(isolatedEffect.raw).count === 10);
+
   const asyncMutation = fixture();
   const asyncResult = asyncMutation.api.commit(async state => { state.count = 6; });
   check('async mutation is rejected and rolled back', !asyncResult.ok && asyncResult.rollbackOk &&
