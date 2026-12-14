@@ -25,24 +25,20 @@ function baseState(oneVehicle = false) {
 function createVehicleHarness(options = {}) {
   const events = { toasts: [], rendered: 0, iconRendered: 0, modalClosed: 0, deletedPhotos: [], revokedPhotos: [] };
   let raw = null;
+  const fields = {
+    'new-vehicle-name': { value: 'Yeni Araç' },
+    'new-vehicle-odo': { value: '1100' },
+    'new-vehicle-tank': { value: '60' },
+    'new-vehicle-fuel': { value: 'Dizel' },
+    'edit-vehicle-id': { value: options.editId || 'v1' },
+    'edit-vehicle-name': { value: 'Güncellenmiş Araç' },
+    'edit-vehicle-fuel': { value: 'LPG' },
+    'new-vehicle-icon-btn': {},
+    'edit-vehicle-modal': { classList: { add(name) { if (name === 'hidden') events.modalClosed++; } } }
+  };
   const context = {
     window: {}, state: options.state || baseState(),
-    document: {
-      getElementById(id) {
-        const fields = {
-          'new-vehicle-name': { value: 'Yeni Araç' },
-          'new-vehicle-odo': { value: '1100' },
-          'new-vehicle-tank': { value: '60' },
-          'new-vehicle-fuel': { value: 'Dizel' },
-          'edit-vehicle-id': { value: options.editId || 'v1' },
-          'edit-vehicle-name': { value: 'Güncellenmiş Araç' },
-          'edit-vehicle-fuel': { value: 'LPG' },
-          'new-vehicle-icon-btn': {},
-          'edit-vehicle-modal': { classList: { add(name) { if (name === 'hidden') events.modalClosed++; } } }
-        };
-        return fields[id] || null;
-      }
-    },
+    document: { getElementById(id) { return fields[id] || null; } },
     newVehicleIcon: 'truck', newVehicleColor: 'blue',
     editVehicleIcon: 'car-side', editVehicleColor: 'red',
     readDistInput(id) { return id === 'new-vehicle-odo' ? 1100 : 1400; },
@@ -76,6 +72,7 @@ function createVehicleHarness(options = {}) {
     }
   });
   context.stateRaw = () => raw;
+  context.testFields = fields;
   return { context, events };
 }
 
@@ -94,7 +91,7 @@ export function runVehicleCommitChecks() {
     add.context.state.activeVehicleId === add.context.state.vehicles[2].id &&
     JSON.parse(add.context.stateRaw()).vehicles.length === 3);
   check('vehicle form and icon defaults reset only after successful commit',
-    add.context.document.getElementById('new-vehicle-name').value === '' &&
+    add.context.testFields['new-vehicle-name'].value === '' &&
     add.context.newVehicleIcon === 'car' && add.context.newVehicleColor === 'slate' &&
     add.events.toasts.includes('Araç eklendi'));
 
@@ -105,7 +102,7 @@ export function runVehicleCommitChecks() {
   check('failed addVehicle restores state and keeps entered form values',
     failedAdd.context.state.vehicles.length === 2 &&
     failedAdd.context.stateRaw() === beforeAdd &&
-    failedAdd.context.document.getElementById('new-vehicle-name').value === 'Yeni Araç' &&
+    failedAdd.context.testFields['new-vehicle-name'].value === 'Yeni Araç' &&
     !failedAdd.events.toasts.includes('Araç eklendi'));
 
   const selectSource = extractFunction(html, '    function selectVehicle(id) {', '    function openEditVehicleModal(id) {');
