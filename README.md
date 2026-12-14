@@ -8,6 +8,10 @@ Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişli�
 
 GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek olarak HTTP başlığı ve frame-ancestors, HSTS, Permissions-Policy ve X-Frame-Options başlıkları tanımlıdır. GitHub Pages bu HTTP başlıklarını yapılandırmaya izin vermez; meta CSP, frame-ancestors veya HSTS yerine geçmez. Uygulamadaki mevcut satır içi kod için CSP `unsafe-inline` kullanır ve kullanıcı tanımlı Photon sunucusu için HTTPS bağlantılarına izin verir; bu nedenle tam bir XSS veya veri sızdırma engeli değildir.
 
+## Uygulama güncellemeleri
+
+Yeni sürümler otomatik denetlenir ve uygulama açıkken kullanıcıya "Güncelle" veya "Daha sonra" seçeneği sunulur. Güncelle seçilirse bekleyen sürüm hemen etkinleştirilir; aksi hâlde tarayıcı eski sürümü kullanan tüm sekmeler kapandığında bekleyen sürümü kendiliğinden etkinleştirebilir.
+
 ## Bildirimler
 
 Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İzin verildiğinde desteklenen tarayıcılarda servis çalışanı üzerinden gösterilir. Uygulama kapalıyken kendiliğinden zamanlanmış hatırlatma gönderilmez.

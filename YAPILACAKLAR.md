@@ -55,11 +55,11 @@
 
 ## 5. 📱 PWA / Service Worker
 
-- [ ] **5.1 `sw.js` install `Promise.all` — tek dosya 404/timeout tüm kurulumu düşürüyor.** 48 dosyanın her biri `cache:'reload'` ile indiriliyor; biri başarısızsa kullanıcı çevrimdışı desteğini kaybeder. `Promise.allSettled` + eksikleri sonradan tamamlama yap.
-- [ ] **5.2 `tur.traineddata.gz` GitHub Pages riski.** MIME/`Content-Encoding: identity` başlıkları **yalnızca `netlify.toml`'da** var; GH Pages (`deploy.yml` tüm repoyu yayınlıyor) bu başlıkları veremez → tarayıcı `.gz`'yı çift açabilir. Canlı ortamda OCR'ı test et; gerekirse dosyayı `.bin`/`.dat` yeniden adlandır.
-- [ ] **5.3 Kapatılmış sekmede hatırlatma yok.** `sw.js`'te `notificationclick`/`showNotification` yok; README "yerel bildirimler" diyor ama uygulama yalnız **açıkken** bildiriyor. Ya SW bildirimini ekle ya README/ayar metnini gerçeğe uyarla.
-- [ ] **5.4 `SKIP_WAITING` yalnız kullanıcı tıklarsa çalışıyor** (`pwa.js:264-267`) — bilinçli tercih olabilir; README'de "güncelleme elle onaylanır" diye belgele.
-- [ ] **5.5 ⚠️ Doğrulama:** `SHARE_CACHE` activate'te **siliniyor** (`sw.js:96-99` prefix filtresi) ve `ocr.js:2108` okuduktan sonra siliyor — önceki "asla temizlenmiyor" iddiası **geçersiz**; yine de `?shared=1` hiç açılmazsa görsel bir sonraki sürüm aktif olana kadar durur (düşük öncelik, gerekirse 24 saat TTL ekle).
+- [x] **5.1 `sw.js` install `Promise.all` — tek dosya 404/timeout tüm kurulumu düşürüyor.** 48 dosyanın her biri `cache:'reload'` ile indiriliyor; biri başarısızsa kullanıcı çevrimdışı desteğini kaybeder. `Promise.allSettled` ile isteğe bağlı görsellerin hatası kurulumu engellemez, sonra istenince yeniden alınır. Temel dosya eksikse güvenli güncelleme için eski sürüm korunur.
+- [ ] **5.2 `tur.traineddata.gz` GitHub Pages riski.** MIME/`Content-Encoding: identity` başlıkları **yalnızca `netlify.toml`'da** var; GH Pages (`deploy.yml` tüm repoyu yayınlıyor) bu başlıkları veremez → tarayıcı `.gz`'yı çift açabilir. Yerel Chromium’da hem sıkıştırılmış hem önceden açılmış veriyle OCR başarılı; canlı GitHub Pages üzerinde henüz doğrulanmadı.
+- [x] **5.3 Kapatılmış sekmede hatırlatma yok.** `sw.js`'te `notificationclick`/`showNotification` yok; README "yerel bildirimler" diyor ama uygulama yalnız **açıkken** bildiriyor. Ya SW bildirimini ekle ya README/ayar metnini gerçeğe uyarla.
+- [x] **5.4 `SKIP_WAITING` yalnız kullanıcı tıklarsa çalışıyor** (`pwa.js:264-267`) — bilinçli tercih olabilir; README'de "güncelleme elle onaylanır" diye belgele.
+- [x] **5.5 ⚠️ Doğrulama:** `SHARE_CACHE` activate'te **siliniyor** (`sw.js:96-99` prefix filtresi) ve `ocr.js:2108` okuduktan sonra siliyor — önceki "asla temizlenmiyor" iddiası **geçersiz**. 24 saatlik süre eklendi: açılışta/aktivasyonda süresi dolan görsel silinir, güncel paylaşım yeni SW aktivasyonunda korunur. Tarayıcı kapalıyken zamanında silinmesi garanti edilmez.
 
 ## 6. 🧹 Silinmesi / temizlenmesi gerekenler
 

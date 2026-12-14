@@ -2103,6 +2103,9 @@
       const cache = await caches.open('yakit-takip-share');
       const res = await cache.match('./__shared_receipt__');
       if (!res) return false;
+      const sharedAt = Number(res.headers.get('X-Shared-At'));
+      const age = Date.now() - sharedAt;
+      if (!sharedAt || age < 0 || age > 24 * 60 * 60 * 1000) { await cache.delete('./__shared_receipt__'); return false; }
       const blob = await res.blob();
       const name = decodeURIComponent(res.headers.get('X-File-Name') || 'fis.jpg');
       await cache.delete('./__shared_receipt__');

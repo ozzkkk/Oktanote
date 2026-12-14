@@ -165,7 +165,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-csp1', appVer + ' / ' + cacheVer);
+ok('app version and OCR crop cache generation are aligned', appVer === '12.9.28' && cacheVer === '12.9.28-pwa1', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -189,7 +189,7 @@ ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| l
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-csp1');
+ok('app version is retained while service worker cache generation is refreshed', appVer === '12.9.28' && cacheVer === '12.9.28-pwa1');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
@@ -239,7 +239,7 @@ ok('automatic update check runs after service worker registration', pwaJs.includ
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
 ok('app version is explicitly bumped to 12.9.28', /var APP_VERSION = '12\.9\.28'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-csp1'/.test(sw));
+ok('service worker cache generation is refreshed for 12.9.28 OCR crop fix', /const CACHE_VERSION = '12\.9\.28-pwa1'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
@@ -769,6 +769,62 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   ok('CSP is applied before application scripts on GitHub Pages', html.indexOf('http-equiv="Content-Security-Policy"') > 0 && html.indexOf('http-equiv="Content-Security-Policy"') < html.indexOf('<script'));
   ok('CSP blocks foreign scripts and objects while supporting OCR workers', html.includes("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'") && html.includes("object-src 'none'") && html.includes("worker-src 'self' blob:"));
   ok('Netlify supplies frame-ancestors and security headers', headers.includes("frame-ancestors 'none'") && headers.includes('X-Frame-Options = "DENY"') && headers.includes('Strict-Transport-Security') && headers.includes('Permissions-Policy'));
+}
+
+// Service worker installs safely with optional failures, and expires stale shares.
+{
+  const handlers = {};
+  const stores = new Map();
+  let missingPath = '';
+  const key = value => new URL(typeof value === 'string' ? value : value.url, 'https://example.test/app/').href;
+  const cachesMock = {
+    open: async name => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const store = stores.get(name);
+      return {
+        put: async (url, response) => { store.set(key(url), response.clone()); },
+        match: async url => store.get(key(url))?.clone(),
+        delete: async url => store.delete(key(url))
+      };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async name => stores.delete(name)
+  };
+  const mockSelf = { registration: { scope: 'https://example.test/app/' }, location: { href: 'https://example.test/app/sw.js', origin: 'https://example.test' },
+    addEventListener: (name, fn) => { handlers[name] = fn; }, clients: { claim: async () => {} } };
+  const ctx = { self: mockSelf, caches: cachesMock, URL, Request, Response, AbortController, setTimeout, clearTimeout,
+    console: { warn: () => {} }, fetch: async req => {
+      const url = typeof req === 'string' ? req : req.url;
+      if (url.endsWith(missingPath) && missingPath) return new Response('', { status: 404 });
+      const response = new Response('ok');
+      Object.defineProperty(response, 'type', { value: 'basic' });
+      return response;
+    } };
+  runInNewContext(sw, ctx);
+  async function install() { let work; handlers.install({ waitUntil: promise => { work = promise; } }); return work; }
+  missingPath = '/screenshot-phone.png';
+  let optionalInstalled = true;
+  try { await install(); } catch { optionalInstalled = false; }
+  ok('optional shell failure does not block installation', optionalInstalled);
+  missingPath = '/settings.js';
+  let requiredRejected = false;
+  try { await install(); } catch { requiredRejected = true; }
+  ok('missing critical shell file prevents partial-version installation', requiredRejected);
+  missingPath = '';
+  const shell = await cachesMock.open('yakit-takip-shell-12.9.28-pwa1');
+  await shell.delete('./screenshot-phone.png');
+  const fetched = await runInNewContext("handleStatic(new Request('https://example.test/app/screenshot-phone.png'))", ctx);
+  const runtime = await cachesMock.open('yakit-takip-runtime-12.9.28-pwa1');
+  ok('missing optional asset is fetched and cached when requested later', fetched.ok && !!(await runtime.match('./screenshot-phone.png')));
+  const shared = await cachesMock.open('yakit-takip-share');
+  await shared.put('./__shared_receipt__', new Response('old', { headers: { 'X-Shared-At': String(Date.now() - 25 * 60 * 60 * 1000) } }));
+  await runInNewContext('pruneSharedReceipt()', ctx);
+  ok('stale shared image is deleted', !(await shared.match('./__shared_receipt__')));
+  await shared.put('./__shared_receipt__', new Response('fresh', { headers: { 'X-Shared-At': String(Date.now()) } }));
+  let activation;
+  handlers.activate({ waitUntil: promise => { activation = promise; } });
+  await activation;
+  ok('fresh shared image survives service worker activation', !!(await shared.match('./__shared_receipt__')));
 }
 
 process.exit(fail ? 1 : 0);
