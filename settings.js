@@ -333,6 +333,43 @@
     return new Blob([arr], { type: mime });
   }
 
+  // A MIME type and non-empty byte array do not prove that the bytes are an
+  // actual image. Decode before changing any existing records or photo data.
+  async function assertDecodableImage(blob) {
+    var bitmapError = null;
+    if (typeof createImageBitmap === 'function') {
+      try {
+        var bitmap = await createImageBitmap(blob);
+        var validBitmap = bitmap && bitmap.width > 0 && bitmap.height > 0;
+        if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+        if (validBitmap) return true;
+        bitmapError = new Error('Görsel boyutları okunamadı');
+      } catch (error) { bitmapError = error; }
+    }
+
+    if (typeof Image === 'function' && URL && typeof URL.createObjectURL === 'function') {
+      var url = URL.createObjectURL(blob);
+      try {
+        await new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () {
+            if (image.naturalWidth > 0 && image.naturalHeight > 0) resolve();
+            else reject(new Error('Görsel boyutları geçersiz'));
+          };
+          image.onerror = function () { reject(new Error('Görsel dosyası çözümlenemedi')); };
+          image.src = url;
+        });
+        return true;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    throw new Error(bitmapError && bitmapError.message
+      ? bitmapError.message
+      : 'Bu tarayıcıda görsel doğrulaması yapılamıyor.');
+  }
+
   function missingPhotoReferences(state, photos) {
     var available = photos || {};
     var missing = Object.create(null);
@@ -579,6 +616,7 @@
         try {
           var blob = dataUrlToBlob(obj.photos[photoIds[i]]);
           if (!blob || !/^image\//i.test(blob.type) || !blob.size) throw new Error('Geçersiz görsel');
+          await assertDecodableImage(blob);
           preparedPhotos.push({ id: photoIds[i], blob: blob });
         } catch (photoError) {
           throw new Error('Fotoğraf doğrulanamadı (' + photoIds[i] + '): ' + (photoError.message || photoError));
