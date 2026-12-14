@@ -109,7 +109,7 @@ ok('GPS stores distance in canonical kilometres', gpsKm.distance === 10 && gpsKm
 const gpsFraction = gpsMetrics(12.345, 1000);
 ok('GPS rounds stored kilometres consistently', gpsFraction.distance === 12.35 && gpsFraction.endOdo === 1012.35);
 ok('GPS does not convert stored trip values to miles', gpsMilesMode.distance === 10 && gpsMilesMode.endOdo === 7788);
-ok('GPS stop uses canonical trip metrics', /tripMetrics\\(distance, vehicle\\.odometer\\)/.test(gpsSource) && /createId\\('t', draft\\.trips\\)/.test(gpsSource) && /distance: metrics\\.distance/.test(gpsSource));
+ok('GPS stop uses canonical trip metrics', /tripMetrics\(distance, vehicle\.odometer\)/.test(gpsSource) && /createId\('t', draft\.trips\)/.test(gpsSource) && /distance: metrics\.distance/.test(gpsSource));
 
 // Settings writes are transactional: failed storage must not report success or mutate memory.
 let settingsStorageValue = null;
