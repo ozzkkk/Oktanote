@@ -1674,6 +1674,41 @@
         }
     }
 
+    // Ortak kayıt işlemi: modüller önce taslak state üzerinde değişiklik yapar;
+    // doğrulama + localStorage geri okuması başarılı olmadan işlem tamamlanmış sayılmaz.
+    const stateCommit = window.YakitStateCommit.create({
+        getState: () => state,
+        setState: nextState => { state = nextState; },
+        readPersisted: () => localStorage.getItem(STORAGE_KEY),
+        restorePersisted: raw => {
+            if (raw == null) localStorage.removeItem(STORAGE_KEY);
+            else localStorage.setItem(STORAGE_KEY, raw);
+        },
+        validateState: candidate => window.YakitDataSafety.inspect(JSON.stringify(candidate)),
+        persist: () => saveState(),
+        captureContext: () => ({
+            dataRecoveryRequired,
+            dataRecoveryRaw,
+            dataRecoveryReason,
+            lastSaveStateError
+        }),
+        restoreContext: snapshot => {
+            dataRecoveryRequired = snapshot.dataRecoveryRequired;
+            dataRecoveryRaw = snapshot.dataRecoveryRaw;
+            dataRecoveryReason = snapshot.dataRecoveryReason;
+            lastSaveStateError = snapshot.lastSaveStateError;
+        },
+        onRollbackFailure: error => {
+            dataRecoveryRequired = true;
+            try { dataRecoveryRaw = localStorage.getItem(STORAGE_KEY); }
+            catch (readError) { dataRecoveryRaw = null; }
+            dataRecoveryReason = 'Kayıt işlemi geri alınırken doğrulama başarısız oldu. Yeni kayıtlar güvenlik için durduruldu. ' +
+                (error && error.message ? error.message : String(error));
+            lastSaveStateError = dataRecoveryReason;
+            console.error('Kayıt geri alma hatası; kurtarma kilidi etkinleştirildi:', error);
+        }
+    });
+
     function resetDemoData() {
         const message = 'Araçlarınız, yakıt dolumları, giderler, geziler, bakım hatırlatıcıları, fotoğraflar, ayarlar ve uygulama içi yedekler silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?';
         if (!confirm(message)) return;
