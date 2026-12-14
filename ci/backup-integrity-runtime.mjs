@@ -228,6 +228,7 @@ context.window.YakitApp = {
 };
 context.window.YakitApp.markDataRecoveryRequired = reason => { recoveryLockReason = reason; };
 restorePhotoCalls = 0;
+restoreStateCalls = 0;
 let photoRollbackLockTriggered = false;
 try { await api.restoreBackup(rollbackPhotoBackup, { safety: false }); }
 catch (error) { photoRollbackLockTriggered = /Fotoğraflar geri alınamadı/.test(error.message); }
