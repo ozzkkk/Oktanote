@@ -152,6 +152,79 @@ begin
 end;
 $$;
 
+-- Serialize direct legacy record writes with atomic sync batches as well.
+-- This closes the window where an older client could add a refuel/photo reference
+-- while a current client is applying a photo tombstone.
+create or replace function public.oktanote_lock_user_record_write()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  v_user uuid;
+begin
+  if tg_op = 'DELETE' then
+    v_user := old.user_id;
+  else
+    v_user := new.user_id;
+  end if;
+
+  if v_user is not null then
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(v_user::text, 0)
+    );
+  end if;
+
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$;
+
+create or replace function public.oktanote_reject_tombstoned_photo_refs()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if new.collection = 'refuels' and exists (
+    select 1
+      from pg_catalog.jsonb_array_elements_text(
+        case
+          when jsonb_typeof(new.data->'photos') = 'array'
+            then new.data->'photos'
+          else '[]'::jsonb
+        end
+      ) as photo_ref(value)
+      join public.user_photos as photo_row
+        on photo_row.user_id = new.user_id
+       and photo_row.photo_id = pg_catalog.substring(photo_ref.value from 5)
+       and photo_row.deleted_at is not null
+     where pg_catalog.left(photo_ref.value, 4) = 'idb:'
+  ) then
+    raise exception 'Oktanote refuel cannot reference a photo that is already tombstoned';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists a_oktanote_lock_user_record_write on public.user_records;
+create trigger a_oktanote_lock_user_record_write
+before insert or update or delete on public.user_records
+for each row execute function public.oktanote_lock_user_record_write();
+
+drop trigger if exists z_oktanote_reject_tombstoned_photo_refs on public.user_records;
+create trigger z_oktanote_reject_tombstoned_photo_refs
+before insert or update on public.user_records
+for each row execute function public.oktanote_reject_tombstoned_photo_refs();
+
+revoke all on function public.oktanote_lock_user_record_write()
+  from public, anon, authenticated, service_role;
+revoke all on function public.oktanote_reject_tombstoned_photo_refs()
+  from public, anon, authenticated, service_role;
+
 revoke all on function public.oktanote_apply_sync_batch(jsonb, jsonb, jsonb)
   from public, anon, authenticated, service_role;
 grant execute on function public.oktanote_apply_sync_batch(jsonb, jsonb, jsonb)
