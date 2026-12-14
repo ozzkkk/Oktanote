@@ -3698,7 +3698,6 @@
                     document.getElementById('expense-modal').classList.add('hidden');
                     renderAll();
                     showToast('Maliyet eklendi');
-                    if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(savedExpense);
                 } catch (error) {
                     console.error('Maliyet kaydedildi ancak ekran güncellenemedi:', error);
                     showToast('Maliyet kaydedildi; ekran yenilenirken bir sorun oluştu.');
@@ -3711,7 +3710,11 @@
             showToast(result.rollbackOk === false
                 ? 'Maliyet kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
                 : 'Maliyet kaydedilemedi: ' + (error.message || String(error)));
+            return;
         }
+        // Bu çağrı commit tamamlandıktan sonra yapılır; bakım modülü kendi
+        // hatırlatıcısını ayrı ve güvenli bir işlem olarak güncelleyebilir.
+        if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(savedExpense);
     }
 
     function openTripModal() {
@@ -3939,6 +3942,7 @@
             return migrated;
         },
         getState: () => state,
+        commitState: (mutation, options) => stateCommit.commit(mutation, options),
         replaceState: (next) => {
             // Başarısız localStorage yazımını sessizce geçme: yedek geri yükleme
             // işleminin yarım başarılı görünmesini engelle.
