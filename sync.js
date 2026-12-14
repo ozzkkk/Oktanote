@@ -475,6 +475,7 @@
       if (item.deleted_at || !referencedPhotoIds.has(remoteId) || localIds.has(remoteId)) continue;
       var file = await client.storage.from(BUCKET).download(item.storage_path);
       if (file.error) throw file.error;
+      await assertDecodablePhoto(file.data, remoteId);
       var expectedHash = item.metadata && item.metadata.sha256;
       if (expectedHash && await sha256(file.data) !== expectedHash) {
         throw new Error('Buluttaki fotoğrafın bütünlük kontrolü başarısız (' + remoteId + ').');
