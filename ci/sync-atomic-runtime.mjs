@@ -39,6 +39,8 @@ function createSyncHarness() {
   let failNextBatch = true;
   let failNextVerification = false;
   let batchCommittedSinceVerification = false;
+  let beforeNextBatch = null;
+  let afterNextBatch = null;
 
   function queryFor(table) {
     const query = {
@@ -74,6 +76,7 @@ function createSyncHarness() {
     },
     async rpc(name, args) {
       events.rpcCalls.push({ name, args: clone(args) });
+      if (beforeNextBatch) { const hook = beforeNextBatch; beforeNextBatch = null; hook(); }
       const beforeRows = clone(remoteRows);
       const beforePhotos = clone(remotePhotos);
       let operationCount = 0;
@@ -124,6 +127,7 @@ function createSyncHarness() {
         }
         failNextBatch = false;
         batchCommittedSinceVerification = true;
+        if (afterNextBatch) { const hook = afterNextBatch; afterNextBatch = null; hook(); }
         return { data: { inserted: args.p_upserts.filter(x => x.expected_revision == null).length,
           updated: args.p_upserts.filter(x => x.expected_revision != null).length,
           deleted: args.p_deletes.length, photo_tombstones: args.p_photo_tombstones.length }, error: null };
@@ -176,7 +180,15 @@ function createSyncHarness() {
     getRemotePhotos: () => clone(remotePhotos),
     getLocalPhotos: () => localPhotos.slice(),
     getStorage: key => storage.get(key),
-    setFailNextVerification: () => { failNextVerification = true; }
+    setFailNextVerification: () => { failNextVerification = true; },
+    beforeNextBatch: fn => { beforeNextBatch = fn; },
+    afterNextBatch: fn => { afterNextBatch = fn; },
+    mutateRemoteRecord: (collection, id, mutate) => {
+      const row = remoteRows.find(r => r.collection === collection && r.record_id === id);
+      if (!row) throw new Error('Harness remote row not found');
+      mutate(row); row.revision++;
+    },
+    mutateLocalRefuel: mutate => { const row = state.refuels.find(r => r.id === 'r1'); mutate(row); }
   };
 }
 
