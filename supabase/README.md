@@ -2,35 +2,48 @@
 
 ## Database setup
 
-1. Open the Supabase Dashboard and select the `Oktanote-Cloud` project.
-2. Open **SQL Editor** and choose **New query**.
-3. Copy the complete contents of `migrations/20261130000100_create_user_sync_schema.sql`.
-4. Review the script and click **Run**.
+For a new Supabase project:
 
-The migration creates:
+1. Open the Supabase Dashboard and select the Oktanote cloud project.
+2. Open **SQL Editor** and choose **New query**.
+3. Run the complete contents of `migrations/20261130000100_create_user_sync_schema.sql`.
+4. Run the complete contents of `migrations/20261214000100_atomic_sync_batch.sql`.
+
+For an existing Oktanote project that already has `user_records` and `user_photos`, run only the new `20261214000100_atomic_sync_batch.sql` migration before enabling the atomic-sync app release.
+
+The base migration creates:
 - `public.user_records`: per-user JSON records for vehicles, refuels, expenses, trips, reminders, recurring entries and the budgets/active-vehicle snapshot.
 - `public.user_photos`: per-user photo metadata.
 - `oktanote-private`: private Storage bucket (15 MiB maximum; JPEG, PNG, WebP and AVIF).
 
-RLS policies scope table access to `auth.uid()`. Storage policies require the first object-path segment to equal the authenticated user's UUID.
+The atomic-sync migration adds:
+- `public.oktanote_apply_sync_batch`: one authenticated RPC that applies record inserts, updates, deletes and photo tombstones in a single PostgreSQL transaction.
+- Optimistic revision checks for every updated or deleted record. A conflict aborts the complete batch.
+- Per-user transaction locks for record writes, including writes from older app clients.
+- A guard that rejects new refuel records referencing an already tombstoned photo.
 
-## App sync behavior (v12.4.0)
+The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and existing RLS policies; execution is granted only to `authenticated`. The browser never receives a service-role key.
+
+## App sync behavior (v12.9.31 candidate)
 
 - Sync is **off by default**. Opening or signing into an account does not upload local data.
-- The user must open the account panel and explicitly enable cloud sync. Sync remains manually initiated; it does not run in the background.
+- The user must open the account panel and explicitly enable cloud sync.
+- Once enabled, sync can run on app startup, before exit, and from the manual **Şimdi senkronize et** action.
 - Before each sync attempt, Oktanote creates a local safety backup including photos. The backup payload is schema-validated and stored with a SHA-256 checksum; checksum is verified before restoring. Older local backups without checksums remain restorable after schema validation. A safety backup with a photo-read warning blocks sync and restore.
 - Records are reconciled by collection and record ID against a per-user, per-device baseline.
-- If both the device and cloud changed the same record differently, the operation stops before record writes and saves a per-account conflict snapshot on that device. The account panel displays both JSON versions; the user chooses the local or cloud copy for each conflict before retrying. Choices are tied to a fingerprint of the exact compared versions and are discarded if either side changes.
-- Records and photo files are scoped to the signed-in user. The browser uses only the publishable key and the authenticated session.
+- If both the device and cloud changed the same record differently, the operation stops before the cloud batch and saves a per-account conflict snapshot on that device. The account panel displays both JSON versions; the user chooses the local or cloud copy for each conflict before retrying. Choices are tied to a fingerprint of the exact compared versions and are discarded if either side changes.
+- Record inserts, updates, deletes and photo deletion tombstones are committed together by the atomic RPC. If any revision check fails, the entire database batch is rolled back.
+- The record baseline and photo baseline are stored together in one local key and advanced only after the cloud snapshot is verified.
+- Photo additions/downloads are synchronized. Existing cloud photos are compared using SHA-256; a different file with the same photo ID is rejected instead of overwritten. A photo is tombstoned only when no merged refuel record references it.
+- Photo uploads and metadata preparation occur before the record transaction. If a later step fails, an unreferenced cloud object may remain temporarily, but no record is advanced to reference it and the next sync can reconcile it.
 - Turning sync off does not delete cloud records or local data.
 
 ## Current scope / limitations
 
 - The current version transfers vehicles, refuels, expenses, trips, reminders, recurring entries, budgets and photo files.
 - Conflict resolution supports choosing the device copy or cloud copy per conflicting record. It does not automatically merge individual fields; review both versions before choosing. Never reset local data to bypass a conflict.
-- Photo additions/downloads are synchronized. Existing cloud photos are compared using SHA-256; a different file with the same photo ID is rejected instead of overwritten. Photo deletion propagation and automatic background synchronization are intentionally not enabled yet.
-- A sync interrupted after some cloud writes can be safely retried; the next attempt re-reads cloud records and checks them against the saved baseline.
-- The migration does not read, modify or upload any device data.
+- A sync batch is atomic for database records and photo tombstones. Binary Storage uploads/downloads and local IndexedDB writes are separate operations; failed uploads may leave unreferenced cloud objects, and failed local photo cleanup is retried on a later sync.
+- The migration does not read, modify or upload any device data. It only adds database functions and triggers.
 
 ## Security
 
