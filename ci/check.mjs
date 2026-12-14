@@ -927,4 +927,8 @@ for (const result of runBudgetCommitChecks()) ok(result.name, result.passed);
 const { runReplaceStateChecks } = await import('./replace-state-runtime.mjs');
 for (const result of runReplaceStateChecks()) ok(result.name, result.passed);
 
+// Exercise the production full-reset path, including photo cleanup and recovery lock behavior.
+const { runResetCommitChecks } = await import('./reset-commit-runtime.mjs');
+for (const result of runResetCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
