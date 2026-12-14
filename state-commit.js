@@ -117,11 +117,15 @@
         if (snapshotReady) {
           try {
             adapters.setState(cloneJson(stateSnapshot));
+            var restoredStateRaw = (adapters.serialize || JSON.stringify)(adapters.getState());
+            var snapshotStateRaw = (adapters.serialize || JSON.stringify)(stateSnapshot);
+            if (restoredStateRaw !== snapshotStateRaw) rollbackOk = false;
           } catch (stateRestoreError) {
             rollbackOk = false;
           }
           try {
             adapters.restorePersisted(persistedSnapshot);
+            if (adapters.readPersisted() !== persistedSnapshot) rollbackOk = false;
           } catch (storageRestoreError) {
             rollbackOk = false;
           }
