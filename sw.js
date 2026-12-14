@@ -54,6 +54,7 @@ const APP_SHELL = [
   './LICENSES.txt',
   './settings.js',
   './data-safety.js',
+  './state-commit.js',
   './i18n.js',
   './settings-ui.js',
   './inter-latin.woff2',
