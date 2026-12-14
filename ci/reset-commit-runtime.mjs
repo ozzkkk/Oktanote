@@ -39,7 +39,7 @@ function createResetHarness(options = {}) {
       removeItem(key) { storage.delete(key); }
     },
     URL: { revokeObjectURL() {} },
-    revokePhotoUrl(id) { events.revoked.push(id); this.photoUrlCache.delete(id); },
+    revokePhotoUrl(id) { events.revoked.push(id); context.photoUrlCache.delete(id); },
     idbClearPhotos() { events.idbClears++; return Promise.resolve(); },
     renderAll() { events.rendered++; },
     toggleDrawer(open) { if (open === false) events.drawerClosed++; },
@@ -98,7 +98,6 @@ export async function runResetCommitChecks() {
   const success = createResetHarness();
   success.context.resetDemoData();
   await new Promise(resolve => setTimeout(resolve, 0));
-  console.log('RESET TEST DEBUG', JSON.stringify(success.events));
   check('resetDemoData commits the stable empty vehicle before reporting success',
     success.context.state.vehicles.length === 1 &&
     success.context.state.vehicles[0].id === 'v-oktanote-empty-default' &&
