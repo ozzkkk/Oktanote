@@ -11,7 +11,7 @@ function createResetHarness(options = {}) {
     expenses: [{ id: 'e1', vehicleId: 'v1', amount: 100 }],
     trips: [], reminders: [], budgets: { v1: 500 }, recurring: []
   };
-  const storage = new Map([[STORAGE_KEY, JSON.stringify(originalState)], ['recentStations', 'cached'], ['photonBase', 'cached']]);
+  const storage = new Map([[STORAGE_KEY, options.recoveryRequired ? '{broken' : JSON.stringify(originalState)], ['recentStations', 'cached'], ['photonBase', 'cached']]);
   let failWrite = !!options.failWrite;
   const context = {
     window: {
