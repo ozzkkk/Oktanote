@@ -9,7 +9,7 @@ For a new Supabase project:
 3. Run the complete contents of `migrations/20261130000100_create_user_sync_schema.sql`.
 4. Run the complete contents of `migrations/20261214000100_atomic_sync_batch.sql`.
 
-For an existing Oktanote project that already has `user_records` and `user_photos`, run only the new `20261214000100_atomic_sync_batch.sql` migration before enabling the atomic-sync app release.
+For the connected Oktanote-Cloud project, the `20261214000100_atomic_sync_batch` migration has been applied. Function privileges, SECURITY INVOKER status, trigger installation, an empty RPC call, and rollback/photo-reference failure-injection checks were verified.
 
 The base migration creates:
 - `public.user_records`: per-user JSON records for vehicles, refuels, expenses, trips, reminders, recurring entries and the budgets/active-vehicle snapshot.
