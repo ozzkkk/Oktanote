@@ -174,5 +174,21 @@ export function runBudgetCommitChecks() {
     notDueCount === 0 && notDue.context.state.expenses.length === 0 &&
     notDue.context.state.recurring[0].nextDate === '2999-01-01');
 
+
+  const readOnlyState = {
+    activeVehicleId: 'v1',
+    vehicles: [{ id: 'v1', name: 'Test araç', odometer: 10000, tankCapacity: 50 }],
+    refuels: [], expenses: [], trips: [], reminders: []
+  };
+  const readOnly = createBudgetHarness({ state: readOnlyState });
+  const beforeReadOnly = readOnly.context.stateRaw();
+  readOnly.context.window.YakitBudget.status();
+  readOnly.context.window.YakitBudget.openSettings();
+  readOnly.context.window.YakitBudget.openRecurring();
+  check('budget dashboard and editors do not silently mutate missing budget or recurring state',
+    readOnly.context.state.budgets === undefined &&
+    readOnly.context.state.recurring === undefined &&
+    readOnly.context.stateRaw() === beforeReadOnly);
+
   return checks;
 }
