@@ -346,7 +346,14 @@ ok('no third-party product refs', fuelio.length === 0, fuelio.join(', '));
 const settingsContext = {
   window: {},
   localStorage: { getItem: () => null, setItem: () => true, removeItem: () => true },
-  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout
+  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout,
+  createImageBitmap: async blob => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const jpeg = blob.type === 'image/jpeg' && bytes.length >= 4 &&
+      bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+    if (!jpeg) throw new Error('Synthetic image decoder rejected invalid fixture');
+    return { width: 1, height: 1, close() {} };
+  }
 };
 runInNewContext(settings, settingsContext, { timeout: 3000 });
 const validateBackup = settingsContext.window.YakitSettings.validateBackup;
