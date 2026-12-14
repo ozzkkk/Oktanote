@@ -250,7 +250,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and service worker cache generation are aligned', appVer === '12.9.32' && cacheVer === '12.9.32-atomic-photo-restore', appVer + ' / ' + cacheVer);
+ok('app version and service worker cache generation are aligned', appVer === '12.9.33' && cacheVer === '12.9.33-verified-photo-restore', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -261,7 +261,7 @@ ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
 ok('cloud sync is opt-in by default', /function enabled\(\)[^\n]*getItem\(ENABLED_KEY\) === 'true'/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
-ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch'"));
+ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
 ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
 ok('cloud sync checks for local edits during transfer', /latestLocalMap/.test(syncSource) && /Senkronizasyon sırasında cihazda yeni değişiklik/.test(syncSource));
 ok('cloud sync sends expected revisions for updates and SQL enforces them', /expected_revision: hasRevision \? Number\(remoteState\.revisions\[key\]\) : null/.test(syncSource) && /revision\s*=\s*v_expected_revision/i.test(readFileSync(join(root, 'supabase/migrations/20261214000100_atomic_sync_batch.sql'), 'utf8')));
