@@ -58,6 +58,8 @@ ok('shared commit adapter preserves detailed saveState errors',
   /persist:\s*\(\)\s*=>\s*\{\s*if\s*\(!saveState\(\)\)\s*throw new Error\(lastSaveStateError/.test(idIndexSource));
 ok('production refuel save uses the shared commit helper',
   /function saveRefuel\(\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
+ok('production refuel deletion uses the shared commit helper',
+  /function deleteRefuelRecord\(id\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
 
 ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', state.expenses)"));
