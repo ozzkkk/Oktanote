@@ -102,7 +102,8 @@ export async function runResetCommitChecks() {
     success.context.state.vehicles.length === 1 &&
     success.context.state.vehicles[0].id === 'v-oktanote-empty-default' &&
     success.context.state.refuels.length === 0 &&
-    JSON.parse(success.context.storageRaw()).vehicles[0].id === 'v-oktanote-empty-default' &&
+    JSON.parse(success.context.storageRaw()).vehicles[0].id === 'v-oktanote-empty-default');
+  check('successful full reset reports completion after asynchronous cleanup',
     success.events.toasts.includes('Tüm kayıtlar silindi; boş araçla başlandı'));
 
   check('reset cleanup runs only after durable state replacement',
