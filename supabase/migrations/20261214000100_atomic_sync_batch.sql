@@ -199,7 +199,7 @@ begin
       ) as photo_ref(value)
       join public.user_photos as photo_row
         on photo_row.user_id = new.user_id
-       and photo_row.photo_id = pg_catalog.substring(photo_ref.value from 5)
+       and photo_row.photo_id = pg_catalog.substr(photo_ref.value, 5)
        and photo_row.deleted_at is not null
      where pg_catalog.left(photo_ref.value, 4) = 'idb:'
   ) then
