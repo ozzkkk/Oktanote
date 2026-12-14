@@ -138,7 +138,7 @@ export async function runPhotoRestoreRuntimeChecks() {
     context.viewer.attributes['aria-hidden'] === 'false');
   check('photo viewer is moved above app modal stacking contexts',
     context.viewer.parentElement === context.document.body &&
-    context.viewer.style.position === 'fixed' && context.viewer.style.zIndex === '2147483647');
+    context.viewer.style.position === 'fixed' && context.viewer.style.zIndex === 2147483647);
   api.closeRefuelPhotoViewer({ target: context.viewer });
   check('photo viewer close clears the image and hides the viewer',
     context.viewerImage.src === '' && context.viewer.classes.has('hidden') &&
