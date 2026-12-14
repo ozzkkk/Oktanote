@@ -968,4 +968,8 @@ for (const result of runGpsCommitChecks()) ok(result.name, result.passed);
 const { runPhotoMigrationCommitChecks } = await import('./photo-migration-commit-runtime.mjs');
 for (const result of await runPhotoMigrationCommitChecks()) ok(result.name, result.passed);
 
+// Exercise production three-way merge behavior for concurrent edits, deletes and conflict choices.
+const { runSyncMergeChecks } = await import('./sync-merge-runtime.mjs');
+for (const result of runSyncMergeChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
