@@ -53,6 +53,12 @@
       var raw = localStorage.getItem(baselineKey(uid));
       if (!raw) return null;
       var baseline = JSON.parse(raw);
+      if (baseline && baseline._format === 'oktanote-sync-baseline' && baseline.version === 1) {
+        if (!baseline.records || typeof baseline.records !== 'object' || Array.isArray(baseline.records)) {
+          throw new Error('invalid combined record baseline');
+        }
+        baseline = baseline.records;
+      }
       // Migrate the previous app-state key without losing its data.
       if (baseline && Object.prototype.hasOwnProperty.call(baseline, 'budgets/__app_state__')) {
         var legacy = baseline['budgets/__app_state__'];
@@ -75,6 +81,16 @@
   function photoBaselineKey(uid) { return PHOTO_BASELINE_PREFIX + uid; }
   function readPhotoBaseline(uid) {
     try {
+      var combinedRaw = localStorage.getItem(baselineKey(uid));
+      if (combinedRaw) {
+        var combined = JSON.parse(combinedRaw);
+        if (combined && combined._format === 'oktanote-sync-baseline' && combined.version === 1) {
+          if (!Array.isArray(combined.photoIds) || combined.photoIds.some(function (id) { return typeof id !== 'string'; })) {
+            throw new Error('invalid combined photo baseline');
+          }
+          return combined.photoIds;
+        }
+      }
       var raw = localStorage.getItem(photoBaselineKey(uid));
       if (!raw) return null;
       var ids = JSON.parse(raw);
@@ -87,6 +103,22 @@
   function writePhotoBaseline(uid, ids) {
     try { localStorage.setItem(photoBaselineKey(uid), JSON.stringify(Array.from(new Set(ids || [])).sort())); }
     catch (_) { throw new Error('Fotoğraf senkronizasyon geçmişi kaydedilemedi; tekrar senkronize etmeden önce depolama alanını kontrol edin.'); }
+  }
+  function writeBaselineBundle(uid, records, photoIds) {
+    var bundle = {
+      _format: 'oktanote-sync-baseline',
+      version: 1,
+      records: records,
+      photoIds: Array.from(new Set(photoIds || [])).sort(),
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      // One localStorage write keeps record and photo baselines in lockstep.
+      localStorage.setItem(baselineKey(uid), JSON.stringify(bundle));
+      try { localStorage.removeItem(photoBaselineKey(uid)); } catch (_) {}
+    } catch (_) {
+      throw new Error('Senkronizasyon tamamlandı ancak birleşik cihaz geçmişi kaydedilemedi. Eski geçmiş korundu; tekrar denemeden önce depolama alanını kontrol edin.');
+    }
   }
   function stateToMap(state) {
     var map = {};
