@@ -7,6 +7,7 @@
   'use strict';
 
   var ENABLED_KEY = 'oktanote-cloud-sync-enabled-v1';
+  var OWNER_KEY = 'oktanote-cloud-sync-owner-v1';
   var BASELINE_PREFIX = 'oktanote-cloud-sync-baseline-v1:';
   var PHOTO_BASELINE_PREFIX = 'oktanote-cloud-sync-photo-baseline-v1:';
   var CONFLICT_PREFIX = 'oktanote-cloud-sync-conflicts-v1:';
@@ -16,8 +17,31 @@
   var busy = false;
   var activeSyncPromise = null;
 
-  function enabled() { try { return localStorage.getItem(ENABLED_KEY) === 'true'; } catch (_) { return false; } }
-  function setEnabled(value) { localStorage.setItem(ENABLED_KEY, value ? 'true' : 'false'); }
+  function enabled() {
+    try { return localStorage.getItem(ENABLED_KEY) === 'true' && !!localStorage.getItem(OWNER_KEY); }
+    catch (_) { return false; }
+  }
+  function setEnabled(value, userId) {
+    if (value) {
+      if (typeof userId !== 'string' || !userId.trim()) throw new Error('Senkronizasyonu etkinleştirmek için giriş yapılmış hesap doğrulanmalı.');
+      // Store the account owner before enabling sync. A legacy global toggle without
+      // an owner is deliberately treated as disabled until the user opts in again.
+      localStorage.setItem(OWNER_KEY, userId);
+      localStorage.setItem(ENABLED_KEY, 'true');
+    } else {
+      localStorage.setItem(ENABLED_KEY, 'false');
+      localStorage.removeItem(OWNER_KEY);
+    }
+  }
+  function assertSyncOwner(user) {
+    var owner = localStorage.getItem(OWNER_KEY);
+    if (!owner) throw new Error('Bu cihazdaki eski senkronizasyon tercihi bir hesaba bağlı değil. Güvenli aktarım için ayarlardan senkronizasyonu yeniden etkinleştirin.');
+    if (!user || !user.id || owner !== user.id) {
+      setEnabled(false);
+      throw new Error('Bu cihazdaki senkronizasyon başka bir hesap için etkinleştirilmişti. Yeni hesapla veri aktarımı durduruldu. Bu hesap için senkronizasyonu ayarlardan yeniden etkinleştirin.');
+    }
+    return true;
+  }
   function stable(value) {
     if (value === undefined) return '__undefined__';
     if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -530,6 +554,7 @@
     try {
       var auth = await getClientAndUser();
       var client = auth.client, user = auth.user;
+      assertSyncOwner(user);
       if (!window.YakitApp || !window.YakitApp.getState || !window.YakitApp.replaceState) {
         throw new Error('Oktanote yerel veri arayüzü hazır değil.');
       }
@@ -826,7 +851,8 @@
       }
       if (!confirm('Bulut senkronizasyonu etkinleştirilsin mi? Önce fotoğraflar dahil yerel güvenlik yedeği alınacak. Mevcut yerel kayıtlarınız silinmeyecek.')) return;
       try {
-        setEnabled(true);
+        var ownerAuth = await getClientAndUser();
+        setEnabled(true, ownerAuth.user.id);
         report('Güvenli ilk senkronizasyon başlatılıyor…', false);
         var result = await runSync();
         if (window.showToast) window.showToast('Bulut senkronizasyonu etkinleştirildi.');
