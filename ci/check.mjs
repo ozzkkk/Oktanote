@@ -897,6 +897,13 @@ for (const result of backupIntegrityChecks) ok(result.name, result.passed);
 const { runSyncPhotoReferenceChecks } = await import('./sync-photo-reference-runtime.mjs');
 for (const result of await runSyncPhotoReferenceChecks()) ok(result.name, result.passed);
 
+const { runSyncBaselineChecks } = await import('./sync-baseline-runtime.mjs');
+for (const result of runSyncBaselineChecks()) ok(result.name, result.passed);
+
+// Exercise partial cloud batch failure, retry reconciliation and photo tombstone ordering.
+const { runSyncAtomicChecks } = await import('./sync-atomic-runtime.mjs');
+for (const result of await runSyncAtomicChecks()) ok(result.name, result.passed);
+
 // The creation call sites are checked against their actual source files above.
 // Keep process.exit last so every registered assertion is executed.
 // Exercise the isolated production state-commit helper with failure-injection tests.
