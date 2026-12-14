@@ -5,8 +5,8 @@
 begin;
 
 create or replace function public.oktanote_apply_sync_batch_v2(
-  p_upserts jsonb default '[]'::jsonb,
-  p_deletes jsonb default '[]'::jsonb,
+  p_upserts jsonb,
+  p_deletes jsonb,
   p_photo_tombstones jsonb,
   p_photo_resurrections jsonb
 )
