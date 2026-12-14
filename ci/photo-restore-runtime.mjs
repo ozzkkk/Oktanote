@@ -37,13 +37,34 @@ export async function runPhotoRestoreRuntimeChecks() {
   const rows = new Map();
   const revoked = [];
   const created = [];
+  const transactionModes = [];
+  let failNextPut = false;
   const fakeDb = {
-    transaction() {
-      const tx = { oncomplete: null, onerror: null, onabort: null };
+    transaction(mode) {
+      transactionModes.push(mode);
+      const snapshot = new Map(rows);
+      const tx = { oncomplete: null, onerror: null, onabort: null, error: null };
+      let aborted = false;
+      let completionScheduled = false;
+      const scheduleComplete = () => {
+        if (completionScheduled) return;
+        completionScheduled = true;
+        setTimeout(() => { if (!aborted) tx.oncomplete?.(); }, 0);
+      };
       const store = {
         put(record) {
+          if (aborted) return;
+          if (failNextPut) {
+            failNextPut = false;
+            aborted = true;
+            rows.clear();
+            snapshot.forEach((value, key) => rows.set(key, value));
+            tx.error = new Error('simulated IndexedDB write failure');
+            setTimeout(() => tx.onabort?.(), 0);
+            return;
+          }
           rows.set(String(record.id), record);
-          setTimeout(() => tx.oncomplete?.(), 0);
+          scheduleComplete();
         },
         get(id) {
           const req = { result: undefined, onsuccess: null, onerror: null };
@@ -51,8 +72,9 @@ export async function runPhotoRestoreRuntimeChecks() {
           return req;
         },
         clear() {
+          if (aborted) return;
           rows.clear();
-          setTimeout(() => tx.oncomplete?.(), 0);
+          scheduleComplete();
         }
       };
       tx.objectStore = () => store;
@@ -112,12 +134,13 @@ export async function runPhotoRestoreRuntimeChecks() {
     extractFunction(source, 'async function idbPutPhoto('),
     extractFunction(source, 'async function idbGetPhoto('),
     extractFunction(source, 'async function idbClearPhotos('),
+    extractFunction(source, 'async function idbReplaceAllPhotos('),
     extractFunction(source, 'async function resolvePhotoUrl('),
     extractFunction(source, 'async function openRefuelPhoto('),
     extractFunction(source, 'function closeRefuelPhotoViewer('),
     extractMethod(source, 'replaceAllPhotos: async (records) => {')
   ];
-  runInNewContext(functions.join('\n') + '\nthis.photoApi = { idbPutPhoto, idbGetPhoto, idbClearPhotos, resolvePhotoUrl, openRefuelPhoto, closeRefuelPhotoViewer, replaceAllPhotos };', context, { timeout: 3000 });
+  runInNewContext(functions.join('\n') + '\nthis.photoApi = { idbPutPhoto, idbGetPhoto, idbClearPhotos, idbReplaceAllPhotos, resolvePhotoUrl, openRefuelPhoto, closeRefuelPhotoViewer, replaceAllPhotos };', context, { timeout: 3000 });
   const api = context.photoApi;
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
@@ -125,6 +148,8 @@ export async function runPhotoRestoreRuntimeChecks() {
   const original = new Blob(['sample-jpeg-payload'], { type: 'image/jpeg' });
   await api.replaceAllPhotos([{ id: 'pmxlu50rncwc94b', blob: original }]);
   const stored = await api.idbGetPhoto('pmxlu50rncwc94b');
+  check('photo-store replacement uses one read-write transaction',
+    transactionModes.filter(mode => mode === 'readwrite').length === 1);
   check('photo restore writes the exact referenced ID to IndexedDB', !!stored && stored.id === 'pmxlu50rncwc94b');
   check('photo restore preserves non-empty JPEG blob data', !!stored && stored.blob.type === 'image/jpeg' && stored.blob.size === original.size);
 
@@ -148,8 +173,34 @@ export async function runPhotoRestoreRuntimeChecks() {
   const cachedUrl = await api.resolvePhotoUrl('idb:pmxlu50rncwc94b');
   check('repeated photo resolution reuses the cached object URL', cachedUrl === url && created.length === 1);
 
+  const idsBeforeInvalidReplacement = [...rows.keys()].sort().join(',');
+  const transactionsBeforeInvalidReplacement = transactionModes.length;
+  let invalidReplacementRejected = false;
+  try {
+    await api.replaceAllPhotos([
+      { id: 'valid-staged-photo', blob: new Blob(['valid'], { type: 'image/jpeg' }) },
+      { id: 'invalid-staged-photo', blob: new Blob([], { type: 'image/jpeg' }) }
+    ]);
+  } catch (_) { invalidReplacementRejected = true; }
+  check('invalid photo replacement is rejected before existing photos are cleared',
+    invalidReplacementRejected &&
+    [...rows.keys()].sort().join(',') === idsBeforeInvalidReplacement &&
+    transactionModes.length === transactionsBeforeInvalidReplacement);
+
+  const beforeFailedTransaction = [...rows.keys()].sort().join(',');
+  failNextPut = true;
+  let transactionFailureRejected = false;
+  try {
+    await api.replaceAllPhotos([{ id: 'failed-photo', blob: new Blob(['failure'], { type: 'image/jpeg' }) }]);
+  } catch (_) { transactionFailureRejected = true; }
+  check('aborted IndexedDB replacement restores the complete previous photo set',
+    transactionFailureRejected && [...rows.keys()].sort().join(',') === beforeFailedTransaction);
+
   const replacement = new Blob(['replacement-jpeg-payload'], { type: 'image/jpeg' });
+  const readWriteCountBeforeReplacement = transactionModes.filter(mode => mode === 'readwrite').length;
   await api.replaceAllPhotos([{ id: 'pmxlu50rncwc94b', blob: replacement }]);
+  check('successful photo replacement is committed in exactly one IndexedDB transaction',
+    transactionModes.filter(mode => mode === 'readwrite').length === readWriteCountBeforeReplacement + 1);
   check('replacing restored photos revokes old object URLs', revoked.includes(url));
   const replacementUrl = await api.resolvePhotoUrl('idb:pmxlu50rncwc94b');
   check('photo reference resolves again after photo-store replacement',
