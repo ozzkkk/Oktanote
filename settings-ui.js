@@ -120,7 +120,7 @@
       row({ icon: 'circle-info', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Tema',
             desc: 'Açık, koyu veya sistem', badge: window.YakitTheme ? YakitTheme.label() : 'Sistem', action: 'theme', arrow: true }),
       row({ icon: 'calendar-days', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Bildirimler',
-            desc: 'Bakım, bütçe ve yedek hatırlatmaları', toggle: true, value: !!s.notifications, action: 'toggle-notifications' }),
+            desc: 'Uygulama açıkken bakım, bütçe ve yedek hatırlatmaları', toggle: true, value: !!s.notifications, action: 'toggle-notifications' }),
       row({ icon: 'ruler-combined', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'Mesafe birimi',
             desc: 'Kilometre veya mil', badge: S.distanceLabel(), action: 'units', arrow: true }),
       row({ icon: 'fill-drip', iconBg: '#e0f2fe', iconFg: '#0284c7', title: 'Hacim birimi',

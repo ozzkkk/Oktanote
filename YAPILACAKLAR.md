@@ -36,11 +36,11 @@
 - [x] **3.5 Eksik Font Awesome ikonları → boş ikon görünüyor.** `icons.css`'te `.x:before` kuralı olmayan ve gerçekten kullanılanlar: `fa-chevron-down` (4: drawer açılır gruplar + settings-ui:70), `fa-arrow-down` (pwa.js:180 güncelleme penceresi), `fa-eye` (index.html:588), `fa-right-from-bracket` (auth.js:161 "Oturumu kapat"), `fa-user-xmark` (auth.js:162 "Hesabı sil"), `fa-right-to-bracket` (auth.js:311 menü "Giriş yap"), `fa-regular fa-circle` (settings-ui.js:327,348 — ayrıca `fa-regular` font'u hiç yüklenmiyor, çift hatalı).
 - [x] **3.6 Koyu tema kırılgan:** `dark:` sınıfı kullanımı **0**; `theme.css` 15 `!important` override'ı ile boyanıyor; `charts.js:86-92` grid/etiket renkleri sabit `#e2e8f0`/`#94a3b8` → koyu temada soluk. Grafik renklerini CSS değişkeninden oku; yeni eklenen katmanlar için `theme.css` kapsamını genişlet.
 - [x] **3.7 Geniş ekran (tablet/Windows) kararı netleştirilmeli.** Uygulama bilinçli olarak **480px telefon çerçevesi** (`index.html` satır içi stil, `@media 640px` ile ortalanmış kart) ve HTML'de **hiç `sm:/md:/lg:` sınıfı yok**. Karar: telefon çerçevesi korunacak; tercih README içinde belgelendi.
-- [ ] **3.8 `index.html:2927` — hava durumu `cond` seçilmezse** form her zaman `'Güneşli'` varsayılanını (`:2440, :2490`) kayda geçiriyor; kullanıcı hiç dokunmasa bile kayıtta hava var. Varsayılanı "Belirtilmedi"/boş yap.
-- [ ] **3.9 `index.html:2927` — istasyon `selectedStationName || 'Belirtilmedi'`** veri olarak kaydediliyor; `stations.js` fiyat karşılaştırmasında sahte "'Belirtilmedi'" istasyonu oluşabilir. Kaydetmede `''`, gösterimde `|| 'Belirtilmedi'`.
-- [ ] **3.10 `index.html:733` + `i18n.js:313` — sıfırlama metni yanıltıcı.** Buton *"Varsayılan Verilere Sıfırla"* diyor, EN çeviri *"demo data loaded"* diyor; gerçek işlem ise **her şeyi silip boş araç bırakıyor** (`index.html:1673` doğru mesajı kullanıyor). Etiket + ölü EN anahtarını düzelt ("Tüm verileri sıfırla").
-- [ ] **3.11 `<noscript>` yok** → JS kapalıysa boş sayfa. Kısa bir uyarı ekle.
-- [ ] **3.12 Bildirimler mobilde güvenilmez değil:** `notify.js:42` `new Notification()` Android Chrome'da atılır; kalıcı gösterim için `sw.js`'e `showNotification` + `notificationclick` handler eklenmeli (bkz. 5.3).
+- [x] **3.8 `index.html:2927` — hava durumu `cond` seçilmezse** form her zaman `'Güneşli'` varsayılanını (`:2440, :2490`) kayda geçiriyor; kullanıcı hiç dokunmasa bile kayıtta hava var. Varsayılanı "Belirtilmedi"/boş yap.
+- [x] **3.9 `index.html:2927` — istasyon `selectedStationName || 'Belirtilmedi'`** veri olarak kaydediliyor; `stations.js` fiyat karşılaştırmasında sahte "'Belirtilmedi'" istasyonu oluşabilir. Kaydetmede `''`, gösterimde `|| 'Belirtilmedi'`.
+- [x] **3.10 `index.html:733` + `i18n.js:313` — sıfırlama metni yanıltıcı.** Buton *"Varsayılan Verilere Sıfırla"* diyor, EN çeviri *"demo data loaded"* diyor; gerçek işlem ise **her şeyi silip boş araç bırakıyor** (`index.html:1673` doğru mesajı kullanıyor). Etiket + ölü EN anahtarını düzelt ("Tüm verileri sıfırla").
+- [x] **3.11 `<noscript>` yok** → JS kapalıysa boş sayfa. Kısa bir uyarı ekle.
+- [x] **3.12 Bildirimler mobilde güvenilir değil:** `notify.js:42` `new Notification()` Android Chrome'da atılır; kalıcı gösterim için `sw.js`'e `showNotification` + `notificationclick` handler eklenmeli (bkz. 5.3).
 
 ## 4. 🛡️ Güvenlik & yedekleme
 

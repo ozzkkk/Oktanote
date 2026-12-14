@@ -5,7 +5,7 @@
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.28-crop1';
+const CACHE_VERSION = '12.9.28-ui2';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -255,4 +255,16 @@ self.addEventListener('message', (event) => {
       if (port) port.postMessage({ ready: n === OCR_ASSETS.length, cached: n, count: n, total: OCR_ASSETS.length });
     })());
   }
+});
+
+// Bildirime dokunulduğunda uygulamayı aç veya mevcut penceresine dön.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => client.url.startsWith(scope));
+    if (existing) return existing.focus();
+    return self.clients.openWindow(scope);
+  })());
 });

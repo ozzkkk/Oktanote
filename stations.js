@@ -12,7 +12,7 @@
     var map = {};
     s.refuels.forEach(function (r) {
       if (r.vehicleId !== id) return;
-      var name = String(r.station || '').trim(); if (!name) return;
+      var name = String(r.station || '').trim(); if (!name || name === 'Belirtilmedi') return;
       var price = Number(r.pricePerLiter) || (r.liters > 0 ? r.totalCost / r.liters : 0);
       if (!(price > 0)) return;
       var key = name.toLowerCase();

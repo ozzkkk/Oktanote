@@ -144,7 +144,7 @@
       var station = cell('station') || '';
       return { ok: true, rec: {
         date: date, time: time, odometer: isFinite(odo) ? odo : 0, liters: liters,
-        pricePerLiter: price, totalCost: total, station: station || 'Belirtilmedi',
+        pricePerLiter: price, totalCost: total, station: station,
         stationLat: isFinite(lat) && lat !== 0 ? lat : null,
         stationLon: isFinite(lon) && lon !== 0 ? lon : null,
         stationAddress: station, stationSource: station ? 'import' : '',

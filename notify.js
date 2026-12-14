@@ -28,22 +28,36 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function today() { return dateKey(new Date()); }
-  function once(key, title, body) {
+  var pending = {};
+  async function once(key, title, body) {
     var day = today();
     var l = log();
-    if (l[key] === day || sessionLog[key] === day) return false;
-    // Bildirim gerçekten oluşturulmadan "gönderildi" kaydı yazma.
-    if (!notify(title, body, key)) return false;
-    l[key] = day;
-    sessionLog[key] = day;
-    saveLog(l);
-    return true;
-  }
-  function notify(title, body, tag) {
-    if (!enabled()) return false;
-    if (!supported() || Notification.permission !== 'granted') return false;
+    if (l[key] === day || sessionLog[key] === day || pending[key]) return false;
+    pending[key] = true;
     try {
-      var n = new Notification(title, { body: body || '', tag: tag || title, icon: './icon-192.png' });
+      if (!await notify(title, body, key)) return false;
+      // Yeniden oku: aynı anda tamamlanan farklı bildirimlerin kayıtları kaybolmasın.
+      l = log();
+      l[key] = day;
+      sessionLog[key] = day;
+      saveLog(l);
+      return true;
+    } finally { delete pending[key]; }
+  }
+  async function notify(title, body, tag) {
+    if (!enabled() || !supported() || Notification.permission !== 'granted') return false;
+    var options = { body: body || '', tag: tag || title, icon: './icon-192.png' };
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        var registration = await navigator.serviceWorker.getRegistration();
+        if (registration && registration.active && registration.showNotification) {
+          await registration.showNotification(title, options);
+          return true;
+        }
+      }
+    } catch (e) { /* SW kullanılamıyorsa pencere bildirimini dene. */ }
+    try {
+      var n = new Notification(title, options);
       setTimeout(function () { try { n.close(); } catch (e) {} }, 8000);
       return true;
     } catch (e) { return false; }

@@ -4,6 +4,10 @@
 
 Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişliğinde telefon çerçevesiyle kullanılır. Geniş ekranlarda uygulama ayrı bir tablet veya masaüstü düzenine geçmez.
 
+## Bildirimler
+
+Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İzin verildiğinde desteklenen tarayıcılarda servis çalışanı üzerinden gösterilir. Uygulama kapalıyken kendiliğinden zamanlanmış hatırlatma gönderilmez.
+
 ## v12.1.0 değişiklikleri
 - Supabase e-posta/şifre ile hesap oluşturma ve oturum açma altyapısı eklendi.
 - Şifre sıfırlama ve yeni şifre belirleme akışları eklendi.

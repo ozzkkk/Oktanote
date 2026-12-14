@@ -155,6 +155,7 @@
     </style>
 </head>
 <body>
+<noscript><div style="padding:1rem;background:#fff;color:#111;font:16px sans-serif">Oktanote kullanmak için JavaScript etkin olmalıdır. / JavaScript is required to use Oktanote.</div></noscript>
 
 <div class="app-shell" id="app">
     <!-- Üst Uygulama Barı -->
@@ -729,7 +730,7 @@
             </button>
         </div>
         <div class="p-4 border-t border-slate-100 space-y-1">
-            <button onclick="resetDemoData()" class="w-full text-xs text-slate-400 hover:text-rose-600 py-1.5 transition">Varsayılan Verilere Sıfırla</button>
+            <button onclick="resetDemoData()" class="w-full text-xs text-slate-400 hover:text-rose-600 py-1.5 transition">Tüm verileri sıfırla</button>
             <!-- v10.9: Uygulamadan çıkış (en altta) -->
             <button onclick="exitApp()" class="w-full flex items-center justify-center gap-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl py-2.5 transition">
                 <i class="fa-solid fa-power-off"></i>
@@ -893,6 +894,7 @@
                 <div id="weather-status-text" class="text-[11px] text-slate-500">Şehir seçilmedi. Ayarlar’dan şehir seçin veya “Konumdan Güncelle”yi kullanın.</div>
                 <div class="grid grid-cols-2 gap-2">
                     <select id="refuel-weather-cond" aria-label="Hava durumu" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+                        <option value="">Belirtilmedi</option>
                         <option value="Güneşli">☀️ Güneşli</option>
                         <option value="Parçalı Bulutlu">⛅ Parçalı Bulutlu</option>
                         <option value="Bulutlu">☁️ Bulutlu</option>
@@ -900,7 +902,7 @@
                         <option value="Karlı">❄️ Karlı</option>
                     </select>
                     <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                        <input type="number" id="refuel-weather-temp" aria-label="Sıcaklık" value="18" class="w-full bg-transparent text-xs font-bold text-slate-800 focus:outline-none">
+                        <input type="number" id="refuel-weather-temp" aria-label="Sıcaklık" placeholder="°C" class="w-full bg-transparent text-xs font-bold text-slate-800 focus:outline-none">
                         <span class="text-xs font-semibold text-slate-500">°C</span>
                     </div>
                 </div>
@@ -2410,20 +2412,20 @@
         updateSelectedStationDisplay();
 
         // Hava durumu ayrıştırma
-        if (record.weather && record.weather.includes('·')) {
+        if (record.weather) {
             const parts = record.weather.split('·');
             const condStr = parts[0].trim();
-            const tempStr = parts[1].replace('°C', '').trim();
+            const tempStr = parts[1] ? parts[1].replace('°C', '').trim() : (condStr.endsWith('°C') ? condStr.replace('°C', '').trim() : '');
             const condEl = document.getElementById('refuel-weather-cond');
             const tempEl = document.getElementById('refuel-weather-temp');
-            if (condEl) condEl.value = condStr;
-            if (tempEl && !isNaN(parseFloat(tempStr))) tempEl.value = parseFloat(tempStr);
+            if (condEl) condEl.value = condStr.endsWith('°C') ? '' : condStr;
+            if (tempEl) tempEl.value = tempStr && !isNaN(parseFloat(tempStr)) ? parseFloat(tempStr) : '';
             document.getElementById('weather-status-text').textContent = `Kayıtlı hava durumu: ${record.weather}`;
         } else {
             const condReset = document.getElementById('refuel-weather-cond');
             const tempReset = document.getElementById('refuel-weather-temp');
-            if (condReset) condReset.value = 'Güneşli';
-            if (tempReset) tempReset.value = 18;
+            if (condReset) condReset.value = '';
+            if (tempReset) tempReset.value = '';
             const weatherStatus = document.getElementById('weather-status-text');
             if (weatherStatus) weatherStatus.textContent = weatherText('Bu kayıtta hava durumu yok. İsterseniz elle seçin.', 'This record has no weather. Pick manually if you like.');
         }
@@ -2472,8 +2474,8 @@
         if (weatherStatus) weatherStatus.textContent = weatherText('Şehir seçilmedi. “Şehir seç” ile bir şehir seçin.', 'No city selected. Use “Choose city” to pick one.');
         const condEl = document.getElementById('refuel-weather-cond');
         const tempEl = document.getElementById('refuel-weather-temp');
-        if (condEl) condEl.value = 'Güneşli';
-        if (tempEl) tempEl.value = 18;
+        if (condEl) condEl.value = '';
+        if (tempEl) tempEl.value = '';
         // v10.9: seçili şehir varsa hava durumunu otomatik getir (formu kilitlemez)
         try { updateWeatherCityBadge(); refreshWeatherForCity({ silent: false }); } catch (e) {}
         document.getElementById('refuel-modal').classList.remove('hidden');
@@ -2909,14 +2911,14 @@
             date: document.getElementById('refuel-date').value,
             time: document.getElementById('refuel-time').value,
             fullTank: document.getElementById('refuel-full').checked,
-            station: selectedStationName || 'Belirtilmedi',
+            station: selectedStationName || '',
             stationLat: selectedStationMeta ? selectedStationMeta.lat : null,
             stationLon: selectedStationMeta ? selectedStationMeta.lon : null,
             stationAddress: selectedStationMeta ? (selectedStationMeta.address || '') : '',
             stationSource: selectedStationMeta ? (selectedStationMeta.source || 'harita') : (selectedStationName ? 'manuel' : ''),
             stationOsmType: selectedStationMeta ? (selectedStationMeta.osmType || null) : null,
             stationOsmId: selectedStationMeta ? (selectedStationMeta.osmId || null) : null,
-            weather: `${cond} · ${temp}°C`,
+            weather: [cond, temp !== '' ? `${temp}°C` : ''].filter(Boolean).join(' · '),
             photos: [...currentRefuelPhotos],
             note: document.getElementById('refuel-note').value.trim()
         };
