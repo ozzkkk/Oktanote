@@ -181,6 +181,7 @@ function createSyncHarness() {
     getLocalPhotos: () => localPhotos.slice(),
     getStorage: key => storage.get(key),
     setFailNextVerification: () => { failNextVerification = true; },
+    allowNextBatch: () => { failNextBatch = false; },
     beforeNextBatch: fn => { beforeNextBatch = fn; },
     afterNextBatch: fn => { afterNextBatch = fn; },
     mutateRemoteRecord: (collection, id, mutate) => {
@@ -298,6 +299,7 @@ export async function runSyncAtomicChecks() {
   // A local edit made while the RPC is in flight must not be hidden by the
   // already-committed snapshot or acknowledged by an advanced baseline.
   const localRace = createSyncHarness();
+  localRace.allowNextBatch();
   localRace.afterNextBatch(() => localRace.mutateLocalRefuel(row => { row.totalCost = 700; }));
   let localChangeDetected = false, localRaceError = '';
   try { await localRace.context.window.YakitSync.syncNow(); }
