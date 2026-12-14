@@ -97,8 +97,7 @@ export async function runResetCommitChecks() {
 
   const success = createResetHarness();
   success.context.resetDemoData();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   check('resetDemoData commits the stable empty vehicle before reporting success',
     success.context.state.vehicles.length === 1 &&
     success.context.state.vehicles[0].id === 'v-oktanote-empty-default' &&
@@ -131,8 +130,7 @@ export async function runResetCommitChecks() {
 
   const recovery = createResetHarness({ recoveryRequired: true });
   recovery.context.resetDemoData();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   check('confirmed full reset can recover from a previous local recovery lock',
     recovery.context.dataRecoveryRequired === false &&
     recovery.context.state.vehicles[0].id === 'v-oktanote-empty-default');
@@ -146,8 +144,7 @@ export async function runResetCommitChecks() {
 
   const partialCleanup = createResetHarness({ failSettingsReset: true });
   partialCleanup.context.resetDemoData();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
   check('full reset reports settings/backup cleanup failure instead of showing an unqualified success',
     partialCleanup.events.idbClears === 1 &&
     partialCleanup.events.toasts.some(x => x.includes('Ayarlar veya uygulama içi yedekler')) &&
