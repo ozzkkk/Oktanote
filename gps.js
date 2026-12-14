@@ -72,22 +72,51 @@
   function cancel() { cleanup(); points = []; distance = 0; startedAt = null; renderPanel(); }
   function stop() {
     var s = st(); if (!s) return;
-    var v = s.vehicles.find(function (x) { return x.id === s.activeVehicleId; }) || s.vehicles[0];
-    var metrics = tripMetrics(distance, v.odometer);
     var start = points[0], end = points[points.length - 1];
     var now = new Date();
-    s.trips.push({
-      id: 'gps' + Date.now(), vehicleId: v.id, title: 'GPS gezisi',
+    var tripData = {
+      title: 'GPS gezisi',
       start: start ? ('GPS ' + start.lat.toFixed(4) + ',' + start.lon.toFixed(4)) : 'GPS başlangıç',
       end: end ? ('GPS ' + end.lat.toFixed(4) + ',' + end.lon.toFixed(4)) : 'GPS bitiş',
-      startDate: now.toISOString().slice(0, 10), startTime: startedAt ? new Date(startedAt).toTimeString().slice(0, 5) : now.toTimeString().slice(0, 5),
-      endDate: now.toISOString().slice(0, 10), endTime: now.toTimeString().slice(0, 5),
-      startOdo: metrics.startOdo, endOdo: metrics.endOdo, distance: metrics.distance,
-      category: 'Diğer', note: 'GPS ile ölçüldü · ' + points.length + ' nokta'
+      startDate: now.toISOString().slice(0, 10),
+      startTime: startedAt ? new Date(startedAt).toTimeString().slice(0, 5) : now.toTimeString().slice(0, 5),
+      endDate: now.toISOString().slice(0, 10),
+      endTime: now.toTimeString().slice(0, 5),
+      category: 'Diğer',
+      note: 'GPS ile ölçüldü · ' + points.length + ' nokta'
+    };
+    var result = window.YakitApp.commitState(function (draft) {
+      var vehicle = draft.vehicles.find(function (x) { return x.id === draft.activeVehicleId; }) || draft.vehicles[0];
+      if (!vehicle) throw new Error('GPS gezisi için araç bulunamadı.');
+      var metrics = tripMetrics(distance, vehicle.odometer);
+      draft.trips.push(Object.assign({
+        id: window.YakitDataSafety.createId('t', draft.trips),
+        vehicleId: vehicle.id,
+        startOdo: metrics.startOdo,
+        endOdo: metrics.endOdo,
+        distance: metrics.distance
+      }, tripData));
+    }, {
+      afterCommit: function () {
+        try {
+          cleanup();
+          points = [];
+          distance = 0;
+          startedAt = null;
+          if (window.renderAll) renderAll();
+          renderPanel();
+          toast('GPS gezisi kaydedildi');
+        } catch (error) {
+          console.error('GPS gezisi kaydedildi ancak ekran güncellenemedi:', error);
+          toast('GPS gezisi kaydedildi; ekran yenilenirken bir sorun oluştu.');
+        }
+      }
     });
-    save(); cleanup(); points = []; distance = 0; startedAt = null;
-    if (window.renderAll) renderAll(); renderPanel();
-    toast('GPS gezisi kaydedildi');
+    if (!result.ok) {
+      toast(result.rollbackOk === false
+        ? 'GPS gezisi kaydedilemedi. Veri güvenliği kilidi etkinleştirildi; izleme verileri korunuyor.'
+        : 'GPS gezisi kaydedilemedi: ' + (result.error && result.error.message || 'kayıt hatası') + '. İzleme devam ediyor.');
+    }
   }
   document.addEventListener('DOMContentLoaded', renderPanel);
   window.YakitGPS = { supported: supported, start: start, stop: stop, cancel: cancel, renderPanel: renderPanel, haversine: haversine, state: function () { return { active: watchId != null, distance: distance, points: points.length }; }, tripMetrics: tripMetrics };
