@@ -306,6 +306,41 @@
     return ids;
   }
 
+
+  async function assertDecodablePhoto(blob, id) {
+    if (!blob || typeof blob.size !== 'number' || blob.size < 1 || blob.size > 15 * 1024 * 1024) {
+      throw new Error('Fotoğraf verisi boş veya boyut sınırının dışında (' + id + ').');
+    }
+    var bitmapError = null;
+    if (typeof createImageBitmap === 'function') {
+      try {
+        var bitmap = await createImageBitmap(blob);
+        var valid = bitmap && bitmap.width > 0 && bitmap.height > 0;
+        if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+        if (valid) return true;
+        bitmapError = new Error('Görsel boyutları okunamadı');
+      } catch (error) { bitmapError = error; }
+    }
+    if (typeof Image === 'function' && typeof URL !== 'undefined' &&
+        URL && typeof URL.createObjectURL === 'function') {
+      var url = URL.createObjectURL(blob);
+      try {
+        await new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () {
+            if (image.naturalWidth > 0 && image.naturalHeight > 0) resolve();
+            else reject(new Error('Görsel boyutları geçersiz'));
+          };
+          image.onerror = function () { reject(new Error('Görsel dosyası çözümlenemedi')); };
+          image.src = url;
+        });
+        return true;
+      } finally { URL.revokeObjectURL(url); }
+    }
+    throw new Error('Fotoğraf geçerli bir görsel olarak çözümlenemedi (' + id + '). ' +
+      (bitmapError && bitmapError.message ? bitmapError.message : 'Bu tarayıcıda görsel doğrulaması yapılamıyor.'));
+  }
+
   async function syncPhotos(client, user, localPhotos, referencedPhotoIds) {
     var remote = await client.from('user_photos')
       .select('photo_id,storage_path,mime_type,metadata,deleted_at').eq('user_id', user.id);
@@ -331,12 +366,14 @@
         if (tombstoneFile.error || !tombstoneFile.data || !tombstoneFile.data.size) {
           throw new Error('Silinmiş işaretli fotoğrafın bulut dosyası doğrulanamadı (' + refId + '). Hiçbir kayıt değiştirilmedi.');
         }
+        await assertDecodablePhoto(tombstoneFile.data, refId);
         var cloudHash = await sha256(tombstoneFile.data);
         var storedHash = remotePhoto.metadata && remotePhoto.metadata.sha256;
         if (!storedHash || storedHash !== cloudHash) {
           throw new Error('Silinmiş işaretli fotoğrafın bulut bütünlük özeti eşleşmiyor (' + refId + '). Hiçbir kayıt değiştirilmedi.');
         }
         if (localById[refId]) {
+          await assertDecodablePhoto(localById[refId].blob, refId);
           var localTombstoneHash = await sha256(localById[refId].blob);
           if (localTombstoneHash !== cloudHash) {
             throw new Error('Cihazdaki fotoğraf ile bulut dosyası farklı (' + refId + '). Fotoğraf veya kayıt değiştirilmedi.');
@@ -385,6 +422,7 @@
 
     for (var i = 0; i < activeLocal.length; i++) {
       var photo = activeLocal[i], id = String(photo.id), path = user.id + '/' + id;
+      await assertDecodablePhoto(photo.blob, id);
       var existing = remoteById[id];
       if (existing && existing.deleted_at && !resurrectionIds.has(id)) {
         throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + ').');
