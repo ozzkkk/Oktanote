@@ -3976,6 +3976,7 @@
             return migrated;
         },
         getState: () => state,
+        normalizeState: candidate => normalizeStateData(candidate),
         commitState: (mutation, options) => stateCommit.commit(mutation, options),
         replaceState: (next) => {
             const serialized = JSON.stringify(next);
