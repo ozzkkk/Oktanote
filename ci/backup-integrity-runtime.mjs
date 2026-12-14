@@ -256,4 +256,53 @@ check('settings write and rollback failure activates recovery lock',
   settingsRestoreFailed && /Ayarlar geri alınamadı/.test(settingsRollbackLock) &&
   api.get().currency === 'USD' && storage === settingsRawBefore);
 
+
+// Verify the checksum gate against a simulated local IndexedDB snapshot store.
+const localSnapshots = new Map();
+const fakeSnapshotDb = {
+  objectStoreNames: { contains: () => true },
+  transaction() {
+    return {
+      objectStore() {
+        return {
+          get(id) {
+            const request = {};
+            queueMicrotask(() => { request.result = localSnapshots.get(id) || null; request.onsuccess?.(); });
+            return request;
+          }
+        };
+      }
+    };
+  }
+};
+context.indexedDB = {
+  open() {
+    const request = {};
+    queueMicrotask(() => { request.result = fakeSnapshotDb; request.onsuccess?.(); });
+    return request;
+  }
+};
+const checksumPayload = validBackup(7);
+const checksumBytes = new TextEncoder().encode(JSON.stringify(checksumPayload));
+const checksumDigest = await webcrypto.subtle.digest('SHA-256', checksumBytes);
+const checksumHex = Array.from(new Uint8Array(checksumDigest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+localSnapshots.set('safety-valid', { id: 'safety-valid', payload: checksumPayload, checksum: checksumHex });
+let validSafetyChecksum = false;
+try { validSafetyChecksum = await api.verifyLocalBackup('safety-valid'); } catch (_) {}
+check('safety snapshot read-back accepts a matching SHA-256 checksum', validSafetyChecksum === true);
+
+const tamperedPayload = validBackup(7);
+tamperedPayload.state.refuels = [{ id: 'tampered-after-checksum' }];
+localSnapshots.set('safety-tampered', { id: 'safety-tampered', payload: tamperedPayload, checksum: checksumHex });
+let tamperedSafetyRejected = false;
+try { await api.verifyLocalBackup('safety-tampered'); }
+catch (error) { tamperedSafetyRejected = /SHA-256 doğrulaması başarısız/i.test(error.message); }
+check('safety snapshot read-back rejects payload changed after checksum creation', tamperedSafetyRejected);
+
+localSnapshots.set('safety-no-checksum', { id: 'safety-no-checksum', payload: checksumPayload });
+let missingSafetyChecksumRejected = false;
+try { await api.verifyLocalBackup('safety-no-checksum'); }
+catch (error) { missingSafetyChecksumRejected = /SHA-256 doğrulama bilgisi bulunamadı/i.test(error.message); }
+check('safety snapshot read-back rejects a missing checksum', missingSafetyChecksumRejected);
+
 export { checks };
