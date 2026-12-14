@@ -2208,9 +2208,13 @@
 
     // Açılışta: eski base64 fotoğrafları IndexedDB'ye taşı
     async function migratePhotosToIndexedDb() {
-        let migrated = 0, failed = 0;
-        for (const r of state.refuels) {
-            if (!Array.isArray(r.photos)) { r.photos = []; continue; }
+        const candidates = [];
+        let failed = 0;
+        const originalRefuels = Array.isArray(state.refuels) ? state.refuels : [];
+
+        // Önce Blob'ları IndexedDB'ye yaz; canlı state'i henüz değiştirme.
+        for (const r of originalRefuels) {
+            if (!Array.isArray(r.photos)) continue;
             for (let i = 0; i < r.photos.length; i++) {
                 const ref = r.photos[i];
                 if (typeof ref === 'string' && ref.startsWith('data:')) {
@@ -2218,8 +2222,7 @@
                         const blob = dataUrlToBlob(ref);
                         const id = newPhotoId();
                         await idbPutPhoto(id, blob, { migratedFrom: 'localStorage' });
-                        r.photos[i] = IDB_PREFIX + id;
-                        migrated++;
+                        candidates.push({ refuelId: r.id, index: i, oldRef: ref, newRef: IDB_PREFIX + id, photoId: id });
                     } catch (e) {
                         failed++;
                         console.error('Fotoğraf taşınamadı:', e);
@@ -2227,12 +2230,47 @@
                 }
             }
         }
-        if (migrated > 0) {
-            saveState(); // localStorage artık sadece referans içerir → kota rahatlar
-            showToast(`${migrated} fotoğraf IndexedDB'ye taşındı ✓`);
+
+        // IDB yazımları sürerken kullanıcı aynı fotoğrafı değiştirmiş olabilir.
+        // Yalnızca hâlâ aynı base64 referansını taşıyan kayıtları commit et.
+        const applicable = candidates.filter(item => {
+            const current = state.refuels.find(r => r.id === item.refuelId);
+            return !!(current && Array.isArray(current.photos) && current.photos[item.index] === item.oldRef);
+        });
+        const orphanIds = candidates.filter(item => !applicable.includes(item)).map(item => item.photoId);
+
+        if (applicable.length) {
+            const result = stateCommit.commit(draft => {
+                applicable.forEach(item => {
+                    const refuel = draft.refuels.find(r => r.id === item.refuelId);
+                    if (!refuel || !Array.isArray(refuel.photos) || refuel.photos[item.index] !== item.oldRef) {
+                        throw new Error('Fotoğraf kaydı taşıma sırasında değişti; eski fotoğraf verisi korundu.');
+                    }
+                    refuel.photos[item.index] = item.newRef;
+                });
+            }, {
+                afterCommit: () => showToast(`${applicable.length} fotoğraf IndexedDB'ye taşındı ✓`)
+            });
+
+            if (!result.ok) {
+                const cleanupIds = candidates.map(item => item.photoId);
+                try { await idbDeletePhotos(cleanupIds); }
+                catch (cleanupError) { console.warn('Başarısız fotoğraf taşıma artıkları temizlenemedi:', cleanupError); }
+                failed += applicable.length;
+                showToast(result.rollbackOk === false
+                    ? 'Fotoğraf taşıma kaydı başarısız. Veri güvenliği kilidi etkinleştirildi; eski fotoğraflar korunuyor.'
+                    : 'Fotoğraflar taşındı ancak kayıt güncellenemedi; eski fotoğraflar korundu.');
+                if (failed > 0) showToast(`⚠️ ${failed} fotoğraf taşınamadı, eski yerde kaldı`);
+                return 0;
+            }
+        }
+
+        if (orphanIds.length) {
+            try { await idbDeletePhotos(orphanIds); }
+            catch (cleanupError) { console.warn('Kullanılmayan taşınmış fotoğraflar temizlenemedi:', cleanupError); }
         }
         if (failed > 0) showToast(`⚠️ ${failed} fotoğraf taşınamadı, eski yerde kaldı`);
-        return migrated;
+        return applicable.length;
     }
 
     // Hiçbir kaydın referans vermediği fotoğrafları temizle
@@ -2847,7 +2885,12 @@
                 if (!continueExit) return;
             }
         }
-        try { saveState(); } catch (e) { console.warn('Çıkışta kayıt yazılamadı:', e); }
+        if (!saveState()) {
+            const continueExit = confirm(weatherText(
+                'Son yerel kayıt doğrulanamadı. Uygulamadan çıkarsanız son değişiklikler kaybolabilir. Yine de çıkılsın mı?',
+                'The latest local save could not be verified. Some recent changes may be lost if you exit. Continue?'));
+            if (!continueExit) return;
+        }
         try { if (window.YakitSettings && window.YakitSettings.save) window.YakitSettings.save(); } catch (e) {}
         try { if (window.YakitOCR && window.YakitOCR.terminate) await window.YakitOCR.terminate(); } catch (e) {}
         try { if (window.YakitContact) window.YakitContact.close(); } catch (e) {}
