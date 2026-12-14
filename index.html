@@ -1602,6 +1602,43 @@
     // v4: Sahte istasyon listesi kaldırıldı. Gerçek veriler Photon/OpenStreetMap'ten
     // kullanıcı isteğiyle gelir; internet yoksa son kullanılanlar ve manuel giriş çalışır.
 
+    function normalizeStateData(parsed) {
+        if (parsed && typeof parsed === 'object') {
+            // Şema doğrulama: eksik/bozuk alanları mevcut varsayılanlarla birleştir.
+            const merged = {
+                activeVehicleId: typeof parsed.activeVehicleId === 'string' ? parsed.activeVehicleId : defaultState.activeVehicleId,
+                vehicles: Array.isArray(parsed.vehicles) && parsed.vehicles.length ? parsed.vehicles : JSON.parse(JSON.stringify(defaultState.vehicles)),
+                refuels: Array.isArray(parsed.refuels) ? parsed.refuels : [],
+                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+                trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+                reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
+                budgets: parsed.budgets && typeof parsed.budgets === 'object' ? parsed.budgets : {},
+                recurring: Array.isArray(parsed.recurring) ? parsed.recurring : []
+            };
+            merged.vehicles = merged.vehicles.filter(v => v && typeof v.id === 'string' && typeof v.name === 'string')
+                .map(v => ({ ...v, odometer: Number(v.odometer) || 0, tankCapacity: Number(v.tankCapacity) || 50, fuelType: v.fuelType || 'Benzin', icon: typeof v.icon === 'string' ? v.icon : 'car', color: typeof v.color === 'string' ? v.color : 'slate' }));
+            if (!merged.vehicles.length) merged.vehicles = JSON.parse(JSON.stringify(defaultState.vehicles));
+            merged.refuels = merged.refuels.filter(r => r && typeof r.id === 'string')
+                .map(r => ({ ...r, odometer: Number(r.odometer) || 0, liters: Number(r.liters) || 0, totalCost: Number(r.totalCost) || 0, pricePerLiter: Number(r.pricePerLiter) || 0 }));
+            merged.expenses = merged.expenses.filter(e => e && typeof e.id === 'string')
+                .map(e => ({ ...e, amount: Number(e.amount) || 0 }));
+            merged.trips = merged.trips.filter(t => t && typeof t.id === 'string')
+                .map(t => ({ ...t, distance: Number(t.distance) || 0, startOdo: Number(t.startOdo) || 0, endOdo: Number(t.endOdo) || 0 }));
+            merged.reminders = merged.reminders.filter(m => m && typeof m.id === 'string' && typeof m.vehicleId === 'string')
+                .map(m => ({ ...m, type: typeof m.type === 'string' ? m.type : 'custom', title: typeof m.title === 'string' ? m.title : '',
+                    dueDate: typeof m.dueDate === 'string' ? m.dueDate : '',
+                    dueKm: m.dueKm == null || m.dueKm === '' ? null : Number(m.dueKm) || 0,
+                    intervalKm: m.intervalKm == null || m.intervalKm === '' ? null : Number(m.intervalKm) || 0,
+                    intervalMonths: m.intervalMonths == null || m.intervalMonths === '' ? null : Number(m.intervalMonths) || 0,
+                    done: !!m.done, note: typeof m.note === 'string' ? m.note : '' }));
+            merged.recurring = merged.recurring.filter(r => r && typeof r.id === 'string' && typeof r.vehicleId === 'string')
+                .map(r => ({ ...r, amount: Number(r.amount) || 0, intervalMonths: Math.max(1, Number(r.intervalMonths) || 1), nextDate: typeof r.nextDate === 'string' ? r.nextDate : '' }));
+            if (!merged.vehicles.some(v => v.id === merged.activeVehicleId)) merged.activeVehicleId = merged.vehicles[0].id;
+            return merged;
+        }
+        return JSON.parse(JSON.stringify(defaultState));
+    }
+
     function loadState() {
         let saved = null;
         try {
@@ -1609,48 +1646,20 @@
             if (saved) {
                 const inspection = window.YakitDataSafety.inspect(saved);
                 if (!inspection.ok) {
-                    dataRecoveryRequired = true; dataRecoveryRaw = saved; dataRecoveryReason = inspection.reason;
+                    dataRecoveryRequired = true;
+                    dataRecoveryRaw = saved;
+                    dataRecoveryReason = inspection.reason;
                     console.error('Kayıt kurtarma gerekli:', inspection.reason);
                     return JSON.parse(JSON.stringify(defaultState));
                 }
-                dataRecoveryRequired = false; dataRecoveryRaw = null; dataRecoveryReason = '';
-                const parsed = inspection.data;
-                // Şema doğrulama: eksik/bozuk alanları varsayılanlarla birleştir
-                if (parsed && typeof parsed === 'object') {
-                    const merged = {
-                        activeVehicleId: typeof parsed.activeVehicleId === 'string' ? parsed.activeVehicleId : defaultState.activeVehicleId,
-                        vehicles: Array.isArray(parsed.vehicles) && parsed.vehicles.length ? parsed.vehicles : JSON.parse(JSON.stringify(defaultState.vehicles)),
-                        refuels: Array.isArray(parsed.refuels) ? parsed.refuels : [],
-                        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-                        trips: Array.isArray(parsed.trips) ? parsed.trips : [],
-                        reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
-                        budgets: parsed.budgets && typeof parsed.budgets === 'object' ? parsed.budgets : {},
-                        recurring: Array.isArray(parsed.recurring) ? parsed.recurring : []
-                    };
-                    merged.vehicles = merged.vehicles.filter(v => v && typeof v.id === 'string' && typeof v.name === 'string')
-                        .map(v => ({ ...v, odometer: Number(v.odometer) || 0, tankCapacity: Number(v.tankCapacity) || 50, fuelType: v.fuelType || 'Benzin', icon: typeof v.icon === 'string' ? v.icon : 'car', color: typeof v.color === 'string' ? v.color : 'slate' }));
-                    if (!merged.vehicles.length) merged.vehicles = JSON.parse(JSON.stringify(defaultState.vehicles));
-                    merged.refuels = merged.refuels.filter(r => r && typeof r.id === 'string')
-                        .map(r => ({ ...r, odometer: Number(r.odometer) || 0, liters: Number(r.liters) || 0, totalCost: Number(r.totalCost) || 0, pricePerLiter: Number(r.pricePerLiter) || 0 }));
-                    merged.expenses = merged.expenses.filter(e => e && typeof e.id === 'string')
-                        .map(e => ({ ...e, amount: Number(e.amount) || 0 }));
-                    merged.trips = merged.trips.filter(t => t && typeof t.id === 'string')
-                        .map(t => ({ ...t, distance: Number(t.distance) || 0, startOdo: Number(t.startOdo) || 0, endOdo: Number(t.endOdo) || 0 }));
-                    merged.reminders = merged.reminders.filter(m => m && typeof m.id === 'string' && typeof m.vehicleId === 'string')
-                        .map(m => ({ ...m, type: typeof m.type === 'string' ? m.type : 'custom', title: typeof m.title === 'string' ? m.title : '',
-                            dueDate: typeof m.dueDate === 'string' ? m.dueDate : '',
-                            dueKm: m.dueKm == null || m.dueKm === '' ? null : Number(m.dueKm) || 0,
-                            intervalKm: m.intervalKm == null || m.intervalKm === '' ? null : Number(m.intervalKm) || 0,
-                            intervalMonths: m.intervalMonths == null || m.intervalMonths === '' ? null : Number(m.intervalMonths) || 0,
-                            done: !!m.done, note: typeof m.note === 'string' ? m.note : '' }));
-                    merged.recurring = merged.recurring.filter(r => r && typeof r.id === 'string' && typeof r.vehicleId === 'string')
-                        .map(r => ({ ...r, amount: Number(r.amount) || 0, intervalMonths: Math.max(1, Number(r.intervalMonths) || 1), nextDate: typeof r.nextDate === 'string' ? r.nextDate : '' }));
-                    if (!merged.vehicles.some(v => v.id === merged.activeVehicleId)) merged.activeVehicleId = merged.vehicles[0].id;
-                    return merged;
-                }
+                dataRecoveryRequired = false;
+                dataRecoveryRaw = null;
+                dataRecoveryReason = '';
+                return normalizeStateData(inspection.data);
             }
         } catch (e) {
-            dataRecoveryRequired = true; dataRecoveryRaw = saved;
+            dataRecoveryRequired = true;
+            dataRecoveryRaw = saved;
             dataRecoveryReason = 'Kayıt okunurken hata oluştu: ' + (e && e.message ? e.message : 'bilinmeyen hata');
             console.error('Veri yükleme hatası:', e);
         }
