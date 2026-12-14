@@ -40,7 +40,7 @@ function createRefuelHarness(options = {}) {
     selectedStationName: 'Test istasyon',
     selectedStationMeta: null,
     sessionAddedPhotoIds: { clear() {} },
-    getActiveVehicle() { return this.state.vehicles.find(v => v.id === this.state.activeVehicleId); },
+    getActiveVehicle() { return context.state.vehicles.find(v => v.id === context.state.activeVehicleId); },
     readDistInput() { return 1100; },
     readVolInput(id) { return id === 'refuel-tank-capacity' ? 55 : 20; },
     readPriceInput() { return 60; },
