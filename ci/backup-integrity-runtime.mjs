@@ -116,4 +116,25 @@ releaseInit();
 await firstRestore;
 check('concurrent restore is rejected while another restore is active', concurrentRejected);
 
+
+// An empty or non-image Blob can be stored in IndexedDB by a damaged/legacy
+// record. Export must reject it before creating a file that restore cannot read.
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => ({ ...baseState, refuels: [{ id: 'r-empty-photo', photos: ['idb:empty-photo'] }] }),
+  getAllPhotos: async () => [{ id: 'empty-photo', blob: new Blob([], { type: 'image/jpeg' }) }]
+};
+let emptyPhotoExportRejected = false;
+try { await api.downloadBackup(); }
+catch (error) { emptyPhotoExportRejected = /Yedek doğrulanamadı|fotoğraf/i.test(error.message); }
+check('file export rejects an empty referenced photo before creating an unusable backup', emptyPhotoExportRejected);
+
+context.window.YakitApp.getAllPhotos = async () => [
+  { id: 'empty-photo', blob: new Blob(['not an image'], { type: 'text/plain' }) }
+];
+let invalidMimeExportRejected = false;
+try { await api.shareBackup(); }
+catch (error) { invalidMimeExportRejected = /Yedek doğrulanamadı|fotoğraf/i.test(error.message); }
+check('share export rejects a referenced non-image Blob before sharing', invalidMimeExportRejected);
+
 export { checks };
