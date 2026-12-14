@@ -17,7 +17,7 @@ function fixture(options = {}) {
   const api = apiContext.window.YakitStateCommit.create({
     getState: () => state,
     setState: value => { state = value; },
-    readPersisted: () => corruptReadBack && persistedCount > 0 ? raw + ' ' : raw,
+    readPersisted: () => { if (corruptReadBack && persistedCount > 0) { corruptReadBack = false; return raw + ' '; } return raw; },
     writePersisted: value => { if (failWrite) throw new Error('storage write failed'); raw = value; },
     restorePersisted: value => { if (failRestore) throw new Error('storage restore failed'); if (!ignoreRestore) raw = value; },
     validateState: value => value && Number.isInteger(value.count) && Array.isArray(value.items)
