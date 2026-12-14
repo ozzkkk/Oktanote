@@ -1558,6 +1558,7 @@
 
 <script>
     const STORAGE_KEY = 'yakit_takip_data_v1';
+    const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock';
     let dataRecoveryRequired = false, dataRecoveryRaw = null, dataRecoveryReason = '';
     let lastSaveStateError = '';
 
@@ -1641,8 +1642,18 @@
 
     function loadState() {
         let saved = null;
+        let persistentRecoveryLock = null;
         try {
+            const lockRaw = localStorage.getItem(DATA_RECOVERY_LOCK_KEY);
+            if (lockRaw) {
+                try { persistentRecoveryLock = JSON.parse(lockRaw); } catch (lockParseError) {}
+            }
             saved = localStorage.getItem(STORAGE_KEY);
+            if (persistentRecoveryLock && persistentRecoveryLock.active === true) {
+                dataRecoveryRequired = true;
+                dataRecoveryRaw = saved;
+                dataRecoveryReason = String(persistentRecoveryLock.reason || 'Önceki bir işlem güvenli biçimde geri alınamadı.');
+            }
             if (saved) {
                 const inspection = window.YakitDataSafety.inspect(saved);
                 if (!inspection.ok) {
@@ -1652,9 +1663,11 @@
                     console.error('Kayıt kurtarma gerekli:', inspection.reason);
                     return JSON.parse(JSON.stringify(defaultState));
                 }
-                dataRecoveryRequired = false;
-                dataRecoveryRaw = null;
-                dataRecoveryReason = '';
+                if (!persistentRecoveryLock || persistentRecoveryLock.active !== true) {
+                    dataRecoveryRequired = false;
+                    dataRecoveryRaw = null;
+                    dataRecoveryReason = '';
+                }
                 return normalizeStateData(inspection.data);
             }
         } catch (e) {
@@ -1664,6 +1677,28 @@
             console.error('Veri yükleme hatası:', e);
         }
         return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function markDataRecoveryRequired(reason) {
+        dataRecoveryRequired = true;
+        try { dataRecoveryRaw = localStorage.getItem(STORAGE_KEY); }
+        catch (readError) { dataRecoveryRaw = null; }
+        dataRecoveryReason = String(reason || 'Veri geri alma işlemi doğrulanamadı.');
+        lastSaveStateError = dataRecoveryReason;
+        localStorage.setItem(DATA_RECOVERY_LOCK_KEY, JSON.stringify({
+            active: true, reason: dataRecoveryReason, at: new Date().toISOString()
+        }));
+        showDataRecoveryNotice();
+        return true;
+    }
+
+    function clearDataRecoveryLock() {
+        localStorage.removeItem(DATA_RECOVERY_LOCK_KEY);
+    }
+
+    function restoreDataRecoveryLock(raw) {
+        if (raw == null) localStorage.removeItem(DATA_RECOVERY_LOCK_KEY);
+        else localStorage.setItem(DATA_RECOVERY_LOCK_KEY, raw);
     }
 
     function saveState() {
@@ -1703,21 +1738,19 @@
             dataRecoveryRequired,
             dataRecoveryRaw,
             dataRecoveryReason,
-            lastSaveStateError
+            lastSaveStateError,
+            recoveryLockRaw: localStorage.getItem(DATA_RECOVERY_LOCK_KEY)
         }),
         restoreContext: snapshot => {
             dataRecoveryRequired = snapshot.dataRecoveryRequired;
             dataRecoveryRaw = snapshot.dataRecoveryRaw;
             dataRecoveryReason = snapshot.dataRecoveryReason;
             lastSaveStateError = snapshot.lastSaveStateError;
+            restoreDataRecoveryLock(snapshot.recoveryLockRaw);
         },
         onRollbackFailure: error => {
-            dataRecoveryRequired = true;
-            try { dataRecoveryRaw = localStorage.getItem(STORAGE_KEY); }
-            catch (readError) { dataRecoveryRaw = null; }
-            dataRecoveryReason = 'Kayıt işlemi geri alınırken doğrulama başarısız oldu. Yeni kayıtlar güvenlik için durduruldu. ' +
-                (error && error.message ? error.message : String(error));
-            lastSaveStateError = dataRecoveryReason;
+            markDataRecoveryRequired('Kayıt işlemi geri alınırken doğrulama başarısız oldu. Yeni kayıtlar güvenlik için durduruldu. ' +
+                (error && error.message ? error.message : String(error)));
             console.error('Kayıt geri alma hatası; kurtarma kilidi etkinleştirildi:', error);
         }
     });
@@ -1747,6 +1780,7 @@
                 dataRecoveryRequired = false;
                 dataRecoveryRaw = null;
                 dataRecoveryReason = '';
+                clearDataRecoveryLock();
             },
             afterCommit: async () => {
                 const cleanupWarnings = [];
@@ -4071,6 +4105,7 @@
             return migrated;
         },
         getState: () => state,
+        markDataRecoveryRequired: markDataRecoveryRequired,
         normalizeState: candidate => normalizeStateData(candidate),
         commitState: (mutation, options) => stateCommit.commit(mutation, options),
         replaceState: (next) => {
@@ -4092,6 +4127,7 @@
                     dataRecoveryRequired = false;
                     dataRecoveryRaw = null;
                     dataRecoveryReason = '';
+                    clearDataRecoveryLock();
                 },
                 afterCommit: () => {
                     sessionAddedPhotoIds.clear();

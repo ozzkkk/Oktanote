@@ -11,7 +11,9 @@ function createResetHarness(options = {}) {
     expenses: [{ id: 'e1', vehicleId: 'v1', amount: 100 }],
     trips: [], reminders: [], budgets: { v1: 500 }, recurring: []
   };
+  const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock';
   const storage = new Map([[STORAGE_KEY, options.recoveryRequired ? '{broken' : JSON.stringify(originalState)], ['recentStations', 'cached'], ['photonBase', 'cached']]);
+  if (options.recoveryRequired) storage.set(DATA_RECOVERY_LOCK_KEY, JSON.stringify({ active: true, reason: 'invalid old data' }));
   let failWrite = !!options.failWrite;
   const context = {
     window: {
@@ -19,6 +21,8 @@ function createResetHarness(options = {}) {
       YakitI18n: { setLang(lang, opts) { if (lang === 'tr' && opts.force) events.langResets++; } }
     },
     STORAGE_KEY,
+    DATA_RECOVERY_LOCK_KEY,
+    clearDataRecoveryLock() { storage.delete(DATA_RECOVERY_LOCK_KEY); },
     RECENT_STATIONS_KEY: 'recentStations',
     PHOTON_BASE_KEY: 'photonBase',
     state: JSON.parse(JSON.stringify(originalState)),
@@ -66,13 +70,16 @@ function createResetHarness(options = {}) {
       dataRecoveryRequired: context.dataRecoveryRequired,
       dataRecoveryRaw: context.dataRecoveryRaw,
       dataRecoveryReason: context.dataRecoveryReason,
-      lastSaveStateError: context.lastSaveStateError
+      lastSaveStateError: context.lastSaveStateError,
+      recoveryLockRaw: context.localStorage.getItem(DATA_RECOVERY_LOCK_KEY)
     }),
     restoreContext: value => {
       context.dataRecoveryRequired = value.dataRecoveryRequired;
       context.dataRecoveryRaw = value.dataRecoveryRaw;
       context.dataRecoveryReason = value.dataRecoveryReason;
       context.lastSaveStateError = value.lastSaveStateError;
+      if (value.recoveryLockRaw == null) context.localStorage.removeItem(DATA_RECOVERY_LOCK_KEY);
+      else context.localStorage.setItem(DATA_RECOVERY_LOCK_KEY, value.recoveryLockRaw);
     },
     onRollbackFailure: error => {
       context.dataRecoveryRequired = true;

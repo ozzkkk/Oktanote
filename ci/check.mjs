@@ -250,7 +250,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and service worker cache generation are aligned', appVer === '12.9.35' && cacheVer === '12.9.35-image-restore-validation', appVer + ' / ' + cacheVer);
+ok('app version and service worker cache generation are aligned', appVer === '12.9.36' && cacheVer === '12.9.36-restore-rollback-lock', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -274,7 +274,7 @@ ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.d
 ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version and service worker cache generation match the image restore validation release', appVer === '12.9.35' && cacheVer === '12.9.35-image-restore-validation');
+ok('app version and service worker cache generation match the restore rollback lock release', appVer === '12.9.36' && cacheVer === '12.9.36-restore-rollback-lock');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
@@ -283,6 +283,10 @@ ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
 
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 ok('app blocks writes while recovery is required', indexHtml.includes('if (dataRecoveryRequired)') && indexHtml.includes('return false;'));
+ok('restore rollback failures persist a recovery lock across reloads', indexHtml.includes("const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock'") && indexHtml.includes('function markDataRecoveryRequired(reason)') && indexHtml.includes('persistentRecoveryLock.active === true'));
+ok('successful validated restore clears the persistent recovery lock transactionally', indexHtml.includes('clearDataRecoveryLock();') && indexHtml.includes('restoreDataRecoveryLock(snapshot.recoveryLockRaw)'));
+ok('restore refuses photo replacement without snapshot and atomic replacement APIs', readFileSync(join(root, 'settings.js'), 'utf8').includes('Fotoğraf deposu güvenli ve geri alınabilir biçimde değiştirilemiyor.'));
+ok('pre-restore safety snapshot is read back and SHA-256 verified', readFileSync(join(root, 'settings.js'), 'utf8').includes('await verifyLocalBackup(safety.id)') && /async function verifyLocalBackup\(id\)/.test(readFileSync(join(root, 'settings.js'), 'utf8')));
 ok('app offers raw local data export', /downloadDataRecoveryBackup/.test(indexHtml) && /dataRecoveryRaw/.test(indexHtml));
 ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw));
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
@@ -323,8 +327,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.35', /var APP_VERSION = '12\.9\.35'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.35 image restore validation release', /const CACHE_VERSION = '12\.9\.35-image-restore-validation'/.test(sw));
+ok('app version is explicitly bumped to 12.9.36', /var APP_VERSION = '12\.9\.36'/.test(settings));
+ok('service worker cache generation is refreshed for 12.9.36 restore rollback lock release', /const CACHE_VERSION = '12\.9\.36-restore-rollback-lock'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));

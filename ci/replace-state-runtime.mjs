@@ -28,6 +28,7 @@ function createReplaceHarness(options = {}) {
     dataRecoveryRaw: options.recoveryRequired ? storage.raw : null,
     dataRecoveryReason: options.recoveryRequired ? 'invalid previous state' : '',
     lastSaveStateError: '',
+    clearDataRecoveryLock() {},
     sessionAddedPhotoIds: new Set(['session-photo']),
     photoUrlCache: new Map([['cached-photo', 'blob:cached-photo']]),
     revokePhotoUrl(id) { events.revoked.push(id); },
