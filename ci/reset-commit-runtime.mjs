@@ -98,6 +98,7 @@ export async function runResetCommitChecks() {
   const success = createResetHarness();
   success.context.resetDemoData();
   await new Promise(resolve => setTimeout(resolve, 0));
+  console.log('RESET TEST DEBUG', JSON.stringify(success.events));
   check('resetDemoData commits the stable empty vehicle before reporting success',
     success.context.state.vehicles.length === 1 &&
     success.context.state.vehicles[0].id === 'v-oktanote-empty-default' &&
