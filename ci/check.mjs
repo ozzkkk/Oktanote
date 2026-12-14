@@ -66,8 +66,8 @@ ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.in
 ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', draft.trips)"));
 ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', draft\.vehicles\)/g) || []).length === 2);
 ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', draft.reminders)"));
-ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', st().recurring)"));
-ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', s.expenses)"));
+ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', draft.recurring)"));
+ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', draft.expenses)"));
 ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', s.refuels)") && idCsvSource.includes("createId('csvE', s.expenses)"));
 const goodLocalState = { activeVehicleId: 'v1', vehicles: [{ id: 'v1', name: 'Test' }], refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {} };
 ok('local data safety accepts valid state', inspectLocalData(JSON.stringify(goodLocalState)).ok);
@@ -918,5 +918,9 @@ for (const result of runVehicleCommitChecks()) ok(result.name, result.passed);
 // Exercise production maintenance reminder operations against the shared commit helper.
 const { runMaintenanceCommitChecks } = await import('./maintenance-commit-runtime.mjs');
 for (const result of runMaintenanceCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production budget and recurring expense operations against the shared commit helper.
+const { runBudgetCommitChecks } = await import('./budget-commit-runtime.mjs');
+for (const result of runBudgetCommitChecks()) ok(result.name, result.passed);
 
 process.exit(fail ? 1 : 0);
