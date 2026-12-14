@@ -64,7 +64,7 @@ ok('production refuel deletion uses the shared commit helper',
 ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', draft.expenses)"));
 ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', draft.trips)"));
-ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', state\.vehicles\)/g) || []).length === 2);
+ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', draft\.vehicles\)/g) || []).length === 2);
 ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', st.reminders)"));
 ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', st().recurring)"));
 ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', s.expenses)"));
