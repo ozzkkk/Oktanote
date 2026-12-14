@@ -5,8 +5,8 @@
 begin;
 
 create or replace function public.oktanote_apply_sync_batch_v2(
-  p_upserts jsonb default '[]'::jsonb,
-  p_deletes jsonb default '[]'::jsonb,
+  p_upserts jsonb,
+  p_deletes jsonb,
   p_photo_tombstones jsonb,
   p_photo_resurrections jsonb
 )
@@ -453,7 +453,7 @@ grant execute on function public.oktanote_lock_user_record_write()
 grant execute on function public.oktanote_reject_tombstoned_photo_refs()
   to authenticated;
 
-revoke all on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb)
+revoke all on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb, jsonb)
   from public, anon, authenticated, service_role;
 grant execute on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb)
   to authenticated;
