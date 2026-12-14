@@ -418,7 +418,7 @@
 
   async function downloadBackup(opts) {
     var payload = await buildBackup(opts);
-    if (payload.photoWarning) throw new Error(payload.photoWarning);
+    assertExportableBackup(payload);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
@@ -433,7 +433,7 @@
 
   async function shareBackup(opts) {
     var payload = await buildBackup(opts);
-    if (payload.photoWarning) throw new Error(payload.photoWarning);
+    assertExportableBackup(payload);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
