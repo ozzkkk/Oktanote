@@ -160,7 +160,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_user uuid;
 begin
@@ -179,14 +179,14 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$$;
 
 create or replace function public.oktanote_reject_tombstoned_photo_refs()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if new.collection = 'refuels' and exists (
     select 1
@@ -208,7 +208,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists a_oktanote_lock_user_record_write on public.user_records;
 create trigger a_oktanote_lock_user_record_write
