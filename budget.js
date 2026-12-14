@@ -7,15 +7,26 @@
   function repaint() { if (window.renderAll) window.renderAll(); renderHome(); }
   function S() { return window.YakitSettings; }
   function money(n) { return S() ? S().money(n) : String(n); }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  // Yerel takvim tarihi (UTC gece yarısı kayması yok): YYYY-MM-DD
+  function fmtLocal(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function today() { return fmtLocal(new Date()); }
   function monthKey(d) { return String(d || today()).slice(0, 7); }
   function active() { var s = st(); return s ? (s.vehicles.find(function (v) { return v.id === s.activeVehicleId; }) || s.vehicles[0]) : null; }
   function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
+  // Ay ekleme: yerel bileşenlerle, toISOString yok (UTC ofsetinde gün kayması
+  // ve her adımda bir gün geriye sürüklenme önlenir). Ay sonu taşması korunur:
+  // 31 Oca + 1 ay → 28 Şub.
   function addMonths(key, m) {
-    var p = String(key).split('-').map(Number); var d = new Date(p[0], p[1] - 1, p[2] || 1);
-    var day = d.getDate(); d.setMonth(d.getMonth() + Number(m || 1));
-    if (d.getDate() < day) d.setDate(0);
-    return d.toISOString().slice(0, 10);
+    var p = String(key).split('-').map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2] || 1);
+    var day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + Number(m || 1));
+    var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+    return fmtLocal(d);
   }
   function ensure() {
     var s = st(); if (!s) return;

@@ -636,6 +636,36 @@ ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSyn
 
 
 
+// --- budget.js yerel tarih yardımcıları: UTC kayma regresyonu (madde 1.1/1.2) ---
+{
+  const budgetSrc = readFileSync(join(root, 'budget.js'), 'utf8');
+  ok('budget date helpers no longer use toISOString().slice()', !/toISOString\(\)\.slice/.test(budgetSrc));
+  const helperSrc = budgetSrc.slice(budgetSrc.indexOf('function fmtLocal'), budgetSrc.indexOf('function ensure()'));
+  const prevTZ = process.env.TZ;
+  try {
+    // Türkiye UTC+3: eski kod burada her zaman yanlış sonuç verirdi.
+    process.env.TZ = 'Europe/Istanbul';
+    const b = new Function(helperSrc + '; return { today, addMonths };')();
+    ok('budget addMonths rolls Dec 1 plus one month to Jan 1 (no UTC drift)',
+      b.addMonths('2026-12-01', 1) === '2027-01-01');
+    ok('budget addMonths keeps the day of month (Jan 15 + 1 = Feb 15)',
+      b.addMonths('2026-01-15', 1) === '2026-02-15');
+    ok('budget addMonths clamps month-end dates (Jan 31 + 1 = Feb 28)',
+      b.addMonths('2026-01-31', 1) === '2026-02-28');
+    ok('budget addMonths twelve-month chain does not drift a day per cycle', (() => {
+      let k = '2026-12-01';
+      for (let i = 0; i < 12; i++) k = b.addMonths(k, 1);
+      return k === '2027-12-01';
+    })());
+    const now = new Date();
+    const localKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    ok('budget today() returns the local calendar date', b.today() === localKey);
+  } finally {
+    if (prevTZ === undefined) delete process.env.TZ;
+    else process.env.TZ = prevTZ;
+  }
+}
+
 process.exit(fail ? 1 : 0);
 
 
