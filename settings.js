@@ -829,10 +829,16 @@
       }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
       if (matchingSafety.length) {
         var existing = matchingSafety[0];
-        return { id: existing.id, createdAt: existing.createdAt, kind: existing.kind,
-          bytes: existing.bytes, summary: existing.summary || summarizeBackup(existing.payload),
-          photoCount: existing.payload.photoCount || Object.keys(existing.payload.photos || {}).length,
-          warning: null, reused: true };
+        // Never reuse a legacy or damaged safety record without verifying its checksum.
+        if (typeof existing.checksum === 'string' && /^[a-f0-9]{64}$/i.test(existing.checksum)) {
+          var existingChecksum = await backupChecksum(existing.payload);
+          if (existingChecksum === existing.checksum) {
+            return { id: existing.id, createdAt: existing.createdAt, kind: existing.kind,
+              bytes: existing.bytes, summary: existing.summary || summarizeBackup(existing.payload),
+              photoCount: existing.payload.photoCount || Object.keys(existing.payload.photos || {}).length,
+              warning: null, reused: true };
+          }
+        }
       }
     }
     var rec = {
