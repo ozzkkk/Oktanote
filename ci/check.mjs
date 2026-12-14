@@ -915,4 +915,8 @@ for (const result of runRecordCommitChecks()) ok(result.name, result.passed);
 const { runVehicleCommitChecks } = await import('./vehicle-commit-runtime.mjs');
 for (const result of runVehicleCommitChecks()) ok(result.name, result.passed);
 
+// Exercise production maintenance reminder operations against the shared commit helper.
+const { runMaintenanceCommitChecks } = await import('./maintenance-commit-runtime.mjs');
+for (const result of runMaintenanceCommitChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);
