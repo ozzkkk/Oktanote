@@ -1748,30 +1748,48 @@
                 dataRecoveryRaw = null;
                 dataRecoveryReason = '';
             },
-            afterCommit: () => {
+            afterCommit: async () => {
+                const cleanupWarnings = [];
                 try {
                     photoUrlCache.forEach((url, id) => {
-                        try { revokePhotoUrl(id); } catch (error) { console.warn('Fotoğraf URL temizliği başarısız:', error); }
+                        try { revokePhotoUrl(id); } catch (error) { cleanupWarnings.push('Fotoğraf bağlantıları'); }
                     });
                     photoUrlCache.clear();
                     sessionAddedPhotoIds.clear();
                     recentStations = [];
                     [RECENT_STATIONS_KEY, PHOTON_BASE_KEY, 'yakitTakipWeatherCache', 'oktanoteNotifyLog'].forEach(key => {
-                        try { localStorage.removeItem(key); } catch (error) {}
+                        try { localStorage.removeItem(key); } catch (error) { cleanupWarnings.push('Geçici önbellek'); }
                     });
-                    if (window.YakitSettings && window.YakitSettings.resetAllData) {
-                        window.YakitSettings.resetAllData().catch(error => console.warn('Ayar/yedek temizliği tamamlanamadı:', error));
+                } catch (error) {
+                    cleanupWarnings.push('Fotoğraf/önbellek');
+                    console.warn('Geçici veri temizliği tamamlanamadı:', error);
+                }
+
+                if (window.YakitSettings && window.YakitSettings.resetAllData) {
+                    try { await window.YakitSettings.resetAllData(); }
+                    catch (error) {
+                        cleanupWarnings.push('Ayarlar veya uygulama içi yedekler');
+                        console.warn('Ayar/yedek temizliği tamamlanamadı; yedekler korunmuş olabilir:', error);
                     }
+                }
+                try {
                     if (window.YakitI18n && window.YakitI18n.setLang) {
                         window.YakitI18n.setLang('tr', { force: true });
                     }
-                    idbClearPhotos().catch(error => console.warn('Fotoğraf deposu temizlenemedi:', error));
-                    renderAll();
-                    toggleDrawer(false);
+                } catch (error) { cleanupWarnings.push('Dil ayarı'); }
+
+                try { await idbClearPhotos(); }
+                catch (error) {
+                    cleanupWarnings.push('Fotoğraf deposu');
+                    console.warn('Fotoğraf deposu temizlenemedi:', error);
+                }
+
+                try { renderAll(); } catch (error) { cleanupWarnings.push('Ekran yenileme'); }
+                try { toggleDrawer(false); } catch (error) {}
+                if (cleanupWarnings.length) {
+                    showToast('Ana kayıtlar sıfırlandı; ancak şu temizlik tamamlanamadı: ' + cleanupWarnings.join(', ') + '.');
+                } else {
                     showToast('Tüm kayıtlar silindi; boş araçla başlandı');
-                } catch (error) {
-                    console.error('Kayıtlar sıfırlandı ancak ek temizlik tamamlanamadı:', error);
-                    showToast('Kayıtlar sıfırlandı; bazı geçici veriler temizlenemedi.');
                 }
             }
         });
