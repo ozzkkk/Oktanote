@@ -455,7 +455,7 @@ grant execute on function public.oktanote_reject_tombstoned_photo_refs()
 
 revoke all on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb, jsonb)
   from public, anon, authenticated, service_role;
-grant execute on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb)
+grant execute on function public.oktanote_apply_sync_batch_v2(jsonb, jsonb, jsonb, jsonb)
   to authenticated;
 
 commit;
