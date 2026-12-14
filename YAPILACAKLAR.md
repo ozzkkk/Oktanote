@@ -75,8 +75,8 @@
 
 ## 7. 🌍 i18n (İngilizce kapsamı)
 
-- [ ] **7.1 %100 Türkçe kalan modüller:** `auth.js` (%100), `sync.js` (%100), `contact.js` (%97), `legal.js` (%91), `budget.js` (%100), `notify.js` (%44), `csv-import.js` (%60), `settings-ui.js` (%39 eksik), `stations.js` (%67). Anahtarları `DICT`'e ekle **veya** İngilizce'yi "beta" işaretle.
-- [ ] **7.2 `ci/check.mjs`'e i18n testi ekle:** kritik UI dizelerinin `DICT`'te karşılığı var mı (yoksa sessizce Türkçe kalıyor).
+- [x] **7.1 %100 Türkçe kalan modüller:** `auth.js` (%100), `sync.js` (%100), `contact.js` (%97), `legal.js` (%91), `budget.js` (%100), `notify.js` (%44), `csv-import.js` (%60), `settings-ui.js` (%39 eksik), `stations.js` (%67). İngilizce dil seçiminde "beta" olarak işaretlendi; bazı ekranların Türkçe kalabileceği belirtildi. Kritik hesap/senkronizasyon uyarıları ayrıca çevrildi; tam çeviri henüz yapılmadı.
+- [x] **7.2 `ci/check.mjs`'e i18n testi ekle:** Silme, geri yükleme ve senkronizasyon için seçilmiş kritik dizeler, dinamik araç silme mesajı ve Türkçe davranışı otomatik test ediliyor.
 
 ## 8. 🛠️ Kod kalitesi / teknik borç (orta–uzun vade)
 

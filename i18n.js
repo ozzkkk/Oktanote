@@ -349,6 +349,23 @@
   };
 
 
+  // Critical account, sync and data-safety messages. English remains a beta;
+  // these translations do not imply full coverage of the rest of the app.
+  Object.assign(DICT, {
+    'Bazı ekranlar Türkçe kalabilir. / Some screens may remain in Turkish.': 'Some screens may remain in Turkish.',
+    'Bu işlem geri alınamaz': 'This action cannot be undone',
+    'Hesabı sil': 'Delete account',
+    'Oturumu kapat': 'Sign out',
+    'Oturum açık': 'Signed in',
+    'Oturum kapalı': 'Signed out',
+    'Hesabınızı silmek istediğinize emin misiniz? Supabase bulutundaki tüm Oktanote kayıtlarınız ve fotoğraflarınız kalıcı olarak silinir. Bu cihazdaki yerel kayıtlarınız silinmez.': 'Are you sure you want to delete your account? All Oktanote records and photos in the Supabase cloud will be permanently deleted. Local records on this device will not be deleted.',
+    'Buluttaki tüm verilerimin ve fotoğraflarımın da silineceğini anladım ve onaylıyorum.': 'I understand and confirm that all my cloud data and photos will also be deleted.',
+    'Bulut senkronizasyonu etkinleştirilsin mi? Önce fotoğraflar dahil yerel güvenlik yedeği alınacak. Mevcut yerel kayıtlarınız silinmeyecek.': 'Enable cloud sync? A local safety backup, including photos, will be created first. Your existing local records will not be deleted.',
+    'Çakışma bilgisi bu cihazda saklanamadı; kayıtlar korunuyor. Yerel depolama alanını kontrol edin.': 'Conflict information could not be saved on this device; your records are protected. Check local storage space.',
+    'Dil ayarı kaydedilemedi; depolama alanını kontrol edin': 'Language setting could not be saved; check storage space.',
+    'Ayar kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.': 'Setting could not be saved. Check storage space and try again.'
+  });
+
   // v10.5 ek sözlük: bakım, PWA, ayarlar listesi, OCR durum, eksik etiketler
   Object.assign(DICT, {
     'Kahve': 'Brown', 'Etkin': 'Active', 'Mil': 'Miles', 'Kilometre': 'Kilometers',

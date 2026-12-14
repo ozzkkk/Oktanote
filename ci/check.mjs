@@ -885,4 +885,35 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// English is explicitly beta, but safety-critical text must not silently stay Turkish.
+{
+  function i18nFor(language) {
+    const body = { nodeType: 1, tagName: 'BODY', hasAttribute: () => false, closest: () => null };
+    const document = { readyState: 'loading', body, title: 'Oktanote', addEventListener: () => {},
+      documentElement: { setAttribute: () => {} }, createTreeWalker: () => ({ nextNode: () => null }) };
+    const context = { window: {}, document, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 },
+      localStorage: { getItem: () => language, setItem: () => {} }, setTimeout, clearTimeout };
+    runInNewContext(readFileSync(join(root, 'i18n.js'), 'utf8'), context);
+    context.window.YakitI18n.init();
+    return context.window.YakitI18n;
+  }
+  const en = i18nFor('en'), tr = i18nFor('tr');
+  const critical = [
+    ['Tüm verileri sıfırla', 'Reset all data', accountIndexSource],
+    ['Araçlarınız, yakıt dolumları, giderler, geziler, bakım hatırlatıcıları, fotoğraflar, ayarlar ve uygulama içi yedekler silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?', 'Your vehicles, fill-ups, expenses, trips, maintenance reminders, photos, settings, and in-app backups will be deleted. An empty “My vehicle” entry will be created so you can continue using the app. This cannot be undone. Are you sure?', accountIndexSource],
+    ['Mevcut tüm kayıtlarınız bu yedekle değiştirilecek. Bu işlem geri alınamaz. Devam etmeden önce mevcut verinizin yedeğini almanız önerilir.', 'All your current records will be replaced by this backup. This cannot be undone. Backing up your current data first is recommended.', accountIndexSource],
+    ['Bu işlem geri alınamaz', 'This action cannot be undone', authDeletionSource],
+    ['Hesabı sil', 'Delete account', authDeletionSource],
+    ['Hesabınızı silmek istediğinize emin misiniz? Supabase bulutundaki tüm Oktanote kayıtlarınız ve fotoğraflarınız kalıcı olarak silinir. Bu cihazdaki yerel kayıtlarınız silinmez.', 'Are you sure you want to delete your account? All Oktanote records and photos in the Supabase cloud will be permanently deleted. Local records on this device will not be deleted.', authDeletionSource],
+    ['Buluttaki tüm verilerimin ve fotoğraflarımın da silineceğini anladım ve onaylıyorum.', 'I understand and confirm that all my cloud data and photos will also be deleted.', authDeletionSource],
+    ['Bulut senkronizasyonu etkinleştirilsin mi? Önce fotoğraflar dahil yerel güvenlik yedeği alınacak. Mevcut yerel kayıtlarınız silinmeyecek.', 'Enable cloud sync? A local safety backup, including photos, will be created first. Your existing local records will not be deleted.', syncLifecycleSource]
+  ];
+  for (const [turkish, english, source] of critical) {
+    ok('critical translation: ' + turkish.slice(0, 48), source.includes(turkish) && en.t(turkish) === english && tr.t(turkish) === turkish);
+  }
+  ok('dynamic vehicle deletion warning translates and keeps vehicle name', en.t('"Demo" ve ona bağlı tüm dolum/gider/gezi/bakım kayıtları silinecek. Emin misiniz?') === '"Demo" and all its fill-up/expense/trip/maintenance records will be deleted. Are you sure?');
+  ok('unknown strings are not silently changed', en.t('Bilinmeyen kullanıcı verisi') === 'Bilinmeyen kullanıcı verisi');
+  ok('English beta is disclosed in the language picker', settingsUi.includes("label: 'English (beta)'") && settingsUi.includes('Some screens may remain in Turkish.'));
+}
+
 process.exit(fail ? 1 : 0);

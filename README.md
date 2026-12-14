@@ -14,6 +14,10 @@ GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek ol
 
 Yeni sürümler otomatik denetlenir ve uygulama açıkken kullanıcıya "Güncelle" veya "Daha sonra" seçeneği sunulur. Güncelle seçilirse bekleyen sürüm hemen etkinleştirilir; aksi hâlde tarayıcı eski sürümü kullanan tüm sekmeler kapandığında bekleyen sürümü kendiliğinden etkinleştirebilir.
 
+## Dil desteği
+
+İngilizce arayüz **beta** durumundadır: bazı ekranlar ve mesajlar Türkçe kalabilir. Türkçe ve İngilizce arasında Ayarlar → Dil bölümünden geçiş yapılabilir; seçim veri değerlerini çevirmemelidir.
+
 ## Bildirimler
 
 Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İzin verildiğinde desteklenen tarayıcılarda servis çalışanı üzerinden gösterilir. Uygulama kapalıyken kendiliğinden zamanlanmış hatırlatma gönderilmez.

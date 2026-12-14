@@ -116,7 +116,7 @@
 
     html += group('Genel tercihler', [
       row({ icon: 'sliders', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Dil',
-            desc: 'Arayüz dili / Interface language', badge: s.language === 'en' ? 'English' : 'Türkçe', action: 'language', arrow: true }),
+            desc: 'Arayüz dili / Interface language', badge: s.language === 'en' ? 'English (beta)' : 'Türkçe', action: 'language', arrow: true }),
       row({ icon: 'circle-info', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Tema',
             desc: 'Açık, koyu veya sistem', badge: window.YakitTheme ? YakitTheme.label() : 'Sistem', action: 'theme', arrow: true }),
       row({ icon: 'calendar-days', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Bildirimler',
@@ -450,7 +450,7 @@
       case 'language':
         openPicker('Dil', [
           { value: 'tr', label: 'Türkçe', desc: 'Arayüz dili' },
-          { value: 'en', label: 'English', desc: 'Interface language' }
+          { value: 'en', label: 'English (beta)', desc: 'Bazı ekranlar Türkçe kalabilir. / Some screens may remain in Turkish.' }
         ], s.language, function (v) {
           if (window.YakitI18n && window.YakitI18n.setLang) window.YakitI18n.setLang(v);
           else if (!S.set('language', v)) { toast('Dil ayarı kaydedilemedi; depolama alanını kontrol edin'); }
