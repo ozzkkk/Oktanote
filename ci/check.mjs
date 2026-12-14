@@ -60,6 +60,9 @@ ok('production refuel save uses the shared commit helper',
   /function saveRefuel\(\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
 ok('production refuel deletion uses the shared commit helper',
   /function deleteRefuelRecord\(id\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
+ok('exit path verifies its final save through the shared commit helper',
+  /async function exitApp\(\)[\s\S]*?stateCommit\.commit\(\(\) => \{\}\)/.test(idIndexSource) &&
+  !/async function exitApp\(\)[\s\S]*?saveState\(\)/.test(idIndexSource));
 
 ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
 ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', draft.expenses)"));
