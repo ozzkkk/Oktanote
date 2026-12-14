@@ -221,7 +221,10 @@ context.window.YakitApp = {
     if (restorePhotoCalls % 2 === 0) throw new Error('synthetic photo rollback failure');
     photoState = records;
   },
-  replaceState: next => { liveState = JSON.parse(JSON.stringify(next)); }
+  replaceState: next => {
+    liveState = JSON.parse(JSON.stringify(next));
+    if (restoreStateCalls++ === 0) throw new Error('synthetic post-photo state failure');
+  }
 };
 context.window.YakitApp.markDataRecoveryRequired = reason => { recoveryLockReason = reason; };
 restorePhotoCalls = 0;
