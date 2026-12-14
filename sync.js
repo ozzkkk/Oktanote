@@ -486,9 +486,27 @@
         throw new Error('Senkronizasyon sırasında cihaz kayıtları değişti. Kayıt batch’i başlatılmadı; tekrar deneyin.');
       }
 
+      // Canonicalize the merged state using the same normalization as local
+      // load/restore, then derive the exact cloud delta from that canonical map.
+      var mergedState = mapToState(plan.merged, originalState);
+      plan.merged = stateToMap(mergedState);
+      plan.upserts = Object.keys(plan.merged).filter(function (key) {
+        var physical = remoteState.physical[key];
+        var parts = key.split('/');
+        var needsLegacyMove = physical &&
+          (physical.collection !== parts[0] || physical.record_id !== parts.slice(1).join('/'));
+        return !Object.prototype.hasOwnProperty.call(remoteMap, key) ||
+          !same(plan.merged[key], remoteMap[key]) || !!needsLegacyMove;
+      }).map(function (key) {
+        var parts = key.split('/');
+        return { collection: parts[0], record_id: parts.slice(1).join('/'), data: plan.merged[key] };
+      });
+      plan.deletes = Object.keys(remoteMap).filter(function (key) {
+        return !Object.prototype.hasOwnProperty.call(plan.merged, key);
+      });
+
       // Yerel birleşik state'i önce kalıcılaştır. RPC başarısız olursa baseline
       // ilerletilmez; sonraki deneme bu yerel değişiklikleri tekrar uzlaştırabilir.
-      var mergedState = mapToState(plan.merged, originalState);
       if (!same(stateToMap(mergedState), stateToMap(originalState))) {
         window.YakitApp.replaceState(mergedState);
       }
