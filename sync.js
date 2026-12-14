@@ -370,7 +370,7 @@
     // A referenced tombstone was rejected above, so this local cleanup is safe.
     for (var r = 0; r < (remote.data || []).length; r++) {
       var deletedItem = remote.data[r], deletedId = String(deletedItem.photo_id);
-      if (deletedItem.deleted_at && localById[deletedId]) {
+      if (deletedItem.deleted_at && localById[deletedId] && !resurrectionIds.has(deletedId)) {
         if (!window.YakitApp.deletePhoto) throw new Error('Bu uygulama sürümü fotoğraf silme eşitlemesini desteklemiyor.');
         await window.YakitApp.deletePhoto(deletedId);
         delete localById[deletedId];
@@ -386,7 +386,7 @@
     for (var i = 0; i < activeLocal.length; i++) {
       var photo = activeLocal[i], id = String(photo.id), path = user.id + '/' + id;
       var existing = remoteById[id];
-      if (existing && existing.deleted_at) {
+      if (existing && existing.deleted_at && !resurrectionIds.has(id)) {
         throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + ').');
       }
       localIds.add(id);
@@ -571,10 +571,11 @@
 
       var hasBatchChanges = batchUpserts.length || batchDeletes.length || photoStats.photoTombstones.length || photoStats.photoResurrections.length;
       if (hasBatchChanges) {
-        var batchResult = await client.rpc('oktanote_apply_sync_batch', {
+        var batchResult = await client.rpc('oktanote_apply_sync_batch_v2', {
           p_upserts: batchUpserts,
           p_deletes: batchDeletes,
-          p_photo_tombstones: photoStats.photoTombstones
+          p_photo_tombstones: photoStats.photoTombstones,
+          p_photo_resurrections: photoStats.photoResurrections
         });
         if (batchResult.error) {
           var rpcError = batchResult.error;
