@@ -62,11 +62,39 @@
     OktanoteUI.open('budget-modal', 'Aylık bütçe', html);
     document.getElementById('budget-save').addEventListener('click', function () {
       var val = Number(document.getElementById('budget-input').value) || 0;
-      s.budgets[v.id] = val > 0 ? val : 0; save(); repaint(); OktanoteUI.close('budget-modal'); OktanoteUI.toast('Bütçe güncellendi');
+      var result = app().commitState(function (draft) {
+        if (!draft.budgets || typeof draft.budgets !== 'object' || Array.isArray(draft.budgets)) draft.budgets = {};
+        draft.budgets[v.id] = val > 0 ? val : 0;
+      }, {
+        afterCommit: function () {
+          repaint();
+          OktanoteUI.close('budget-modal');
+          OktanoteUI.toast('Bütçe güncellendi');
+        }
+      });
+      if (!result.ok) {
+        OktanoteUI.toast(result.rollbackOk === false
+          ? 'Bütçe kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+          : 'Bütçe kaydedilemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+        return;
+      }
       if (window.YakitNotify) YakitNotify.checkAll();
     });
     document.getElementById('budget-clear').addEventListener('click', function () {
-      s.budgets[v.id] = 0; save(); repaint(); OktanoteUI.close('budget-modal');
+      var result = app().commitState(function (draft) {
+        if (!draft.budgets || typeof draft.budgets !== 'object' || Array.isArray(draft.budgets)) draft.budgets = {};
+        draft.budgets[v.id] = 0;
+      }, {
+        afterCommit: function () {
+          repaint();
+          OktanoteUI.close('budget-modal');
+        }
+      });
+      if (!result.ok) {
+        OktanoteUI.toast(result.rollbackOk === false
+          ? 'Bütçe kaldırılamadı. Veri güvenliği kilidi etkinleştirildi.'
+          : 'Bütçe kaldırılamadı: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+      }
     });
   }
   // ---------- tekrarlayan giderler ----------
@@ -96,33 +124,83 @@
       var interval = Math.max(1, Number(document.getElementById('rec-interval').value) || 1);
       var next = document.getElementById('rec-next').value || today();
       if (!cat || !(amount > 0)) { OktanoteUI.toast('Kategori ve tutar girin'); return; }
-      st().recurring.push({ id: window.YakitDataSafety.createId('rec', st().recurring), vehicleId: v.id, category: cat, amount: amount, intervalMonths: interval, nextDate: next, note: '', active: true });
-      save(); openRecurring(); OktanoteUI.toast('Tekrarlayan gider eklendi');
+      var result = app().commitState(function (draft) {
+        if (!Array.isArray(draft.recurring)) draft.recurring = [];
+        draft.recurring.push({
+          id: window.YakitDataSafety.createId('rec', draft.recurring),
+          vehicleId: v.id, category: cat, amount: amount, intervalMonths: interval,
+          nextDate: next, note: '', active: true
+        });
+      }, {
+        afterCommit: function () {
+          openRecurring();
+          OktanoteUI.toast('Tekrarlayan gider eklendi');
+        }
+      });
+      if (!result.ok) {
+        OktanoteUI.toast(result.rollbackOk === false
+          ? 'Tekrarlayan gider eklenemedi. Veri güvenliği kilidi etkinleştirildi.'
+          : 'Tekrarlayan gider eklenemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+      }
     });
     OktanoteUI.body('recurring-modal').querySelectorAll('[data-rec-del]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var s = st(); s.recurring = s.recurring.filter(function (r) { return r.id !== b.getAttribute('data-rec-del'); });
-        save(); openRecurring();
+        var id = b.getAttribute('data-rec-del');
+        var result = app().commitState(function (draft) {
+          draft.recurring = draft.recurring.filter(function (r) { return r.id !== id; });
+        }, {
+          afterCommit: function () { openRecurring(); }
+        });
+        if (!result.ok) {
+          OktanoteUI.toast(result.rollbackOk === false
+            ? 'Tekrarlayan gider silinemedi. Veri güvenliği kilidi etkinleştirildi.'
+            : 'Tekrarlayan gider silinemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+        }
       });
     });
   }
   function processDue() {
-    var s = st(); if (!s) return 0; ensure();
-    var t = today(); var added = 0;
-    s.recurring.forEach(function (r) {
-      if (r.active === false) return;
-      var guard = 0;
-      while (r.nextDate && r.nextDate <= t && guard < 120) {
-        s.expenses.push({ id: window.YakitDataSafety.createId('e', s.expenses), vehicleId: r.vehicleId, category: r.category, amount: Number(r.amount) || 0, date: r.nextDate, note: 'Tekrarlayan gider' });
-        r.lastAdded = r.nextDate;
-        r.nextDate = addMonths(r.nextDate, Math.max(1, Number(r.intervalMonths) || 1));
-        added++; guard++;
+    var current = st(); if (!current) return 0;
+    var t = today();
+    var hasDue = Array.isArray(current.recurring) && current.recurring.some(function (r) {
+      return r.active !== false && r.nextDate && r.nextDate <= t;
+    });
+    if (!hasDue) return 0;
+
+    var added = 0;
+    var result = app().commitState(function (draft) {
+      if (!Array.isArray(draft.recurring)) draft.recurring = [];
+      if (!Array.isArray(draft.expenses)) draft.expenses = [];
+      draft.recurring.forEach(function (r) {
+        if (r.active === false) return;
+        var guard = 0;
+        while (r.nextDate && r.nextDate <= t && guard < 120) {
+          draft.expenses.push({
+            id: window.YakitDataSafety.createId('e', draft.expenses),
+            vehicleId: r.vehicleId, category: r.category,
+            amount: Number(r.amount) || 0, date: r.nextDate, note: 'Tekrarlayan gider'
+          });
+          r.lastAdded = r.nextDate;
+          r.nextDate = addMonths(r.nextDate, Math.max(1, Number(r.intervalMonths) || 1));
+          added++; guard++;
+        }
+      });
+    }, {
+      afterCommit: function () {
+        repaint();
+        OktanoteUI.toast(added + ' tekrarlayan gider eklendi');
       }
     });
-    if (added) {
-      save(); repaint();
-      OktanoteUI.toast(added + ' tekrarlayan gider eklendi');
-      if (window.YakitNotify) YakitNotify.once('recurring-' + t, 'Tekrarlayan gider', added + ' gider otomatik eklendi.');
+
+    if (!result.ok) {
+      OktanoteUI.toast(result.rollbackOk === false
+        ? 'Tekrarlayan giderler işlenemedi. Veri güvenliği kilidi etkinleştirildi.'
+        : 'Tekrarlayan giderler işlenemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+      return 0;
+    }
+    if (added && window.YakitNotify) {
+      try { YakitNotify.once('recurring-' + t, 'Tekrarlayan gider', added + ' gider otomatik eklendi.'); }
+      catch (error) { console.warn('Tekrarlayan gider bildirimi gönderilemedi:', error); }
     }
     return added;
   }
