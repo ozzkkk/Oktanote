@@ -19,10 +19,6 @@
 
   function app() { return window.YakitApp; }
   function state() { return app() && app().getState ? app().getState() : null; }
-  function persist() {
-    if (typeof window.saveState === 'function') return window.saveState();
-    return false;
-  }
   function repaint() {
     if (typeof window.renderAll === 'function') window.renderAll();
     renderHome();
