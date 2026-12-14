@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../settings.js', import.meta.url), 'utf8');
 let storage = null;
+let failSettingsWrites = 0;
 const context = {
   window: {},
   localStorage: {
     getItem: () => storage,
-    setItem: (_key, value) => { storage = value; },
+    setItem: (_key, value) => { if (failSettingsWrites > 0) { failSettingsWrites--; throw new Error('synthetic settings write failure'); } storage = value; },
     removeItem: () => { storage = null; }
   },
   console: { warn() {}, error() {}, log() {} },
@@ -176,5 +177,79 @@ try {
 check('restore accepts a decodable image and verifies its stored photo reference',
   validImageRestore && photoWrites === 1 && restoredPhotos.length === 1 &&
   liveState.refuels[0].photos[0] === 'idb:good-image');
+
+ 
+// If the record write fails after photo replacement, both stores must return
+// to their previous contents before the restore reports failure.
+let restorePhotoCalls = 0;
+let photoState = [{ id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) }];
+liveState = JSON.parse(JSON.stringify(baseState));
+let restoreStateCalls = 0;
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => liveState,
+  getAllPhotos: async () => photoState,
+  replaceAllPhotos: async records => { restorePhotoCalls++; photoState = records; },
+  replaceState: next => {
+    restoreStateCalls++;
+    if (restoreStateCalls === 1) {
+      liveState = JSON.parse(JSON.stringify(next));
+      throw new Error('synthetic state write failure after photos');
+    }
+    liveState = JSON.parse(JSON.stringify(next));
+  }
+};
+const rollbackPhotoBackup = validBackup(7);
+rollbackPhotoBackup.state.refuels = [{ id: 'r-photo-restore', photos: ['idb:new-photo'] }];
+rollbackPhotoBackup.photos = { 'new-photo': 'data:image/jpeg;base64,' + Buffer.from('valid-image-fixture').toString('base64') };
+let photoThenStateFailure = false;
+try { await api.restoreBackup(rollbackPhotoBackup, { safety: false }); }
+catch (_) { photoThenStateFailure = true; }
+check('state write failure after photo replacement restores old photos and records',
+  photoThenStateFailure && restorePhotoCalls === 2 &&
+  photoState.length === 1 && photoState[0].id === 'old-photo' &&
+  liveState.refuels.length === 0 && liveState.vehicles[0].id === 'v1');
+
+// A failed photo rollback must persistently lock record writes via the app adapter.
+let recoveryLockReason = '';
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => liveState,
+  getAllPhotos: async () => photoState,
+  replaceAllPhotos: async records => {
+    restorePhotoCalls++;
+    if (restorePhotoCalls % 2 === 0) throw new Error('synthetic photo rollback failure');
+    photoState = records;
+  },
+  replaceState: next => { liveState = JSON.parse(JSON.stringify(next)); }
+};
+context.window.YakitApp.markDataRecoveryRequired = reason => { recoveryLockReason = reason; };
+restorePhotoCalls = 0;
+let photoRollbackLockTriggered = false;
+try { await api.restoreBackup(rollbackPhotoBackup, { safety: false }); }
+catch (error) { photoRollbackLockTriggered = /Fotoğraflar geri alınamadı/.test(error.message); }
+check('photo rollback failure activates the persistent recovery lock',
+  photoRollbackLockTriggered && /Fotoğraflar geri alınamadı/.test(recoveryLockReason));
+
+// Settings rollback restores the exact prior bytes. If that rollback cannot be
+// verified, the same recovery lock must be requested.
+api.set('currency', 'USD');
+const settingsRawBefore = storage;
+failSettingsWrites = 2; // fail the incoming settings write and the prior-byte restoration
+let settingsRollbackLock = '';
+context.window.YakitApp = {
+  waitForPhotoInit: async () => {},
+  getState: () => liveState,
+  replaceState: next => { liveState = JSON.parse(JSON.stringify(next)); },
+  markDataRecoveryRequired: reason => { settingsRollbackLock = reason; }
+};
+const settingsRestore = validBackup(7);
+settingsRestore.settings = { currency: 'EUR' };
+let settingsRestoreFailed = false;
+try { await api.restoreBackup(settingsRestore, { photos: false, safety: false }); }
+catch (error) { settingsRestoreFailed = /Ayarlar geri alınamadı/.test(error.message); }
+check('settings write and rollback failure activates recovery lock',
+  settingsRestoreFailed && /Ayarlar geri alınamadı/.test(settingsRollbackLock) &&
+  api.get().currency === 'USD' && storage === settingsRawBefore);
 
 export { checks };
