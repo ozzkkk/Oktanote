@@ -97,7 +97,7 @@ export function runStateCommitChecks() {
   check('async mutation is rejected and rolled back', !asyncResult.ok && asyncResult.rollbackOk &&
     asyncMutation.state.count === 1);
 
-  const rollbackFailure = fixture();
+  const rollbackFailure = fixture({ persistFalse: true });
   rollbackFailure.failRestore = true;
   rollbackFailure.api.commit(state => { state.count = 7; }, { onError: (_error, info) => {
     check('rollback failure is explicitly surfaced to caller', info.rollbackOk === false);
