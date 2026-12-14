@@ -36,6 +36,9 @@ function createRefuelHarness(options = {}) {
       refuels: [], expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
     },
     guardBypass: false,
+    openTimelineMenuId: 'timeline-menu',
+    confirm() { return options.confirm !== false; },
+    collectIdbPhotoIds(records) { return records.flatMap(r => Array.isArray(r.photos) ? r.photos.filter(p => typeof p === 'string' && p.startsWith('idb:')).map(p => p.slice(4)) : []); },
     currentRefuelPhotos: options.currentPhotos || [],
     selectedStationName: 'Test istasyon',
     selectedStationMeta: null,
@@ -153,6 +156,45 @@ export function runRefuelCommitChecks() {
   invalid.context.saveRefuel();
   check('invalid litre input is rejected without changing or persisting state',
     invalid.context.state.refuels.length === 0 && JSON.parse(invalid.context.stateRaw()).refuels.length === 0);
+
+  const deleteState = {
+    activeVehicleId: 'v1',
+    vehicles: [{ id: 'v1', name: 'Test araç', odometer: 1200, tankCapacity: 50 }],
+    refuels: [
+      { id: 'r1', vehicleId: 'v1', odometer: 1200, liters: 20, totalCost: 1200, photos: ['idb:photo1'] },
+      { id: 'r2', vehicleId: 'v1', odometer: 1100, liters: 15, totalCost: 900, photos: [] }
+    ],
+    expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
+  };
+  const deleteSource = extractFunction(html, '    function deleteRefuelRecord(id) {', '    function openEditRefuelModal(id) {');
+  const deletion = createRefuelHarness({ state: deleteState });
+  runInNewContext(deleteSource, deletion.context, { timeout: 3000 });
+  deletion.context.deleteRefuelRecord('r1');
+  check('refuel deletion commits record removal and recalculates vehicle odometer',
+    deletion.context.state.refuels.length === 1 && deletion.context.state.refuels[0].id === 'r2' &&
+    deletion.context.state.vehicles[0].odometer === 1100 &&
+    JSON.parse(deletion.context.stateRaw()).refuels.length === 1);
+  check('deleted refuel photos are cleaned only after the record commit',
+    deletion.events.deletedPhotos.includes('photo1') && deletion.events.revokedPhotos.includes('photo1') &&
+    deletion.events.toasts.includes('Kayıt silindi'));
+
+  const failedDelete = createRefuelHarness({ state: deleteState, failWrite: true });
+  const beforeDelete = failedDelete.context.stateRaw();
+  runInNewContext(deleteSource, failedDelete.context, { timeout: 3000 });
+  failedDelete.context.deleteRefuelRecord('r1');
+  check('failed refuel deletion restores the record and vehicle state',
+    failedDelete.context.state.refuels.length === 2 && failedDelete.context.stateRaw() === beforeDelete);
+  check('failed refuel deletion leaves associated photos untouched',
+    failedDelete.events.deletedPhotos.length === 0 && failedDelete.events.revokedPhotos.length === 0 &&
+    failedDelete.events.rendered === 0 && !failedDelete.events.toasts.includes('Kayıt silindi'));
+
+  const cancelledDelete = createRefuelHarness({ state: deleteState, confirm: false });
+  runInNewContext(deleteSource, cancelledDelete.context, { timeout: 3000 });
+  cancelledDelete.context.deleteRefuelRecord('r1');
+  check('cancelled refuel deletion leaves records and timeline menu unchanged',
+    cancelledDelete.context.state.refuels.length === 2 &&
+    cancelledDelete.context.openTimelineMenuId === 'timeline-menu' &&
+    cancelledDelete.events.deletedPhotos.length === 0);
 
   return checks;
 }
