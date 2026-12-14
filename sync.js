@@ -453,7 +453,8 @@
       uploaded: uploaded,
       downloaded: downloaded,
       photoIds: Array.from(localIds),
-      photoTombstones: photoTombstones
+      photoTombstones: photoTombstones,
+      photoResurrections: photoResurrections
     };
   }
   async function runSyncInternal() {
