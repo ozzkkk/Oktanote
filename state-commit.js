@@ -133,7 +133,11 @@
             rollbackOk = false;
           }
           try {
-            adapters.restorePersisted(persistedSnapshot);
+            // A persistence failure may happen before storage is touched. Do not
+            // perform an unnecessary write-back if the original bytes are intact.
+            if (adapters.readPersisted() !== persistedSnapshot) {
+              adapters.restorePersisted(persistedSnapshot);
+            }
             if (adapters.readPersisted() !== persistedSnapshot) rollbackOk = false;
           } catch (storageRestoreError) {
             rollbackOk = false;
