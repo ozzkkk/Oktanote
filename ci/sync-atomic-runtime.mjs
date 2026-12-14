@@ -165,7 +165,8 @@ function createSyncHarness() {
     getRemoteRows: () => clone(remoteRows),
     getRemotePhotos: () => clone(remotePhotos),
     getLocalPhotos: () => localPhotos.slice(),
-    getStorage: key => storage.get(key)
+    getStorage: key => storage.get(key),
+    setFailNextVerification: () => { failNextVerification = true; }
   };
 }
 
@@ -229,7 +230,7 @@ export async function runSyncAtomicChecks() {
   // A retry must reconcile the committed cloud state without duplicating records.
   harness.getState().expenses.push({ id: 'e2', vehicleId: 'v1', category: 'Bakım', amount: 300, date: '2026-12-14' });
   const beforeAmbiguousBundle = JSON.parse(harness.getStorage(baselineKey));
-  failNextVerification = true;
+  harness.setFailNextVerification();
   let verificationNetworkFailure = false;
   try { await harness.context.window.YakitSync.syncNow(); }
   catch (error) { verificationNetworkFailure = /simulated network loss after cloud commit/.test(error.message); }
