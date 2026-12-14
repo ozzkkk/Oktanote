@@ -4126,7 +4126,7 @@
             const seen = new Set();
             for (const rec of records) {
                 if (!rec || rec.id == null || !String(rec.id).trim() ||
-                    !(rec.blob instanceof Blob) || !rec.blob.size || !/^image\\//i.test(rec.blob.type)) {
+                    !(rec.blob instanceof Blob) || !rec.blob.size || !/^image[/]/i.test(rec.blob.type)) {
                     throw new Error('Fotoğraf kaydı geçersiz');
                 }
                 const id = String(rec.id);
