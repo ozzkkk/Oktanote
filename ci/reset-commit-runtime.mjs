@@ -15,7 +15,7 @@ function createResetHarness(options = {}) {
   let failWrite = !!options.failWrite;
   const context = {
     window: {
-      YakitSettings: { resetAllData() { events.settingsResets++; return Promise.resolve(true); } },
+      YakitSettings: { resetAllData() { events.settingsResets++; return options.failSettingsReset ? Promise.reject(new Error('settings save failed; backups preserved')) : Promise.resolve(true); } },
       YakitI18n: { setLang(lang, opts) { if (lang === 'tr' && opts.force) events.langResets++; } }
     },
     STORAGE_KEY,
@@ -143,6 +143,15 @@ export async function runResetCommitChecks() {
     failedRecovery.context.dataRecoveryRequired === true &&
     failedRecovery.context.dataRecoveryReason === 'invalid old data' &&
     failedRecovery.context.state.vehicles[0].id === 'v1');
+
+  const partialCleanup = createResetHarness({ failSettingsReset: true });
+  partialCleanup.context.resetDemoData();
+  await Promise.resolve();
+  await Promise.resolve();
+  check('full reset reports settings/backup cleanup failure instead of showing an unqualified success',
+    partialCleanup.events.idbClears === 1 &&
+    partialCleanup.events.toasts.some(x => x.includes('Ayarlar veya uygulama içi yedekler')) &&
+    !partialCleanup.events.toasts.includes('Tüm kayıtlar silindi; boş araçla başlandı'));
 
   const cancelled = createResetHarness({ confirm: false });
   const beforeCancel = cancelled.context.storageRaw();
