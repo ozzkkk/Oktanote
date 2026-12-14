@@ -130,6 +130,16 @@ export function runRefuelCommitChecks() {
   check('removed IndexedDB photos are deleted only after a successful commit',
     edit.events.deletedPhotos.includes('photo1') && edit.events.revokedPhotos.includes('photo1'));
 
+  const missingEdit = createRefuelHarness({ editId: 'missing-record' });
+  const beforeMissingEdit = missingEdit.context.stateRaw();
+  runInNewContext(productionFunction, missingEdit.context, { timeout: 3000 });
+  missingEdit.context.saveRefuel();
+  check('refuel edit rejects a record that disappeared while the editor was open',
+    missingEdit.context.stateRaw() === beforeMissingEdit &&
+    missingEdit.context.state.refuels.length === 0 &&
+    missingEdit.events.closed === 0 &&
+    missingEdit.events.diagnostics.length === 1);
+
   const failed = createRefuelHarness({ failWrite: true });
   const before = failed.context.stateRaw();
   runInNewContext(productionFunction, failed.context, { timeout: 3000 });
