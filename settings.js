@@ -7,7 +7,7 @@
 
   var SETTINGS_KEY = 'yakitTakipSettings';
   // v10.9: tek kaynak — sürüm her yerde buradan okunur
-  var APP_VERSION = '12.9.33';
+  var APP_VERSION = '12.9.34';
 
   var DEFAULTS = {
     distanceUnit: 'km',        // 'km' | 'mi'
@@ -408,6 +408,12 @@
     var d = new Date();
     function p(n) { return String(n).padStart(2, '0'); }
     return 'oktanote-yedek-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+  }
+
+  function assertExportableBackup(payload) {
+    assertExportableBackup(payload);
+    var validationError = validateBackup(payload);
+    if (validationError) throw new Error('Yedek doğrulanamadı: ' + validationError);
   }
 
   async function downloadBackup(opts) {
