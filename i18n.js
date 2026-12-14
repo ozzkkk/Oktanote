@@ -554,7 +554,7 @@
     'Dördüncü geçiş başarısız:': 'Fourth pass failed:',
     'Kontrast ve eğiklik düzeltilerek okunuyor': 'Reading with contrast and skew correction',
     'Beşinci geçiş başarısız:': 'Fifth pass failed:',
-    // v11.4: tema, bildirim, bütçe, CSV, istasyon, GPS, şifreli yedek, yazdırma
+    // v11.4: tema, bildirim, bütçe, CSV, istasyon, GPS, yazdırma
     'Tema': 'Theme', 'Açık': 'Light', 'Koyu': 'Dark', 'Sistem': 'System',
     'Açık, koyu veya sistem': 'Light, dark or system',
     'Cihazın açık/koyu ayarını izle': 'Follow the device light/dark setting',
@@ -591,17 +591,6 @@
     'GPS gezisi sürüyor': 'GPS trip in progress', 'Bitir ve kaydet': 'Finish and save', 'İptal': 'Cancel',
     'Tarayıcı konum desteklemiyor': 'The browser does not support location', 'GPS başlatılamadı': 'GPS could not be started',
     'GPS gezisi kaydedildi': 'GPS trip saved', 'GPS gezisi': 'GPS trip',
-    'Şifreli yedek al': 'Take an encrypted backup', 'Parola ile AES-GCM şifreli dosya': 'AES-GCM encrypted file with a password',
-    'Şifreli yedekten geri yükle': 'Restore from an encrypted backup', 'Şifreli yedek dosyası + parola': 'Encrypted backup file + password',
-    'Parola': 'Password', 'En az 6 karakter parola girin.': 'Enter a password of at least 6 characters.',
-    'Devam': 'Continue', 'Şifreleniyor…': 'Encrypting…', 'Çözülüyor…': 'Decrypting…',
-    'Şifreli yedek indirildi': 'Encrypted backup downloaded', 'Şifreli yedek geri yüklendi': 'Encrypted backup restored',
-    'Parola yanlış veya dosya bozuk.': 'Wrong password or corrupt file.', 'Bu bir Oktanote şifreli yedeği değil.': 'This is not an Oktanote encrypted backup.',
-    'Tüm kayıtlar ve fotoğraflar parola ile şifrelenir.': 'All records and photos are encrypted with the password.',
-    'Parola kaydedilmez. Kaybederseniz yedek çözülemez.': 'The password is not stored. If you lose it, the backup cannot be decrypted.',
-    'Şifreli yedek dosyasını seçin, ardından parolayı girin.': 'Select the encrypted backup file, then enter the password.',
-    'Parolayı girin': 'Enter the password',
-    'Şifreli yedek geri yüklenecek. Mevcut veriler değiştirilecek. Devam edilsin mi?': 'The encrypted backup will be restored. Current data will be replaced. Continue?',
     'Yazdır / PDF kaydet': 'Print / Save as PDF', 'Oktanote — Araç Raporu': 'Oktanote — Vehicle Report',
     // v11.2: kameradan çekme
     'Kameradan çek': 'Take a photo', 'Galeriden seç': 'Choose from gallery',

@@ -48,7 +48,6 @@
 - [ ] 9/42 sınıf çakışması ve kötü niyet/itiraz riski
 - [ ] Kullanım koşulları, gizlilik, KVKK/GDPR metinlerinin son kontrolü
 - [ ] GPS konum verisi ve bildirim izni için aydınlatma
-- [ ] Şifreli yedek: parola kaybı sorumluluk reddi
 - [ ] Açık kaynak lisans uyumu (Tesseract, Leaflet, Font Awesome, Inter)
 - [ ] Mağaza listeleme metinlerinde rakip marka kullanımından kaçınma
 

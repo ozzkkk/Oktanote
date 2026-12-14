@@ -19,13 +19,13 @@
 
 ## 2. ⚖️ Hukuki metinler — KVKK riski (yayın bloklayıcı)
 
-- [ ] **2.1 `legal.js:41`** — *"Hesap açma, abonelik veya ödeme gerektirmez"* → **yanlış**: Supabase e-posta/şifre hesabı var (`auth.js`).
-- [ ] **2.2 `legal.js:58`** — *"Geliştiricinin bir sunucusu, veritabanı veya kullanıcı hesabı sistemi yoktur"* → **yanlış**: Supabase projesi, `user_records`/`user_photos` tabloları, private storage bucket ve Edge Function var.
-- [ ] **2.3 `legal.js:197`** — *"Uygulamada kullanıcı hesabı, oturum açma … yoktur"* → **yanlış**: oturum açma var.
-- [ ] **2.4 `legal.js:256`** — *"sunucusu olmadığı için zaten hiçbir kullanıcı verisi toplanmaz"* → **yanlış**: bulut senkronizasyonu açıksa toplanır.
-- [ ] **2.5 `legal.js:584`** — *"İsterseniz 'Şifreli yedek al' ile…"* → özellik arayüzden kaldırıldı; madde 4.5 ile birlikte düzelt.
-- [ ] **2.6 `legal.js` sürüm geçmişi v11.7.0'da bitiyor** — uygulama `12.9.28` (`settings.js:10`). v11.8–v12.9 arası eklenmeli (en azından hesap/bulut/senkron bölümleri).
-- [ ] **2.7 Metinleri gerçeğe göre yeniden yaz:** hesap + **isteğe bağlı** bulut senkronizasyonu + Supabase (veri işleyen, yurt dışı aktarım) + hesap silme hakkı (Edge Function) + fotoğrafların varsayılan olarak cihazda kalması. Tablo `legal.js:767` ("Oktanote veri sunucusu: Yok") dahil.
+- [x] **2.1 `legal.js:41`** — *"Hesap açma, abonelik veya ödeme gerektirmez"* → **yanlış**: Supabase e-posta/şifre hesabı var (`auth.js`).
+- [x] **2.2 `legal.js:58`** — *"Geliştiricinin bir sunucusu, veritabanı veya kullanıcı hesabı sistemi yoktur"* → **yanlış**: Supabase projesi, `user_records`/`user_photos` tabloları, private storage bucket ve Edge Function var.
+- [x] **2.3 `legal.js:197`** — *"Uygulamada kullanıcı hesabı, oturum açma … yoktur"* → **yanlış**: oturum açma var.
+- [x] **2.4 `legal.js:256`** — *"sunucusu olmadığı için zaten hiçbir kullanıcı verisi toplanmaz"* → **yanlış**: bulut senkronizasyonu açıksa toplanır.
+- [x] **2.5 `legal.js:584`** — *"İsterseniz 'Şifreli yedek al' ile…"* → özellik arayüzden kaldırıldı; madde 4.5 ile birlikte düzelt.
+- [x] **2.6 `legal.js` sürüm geçmişi v11.7.0'da bitiyor** — uygulama `12.9.28` (`settings.js:10`). v11.8–v12.9 arası eklenmeli (en azından hesap/bulut/senkron bölümleri).
+- [x] **2.7 Metinleri gerçeğe göre yeniden yaz:** hesap + **isteğe bağlı** bulut senkronizasyonu + Supabase (veri işleyen, yurt dışı aktarım) + hesap silme hakkı (Edge Function) + fotoğrafların varsayılan olarak cihazda kalması. Tablo `legal.js:767` ("Oktanote veri sunucusu: Yok") dahil.
 
 ## 3. 🎨 Arayüz — telefon / tablet / masaüstü
 
@@ -48,7 +48,7 @@
 - [ ] **4.2 Supabase SDK'ya SRI yok.** `auth.js:10,36-48` sürüm sabitlenmiş jsdelivr script'ini elle enjekte ediyor ama `integrity` yok → `script.integrity` + `crossOrigin` ekle veya SDK'yı repoya al (çevrimdışı PWA ile de tutarlı olur).
 - [ ] **4.3 `auth.js:20` — `esc()` kaçış değil silme.** `replace(/[&<>"']/g, '')` → `<script>`'i `script`'e çeviriyor; hatalı desen. Gerçek HTML-escape uygula (`&amp;` vb.) veya `OktanoteUI.esc`'e düşmesini garantile.
 - [ ] **4.4 `delete-account/index.ts:7` — `Access-Control-Allow-Origin: *`.** JWT zorunlu ama origin'i uygulamanınkiyle sınırla (secret/env ile).
-- [ ] **4.5 `secure-backup.js` (108 satır) ölü kod.** `window.YakitSecureBackup`'ın **0** çağıranı var; arayüz girişi yok (yalnız script etiketi + a11y kaydı + SW shell). **Ya sil ya da Ayarlar → Yedekler'e geri bağla**; `legal.js:584` (madde 2.5) ve `LICENSES.txt` ile çelişki böyle çözülür.
+- [x] **4.5 `secure-backup.js` (108 satır) ölü kod.** `window.YakitSecureBackup`'ın **0** çağıranı var; arayüz girişi yok (yalnız script etiketi + a11y kaydı + SW shell). **Ya sil ya da Ayarlar → Yedekler'e geri bağla**; `legal.js:584` (madde 2.5) ve `LICENSES.txt` ile çelişki böyle çözülür.
 - [ ] **4.6 Yedekleme altyapısı iyi — dokunma, sadece test:** `settings.js` `buildBackup/validateBackup` + SHA-256 bütünlük + geri yüklemede foto güvenlik yedeği + `resetAllData` transactional. Var olan `ci/check.mjs` yedek testleri korunmalı (232 PASS).
 - [ ] **4.7 `supabase/README.md:20,31` üç eski iddia:** *"Sync remains manually initiated; it does not run in the background"* ve *"Photo deletion propagation … not enabled yet"* — ikisi de artık **yanlış** (`index.html:4461` açılışta `autoSync`, `:2744` çıkışta `syncBeforeExit`, tombstone'lar uygulanıyor). Güncelle.
 - [ ] **4.8 `LICENSES.txt`'te Supabase atfı yok** (0 eşleşme) — `auth.js`/`sync.js` kullandığı için ekle.

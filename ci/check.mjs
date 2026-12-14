@@ -2,7 +2,6 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { webcrypto } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
@@ -335,30 +334,6 @@ ok('restore rolls back state and photos after write failure', rollbackObserved);
 ok('backup rejects unsupported format version', !!validateBackup({
   ...validBackup, version: 99
 }));
-
-// Encrypted backup round-trip and hostile KDF parameter checks.
-const secureContext = {
-  window: {}, crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array,
-  ArrayBuffer, Date, console, btoa, atob
-};
-const secureSource = readFileSync(join(root, 'secure-backup.js'), 'utf8');
-runInNewContext(secureSource, secureContext, { timeout: 3000 });
-const secureApi = secureContext.window.YakitSecureBackup;
-const encrypted = await secureApi.encryptPayload(validBackup, 'oktanote-test-pass');
-const decrypted = await secureApi.decryptPayload(encrypted, 'oktanote-test-pass');
-ok('encrypted backup round-trip', JSON.stringify(decrypted) === JSON.stringify(validBackup));
-let rejectedKdf = false;
-try {
-  await secureApi.decryptPayload({ ...encrypted, iterations: 999999999 }, 'oktanote-test-pass');
-} catch (e) { rejectedKdf = true; }
-ok('encrypted backup rejects excessive KDF iterations', rejectedKdf);
-let rejectedPassword = false;
-try { await secureApi.encryptPayload(validBackup, 'x'); }
-catch (e) { rejectedPassword = true; }
-ok('encrypted backup rejects weak password length', rejectedPassword);
-
-
-
 
 ok('cloud conflicts are persisted per account', /CONFLICT_PREFIX/.test(syncSource) && /writeConflictState\(user\.id, plan\.conflictItems\)/.test(syncSource));
 ok('cloud conflicts show both local and cloud snapshots', /İki sürümü karşılaştır/.test(syncSource) && /Bu cihazdaki sürüm/.test(syncSource) && /Buluttaki sürüm/.test(syncSource));

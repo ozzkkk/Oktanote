@@ -23,7 +23,6 @@
     { id: 'recurring-modal', z: 56, close: 'OktanoteUI.close', arg: 'recurring-modal', label: 'Tekrarlayan giderler' },
     { id: 'csv-modal', z: 56, close: 'OktanoteUI.close', arg: 'csv-modal', label: 'CSV içe aktar' },
     { id: 'stations-modal', z: 56, close: 'OktanoteUI.close', arg: 'stations-modal', label: 'İstasyon fiyat karşılaştırması' },
-    { id: 'secure-backup-modal', z: 56, close: 'OktanoteUI.close', arg: 'secure-backup-modal', label: 'Şifreli yedek' },
     { id: 'receipt-modal', z: 55, close: 'YakitOCR.closeReceiptModal', label: 'Fiş oku' },
     { id: 'station-modal', z: 54, close: 'closeStationPicker', label: 'İstasyon veya konum seç' },
     { id: 'trip-map-modal', z: 53, close: 'closeTripMapPicker', label: 'Haritadan konum seç' },

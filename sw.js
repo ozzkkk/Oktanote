@@ -48,7 +48,6 @@ const APP_SHELL = [
   './csv-import.js',
   './stations.js',
   './gps.js',
-  './secure-backup.js',
   './auth.js',
   './sync.js',
   './LICENSES.txt',

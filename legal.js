@@ -9,8 +9,8 @@
 (function () {
   'use strict';
 
-  var DOC_VERSION = '1.1';
-  var EFFECTIVE = '2026-11-29';
+  var DOC_VERSION = '1.2';
+  var EFFECTIVE = '2026-12-14';
   var DEVELOPER_TR = 'Oktanote geliştiricisi';
   var DEVELOPER_EN = 'the Oktanote developer';
   var EMAIL = 'o.elver@gmail.com';
@@ -38,7 +38,7 @@
       'Koşulları kabul etmiyorsanız Uygulamayı kullanmayınız ve ana ekrana eklediğiniz kısayolu kaldırınız.'
     ] },
     { h: 'Uygulamanın niteliği', p: [
-      'Uygulama; araç yakıt dolumlarını, giderlerini, gezilerini ve bakımını kişisel olarak takip etmenizi sağlayan ücretsiz bir araçtır. Hesap açma, abonelik veya ödeme gerektirmez.',
+      'Uygulama; araç yakıt dolumlarını, giderlerini, gezilerini ve bakımını kişisel olarak takip etmenizi sağlayan ücretsiz bir araçtır. Ücret, abonelik veya ödeme yoktur. Kayıtlarınız varsayılan olarak yalnızca cihazınızda tutulur; dilerseniz ücretsiz bir e-posta hesabı oluşturup isteğe bağlı bulut senkronizasyonunu açabilirsiniz.',
       'Uygulama bir ticari hizmet, muhasebe programı veya resmî kayıt sistemi değildir. Sunulan hesaplamalar (tüketim, maliyet, menzil, tahmin) yaklaşık değerlerdir; fatura, vergi belgesi, sigorta veya yargı mercii nezdinde delil yerine geçmez.'
     ] },
     { h: 'Lisans', p: [
@@ -47,7 +47,7 @@
     ] },
     { h: 'Kullanıcının yükümlülükleri', p: [
       'Girdiğiniz verilerin doğruluğundan ve güncelliğinden siz sorumlusunuz. Uygulama, girdiğiniz değerleri kabul eder; bunların gerçekliği denetlenmez.',
-      'Verileriniz yalnızca kendi cihazınızda saklandığı için YEDEK ALMAK SİZİN SORUMLULUĞUNUZDADIR. Ayarlar → Yedekleme bölümünden düzenli yedek almanız önerilir.',
+      'Verileriniz varsayılan olarak yalnızca kendi cihazınızda saklandığı için YEDEK ALMAK SİZİN SORUMLULUĞUNUZDADIR. Ayarlar → Yedekleme bölümünden düzenli yedek almanız önerilir.',
       'Uygulamayı yürürlükteki mevzuata aykırı biçimde kullanamazsınız.'
     ] },
     { h: 'Yasaklı kullanım', p: [
@@ -55,15 +55,15 @@
       'Açık kaynak bileşenlerinin kendi lisanslarının verdiği haklar bu maddeden etkilenmez.'
     ] },
     { h: 'Verilerin saklanması ve kayıp riski', p: [
-      'Kayıtlarınız tarayıcınızın localStorage ve IndexedDB alanında, kendi cihazınızda durur. Geliştiricinin bir sunucusu, veritabanı veya kullanıcı hesabı sistemi yoktur.',
+      'Kayıtlarınız varsayılan olarak tarayıcınızın localStorage ve IndexedDB alanında, kendi cihazınızda durur; Geliştirici bu kayıtlara erişmez. Dilerseniz isteğe bağlı bulut senkronizasyonunu açabilirsiniz: bu durumda kayıtlarınız Supabase adlı altyapı sağlayıcısının sunucularına aktarılır. Senkronizasyon kapalıysa hiçbir kaydınız uygulamanın dışına çıkmaz.',
       'Tarayıcı verilerini temizlemeniz, cihazı sıfırlamanız, tarayıcıyı kaldırmanız, gizli sekme kullanmanız veya depolama kotasının dolması VERİ KAYBINA yol açabilir. Geliştirici bu kayıplardan sorumlu tutulamaz.'
     ] },
     { h: 'İnternet gerektiren özellikler', p: [
-      'Uygulama çevrimdışı çalışır. Yalnızca şu özellikler internet ister: hava durumu (Open-Meteo), şehir/istasyon arama (Photon/OpenStreetMap), harita görüntüleri (OpenStreetMap veya Google Haritalar).',
+      'Uygulama temel işlevleriyle çevrimdışı çalışır. İnternet isteyen özellikler: hava durumu (Open-Meteo), şehir/istasyon arama (Photon/OpenStreetMap), harita görüntüleri (OpenStreetMap veya Google Haritalar) ve isteğe bağlı bulut senkronizasyonu (Supabase).',
       'Bu servisler üçüncü taraflarca işletilir; kullanılabilirlikleri, doğrulukları ve kendi kullanım koşulları Geliştiricinin kontrolünde değildir. Servislerin kesilmesi veya değiştirmesi Uygulamanın ilgili özelliğini etkileyebilir.'
     ] },
     { h: 'Fiş tarama (OCR)', p: [
-      'Fiş fotoğrafları cihazınızda, çevrimdışı bir optik karakter tanıma motoruyla işlenir; görüntüler hiçbir sunucuya gönderilmez.',
+      'Fiş fotoğrafları cihazınızda, çevrimdışı bir optik karakter tanıma motoruyla işlenir; OCR işlemi için görüntüler hiçbir sunucuya gönderilmez.',
       'OCR sonucu TAHMİNDİR. Rakamlar, tarih ve saat hatalı okunabilir. Kaydetmeden önce gösterilen değerleri kontrol etmek ve gerekirse düzeltmek sizin yükümlülüğünüzdedir. Uygulama hiçbir sonucu onayınız olmadan kaydetmez.'
     ] },
     { h: 'İletişim formu', p: [
@@ -88,7 +88,7 @@
     ] },
     { h: 'Kişisel veriler', p: [
       'Kişisel verilerin işlenmesine ilişkin ayrıntılar Gizlilik Politikası\'nda yer alır. Bu politika 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") ve Avrupa Birliği Genel Veri Koruma Tüzüğü ("GDPR") çerçevesinde hazırlanmıştır.',
-      'Uygulamanın tasarımı gereği kayıtlarınız cihazınızdan çıkmaz; bu nedenle Geliştirici veri sorumlusu sıfatıyla kayıtlarınıza erişmez, işlemez ve aktarmaz. İletişim formuyla kendiniz gönderdiğiniz bilgiler bu kapsamın dışındadır.'
+      'Varsayılan olarak kayıtlarınız cihazınızdan çıkmaz; Geliştirici veri sorumlusu sıfatıyla bu kayıtlara erişmez, işlemez ve aktarmaz. Yalnızca siz isteğe bağlı bulut senkronizasyonunu açarsanız kayıtlarınız sizin hesabınıza ait Supabase altyapısına aktarılır; bu durumda sağlayıcı, Gizlilik Politikası\'nda açıklandığı üzere veri işleyen taraftır. İletişim formuyla kendiniz gönderdiğiniz bilgiler bu kapsamın dışındadır.'
     ] },
     { h: 'Değişiklikler', p: [
       'Bu Koşullar güncellenebilir. Güncel metin her zaman Uygulamanın Bilgi ekranında yayımlanır ve sürüm numarası ile yürürlük tarihi taşır.',
@@ -114,7 +114,7 @@
       'If you do not accept them, do not use the App and remove any home-screen shortcut.'
     ] },
     { h: 'Nature of the App', p: [
-      'The App is a free tool for personally tracking vehicle fill-ups, expenses, trips and maintenance. It requires no account, subscription or payment.',
+      'The App is a free tool for personally tracking vehicle fill-ups, expenses, trips and maintenance. There is no fee, subscription or payment. Your records stay on your device by default; if you wish, you can create a free email account and turn on the optional cloud sync.',
       'The App is not a commercial service, an accounting package or an official record system. Its calculations (consumption, cost, range, estimates) are approximate and do not replace an invoice, tax document or evidence before an authority.'
     ] },
     { h: 'Licence', p: [
@@ -123,7 +123,7 @@
     ] },
     { h: 'Your responsibilities', p: [
       'You are responsible for the accuracy and currency of the data you enter. The App accepts your input; it does not verify it against reality.',
-      'Because your records live only on your own device, TAKING BACKUPS IS YOUR RESPONSIBILITY. Regular backups via Settings → Backup are recommended.',
+      'Because your records live on your own device by default, TAKING BACKUPS IS YOUR RESPONSIBILITY. Regular backups via Settings → Backup are recommended.',
       'You may not use the App in breach of applicable law.'
     ] },
     { h: 'Prohibited use', p: [
@@ -131,15 +131,15 @@
       'Rights granted by the licences of open-source components are unaffected by this clause.'
     ] },
     { h: 'Storage and risk of loss', p: [
-      'Your records are stored in your browser\'s localStorage and IndexedDB on your own device. The Developer operates no server, database or account system.',
+      'Your records are stored in your browser\'s localStorage and IndexedDB on your own device by default; the Developer has no access to them. You may optionally enable cloud sync, in which case your records are sent to servers operated by the infrastructure provider Supabase. With sync off, none of your records leave the App.',
       'Clearing browser data, resetting the device, uninstalling the browser, using private tabs or exceeding the storage quota MAY CAUSE DATA LOSS. The Developer cannot be held liable for such loss.'
     ] },
     { h: 'Features that need internet', p: [
-      'The App works offline. Only these features require internet: weather (Open-Meteo), city/station search (Photon/OpenStreetMap) and map tiles (OpenStreetMap or Google Maps).',
+      'The App works offline for its core functions. Features that require internet: weather (Open-Meteo), city/station search (Photon/OpenStreetMap), map tiles (OpenStreetMap or Google Maps) and the optional cloud sync (Supabase).',
       'These services are operated by third parties; their availability, accuracy and terms are outside the Developer\'s control. Their outage or change may affect the related feature.'
     ] },
     { h: 'Receipt scanning (OCR)', p: [
-      'Receipt photos are processed on your device by an offline optical character recognition engine; images are never sent to any server.',
+      'Receipt photos are processed on your device by an offline optical character recognition engine; for OCR the images are never sent to any server.',
       'OCR output is an ESTIMATE. Figures, dates and times may be misread. Checking and, where needed, correcting the values before saving is your responsibility. Nothing is saved without your approval.'
     ] },
     { h: 'Contact form', p: [
@@ -164,7 +164,7 @@
     ] },
     { h: 'Personal data', p: [
       'Details on the processing of personal data are set out in the Privacy Policy, prepared with reference to Turkish Law No. 6698 on the Protection of Personal Data ("KVKK") and the EU General Data Protection Regulation ("GDPR").',
-      'By design your records never leave your device, so the Developer does not access, process or transfer them as a data controller. Information you send yourself via the Contact form is outside that scope.'
+      'By default your records never leave your device, so the Developer does not access, process or transfer them as a data controller. Only if you enable the optional cloud sync are your records sent to Supabase infrastructure under your own account; the provider then acts as a data processor as described in the Privacy Policy. Information you send yourself via the Contact form is outside that scope.'
     ] },
     { h: 'Changes', p: [
       'These Terms may be updated. The current text is always published in the App\'s Info screen and carries a version number and effective date.',
@@ -193,8 +193,8 @@
       'Veri sorumlusu: ' + DEVELOPER_TR + '. İletişim: ' + EMAIL + '. Uygulamanın bir tüzel kişiliği, çağrı merkezi veya veri koruma görevlisi atanmasını gerektiren bir örgütü yoktur.'
     ] },
     { h: 'Özet: verileriniz cihazınızda', p: [
-      'Oktanote; dolum, gider, gezi, araç, bakım kayıtlarınızı, ayarlarınızı ve fiş fotoğraflarınızı uygulamanın kendi sunucusuna yüklemez; bunlar tarayıcının localStorage ve IndexedDB alanında cihazınızda saklanır. Ancak hava durumu, konum/yer arama ve harita gibi isteğe bağlı internet özellikleri kullanıldığında ilgili teknik sorgular üçüncü taraf servislerine gönderilebilir.',
-      'Geliştiricinin bu yerel kayıtlara doğrudan erişimi yoktur. Uygulamada kullanıcı hesabı, oturum açma, analitik, reklam veya izleme kodu yoktur. Üçüncü taraf servislerinin kendi sunucu günlükleri ve IP adresinizi görmesi, ilgili servislerin politikalarına tabidir.'
+      'Oktanote; dolum, gider, gezi, araç, bakım kayıtlarınızı, ayarlarınızı ve fiş fotoğraflarınızı varsayılan olarak uygulamanın dışına yüklemez; bunlar tarayıcının localStorage ve IndexedDB alanında cihazınızda saklanır. Yalnızca siz isteğe bağlı bulut senkronizasyonunu etkinleştirirseniz kayıtlarınız (ve isteğe bağlı olarak fotoğraflarınız) Supabase bulut altyapısına aktarılır; senkronizasyon varsayılan olarak kapalıdır. Ayrıca hava durumu, konum/yer arama ve harita gibi isteğe bağlı internet özellikleri kullanıldığında ilgili teknik sorgular üçüncü taraf servislerine gönderilebilir.',
+      'Geliştiricinin bu yerel kayıtlara doğrudan erişimi yoktur. Uygulamada isteğe bağlı bir e-posta hesabı ve oturum açma özelliği vardır; analitik, reklam veya izleme kodu yoktur. Bulut senkronizasyonu kapalıysa hesap yalnızca kimlik doğrulaması için kullanılır ve kayıtlarınıza erişim sağlamaz. Üçüncü taraf servislerinin kendi sunucu günlükleri ve IP adresinizi görmesi, ilgili servislerin politikalarına tabidir.'
     ] },
     { h: 'Cihazınızda tutulan veri kategorileri', p: [
       'Araç bilgileri: ad, tür, simge, plaka benzeri etiket (girerseniz), sayaç değeri, depo kapasitesi, yakıt türü.',
@@ -205,11 +205,12 @@
     { h: 'Hukuki sebep', p: [
       'Cihazınızda tutulan kayıtlar bakımından veri işleme, uygulamanın çalışması için zorunludur ve tamamen sizin kontrolünüzdedir (KVKK m.5/2-c: bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olma; GDPR m.6/1-b).',
       'İnternet gerektiren özellikler ve konum izni yalnızca sizin talebinizle çalışır; bu işlemler bakımından hukuki sebep açık rızanızdır (KVKK m.5/1; GDPR m.6/1-a). Rızayı, ilgili düğmeye basmayarak veya ayarı kapatarak her zaman geri alabilirsiniz.',
-      'İletişim formuyla gönderdiğiniz e-posta bakımından hukuki sebep, talebinizin yanıtlanması için gerekliliktir (GDPR m.6/1-b ve f).'
+      'İletişim formuyla gönderdiğiniz e-posta bakımından hukuki sebep, talebinizin yanıtlanması için gerekliliktir (GDPR m.6/1-b ve f).',
+      'İsteğe bağlı bulut senkronizasyonu bakımından hukuki sebep açık rızanızdır (KVKK m.5/1; GDPR m.6/1-a); Ayarlar\'dan kapatarak rızanızı her zaman geri alabilirsiniz.'
     ] },
     { h: 'Fiş fotoğrafları ve OCR', p: [
       'Fiş tarama tamamen cihazınızda çalışır. Tesseract motoru ve Türkçe dil modeli uygulama klasöründen yüklenir; görüntü işleme tarayıcı içinde bir WebWorker\'da yapılır.',
-      'Fotoğraflarınız hiçbir sunucuya, bulut servisine veya yapay zekâ hizmetine GÖNDERİLMEZ. İnternet bağlantısı kesikken de fiş tarayabilirsiniz.'
+      'Fotoğraflarınız OCR işlemi için hiçbir sunucuya, bulut servisine veya yapay zekâ hizmetine gönderilmez; tarama tamamen cihazınızda yapılır. Yalnızca siz bulut senkronizasyonu ve fotoğraf eşitlemeyi etkinleştirirseniz fotoğraflarınız Supabase depolama alanına yüklenir; bu kapalıyken fotoğraflar cihazınızdan çıkmaz. İnternet bağlantısı kesikken de fiş tarayabilirsiniz.'
     ] },
     { h: 'Konum bilgisi', p: [
       'Konum izni yalnızca "Konumum", "Konumdan Güncelle" veya "GPS ile gezi başlat" düğmesine bastığınızda istenir. Alınan koordinat yalnızca o işlem için kullanılır; GPS gezisinde mesafe ve uç noktalar kayda yazılabilir, ancak Geliştiriciye gönderilmez.',
@@ -219,6 +220,7 @@
       'Hava durumu — Open-Meteo (api.open-meteo.com): yalnızca seçilen şehrin enlem ve boylamı gönderilir. Sonuç 30 dakika cihazda önbelleğe alınır.',
       'Şehir / istasyon arama — Photon (photon.komoot.io, OpenStreetMap verisi): yalnızca arama kutusuna yazdığınız metin gönderilir.',
       'Harita — OpenStreetMap karoları veya Google Haritalar: yalnızca harita ekranını açtığınızda, görüntülenen bölgenin karoları istenir. Bu isteklerde teknik olarak IP adresiniz servis sağlayıcıya görünür.',
+      'Bulut senkronizasyonu — Supabase: yalnızca senkronizasyonu etkinleştirdiğinizde; kayıtlarınız (ve isteğe bağlı fotoğraflarınız) hesabınıza ait altyapıya aktarılır. Senkronizasyon kapalıyken bu istek yapılmaz.',
       'Uygulama dosyaları — barındırma sağlayıcısı (GitHub Pages): uygulama ilk açılışında dosyaları indirir; bu, her web sitesinde olduğu gibi standart sunucu günlüğü doğurur.',
       'Bu isteklerde kimliğiniz, kayıtlarınız, notlarınız veya fotoğraflarınız yer almaz.'
     ] },
@@ -228,20 +230,22 @@
     ] },
     { h: 'Yurt dışına aktarım', p: [
       'Yukarıdaki isteğe bağlı servisler yurt dışında bulunabilir. İlgili özelliği kullandığınızda, gönderilen sınırlı teknik veri (koordinat, arama metni veya karo isteği) o servisin sunucusuna gider.',
-      'Bu aktarım KVKK m.9 ve GDPR Bölüm V kapsamında değerlendirilmelidir. Aktarım, yalnızca siz ilgili düğmeye bastığınızda ve açık rızanızla gerçekleşir; istemezseniz bu özellikleri kullanmayarak aktarımı tamamen önleyebilirsiniz. Uygulamanın geri kalanı çevrimdışı çalışmaya devam eder.'
+      'Bu aktarım KVKK m.9 ve GDPR Bölüm V kapsamında değerlendirilmelidir. Aktarım, yalnızca siz ilgili düğmeye bastığınızda ve açık rızanızla gerçekleşir; istemezseniz bu özellikleri kullanmayarak aktarımı tamamen önleyebilirsiniz. Uygulamanın geri kalanı çevrimdışı çalışmaya devam eder.',
+      'İsteğe bağlı bulut senkronizasyonu açıkken kayıtlarınız ve fotoğraflarınız, veri işleyen taraf olan Supabase (supabase.co) altyapısının sunucularına aktarılır; bu sunucular yurt dışında bulunabilir. Bu aktarım KVKK m.9 ve GDPR Bölüm V kapsamında yurt dışı aktarımıdır ve yalnızca senkronizasyonu açık rızanızla açmanızla gerçekleşir; Ayarlar\'dan kapatarak veya hesabı silerek sonlandırabilirsiniz. Hesap silme işlemi bulut verilerinizi de kalıcı olarak siler.'
     ] },
     { h: 'Saklama süresi', p: [
       'Cihazınızdaki kayıtlar siz silene kadar kalır. Tek bir kaydı silebilir, Ayarlar → Veri bölümünden tümünü sıfırlayabilir veya tarayıcı verilerini temizleyebilirsiniz.',
       'Hava durumu önbelleği 30 dakika sonra geçersiz sayılır. Uygulama içi otomatik yedekler, ayarlarda belirlediğiniz sayıda tutulur.',
+      'Bulut senkronizasyonu açıkken kayıtlarınız sağlayıcıda hesabınız silinene kadar tutulur; "Hesabı sil" ile bulut verileriniz ve fotoğraflarınız kalıcı olarak silinir (bu cihazdaki yerel kayıtlarınız silinmez).',
       'İletişim formuyla gönderdiğiniz e-posta, talebiniz sonuçlandıktan sonra en fazla 2 yıl süreyle gelen kutusunda tutulabilir; daha erken silinmesini isteyebilirsiniz.'
     ] },
     { h: 'Veri güvenliği', p: [
-      'Veriler cihazınızın ve tarayıcınızın güvenlik sınırları içinde korunur. Uygulama dışarıya veri göndermediği için merkezî bir veri ihlali riski taşımaz.',
+      'Veriler cihazınızın ve tarayıcının güvenlik sınırları içinde korunur. Varsayılan modda uygulama kayıtları dışarıya göndermediği için merkezî bir veri ihlali riski taşımaz. Bulut senkronizasyonunu açarsanız kayıtlarınız sağlayıcının güvenlik önlemleri altında saklanır ve merkezî bir ihlal riski doğar; bu durumda sağlayıcının KVKK/GDPR yükümlülükleri geçerlidir.',
       'Cihazınıza erişen kişiler kayıtlarınızı görebilir. Cihaz kilidi kullanmanız ve paylaşımlı cihazlarda tarayıcı profilinizi korumanız önerilir. Ortak kullanılan bir cihazda verilerinizi silmeniz yeterlidir.'
     ] },
     { h: 'KVKK kapsamındaki haklarınız', p: [
       'KVKK maddesi 11 uyarınca; kişisel verinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini isteme, kanunda öngörülen şartlarla silinmesini veya yok edilmesini isteme, bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, otomatik sistemlerle analiz sonucu aleyhinize bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız hâlinde giderilmesini talep etme haklarına sahipsiniz.',
-      'Cihazınızda tutulan veriler için bu hakların çoğunu doğrudan kendiniz, uygulama içinde kullanabilirsiniz: görüntüleme, düzeltme ve silme işlemleri arayüzde mevcuttur.'
+      'Cihazınızda tutulan veriler için bu hakların çoğunu doğrudan kendiniz, uygulama içinde kullanabilirsiniz: görüntüleme, düzeltme ve silme işlemleri arayüzde mevcuttur. Bulut senkronizasyonu kullanıyorsanız hesabınızı silerek veya ' + EMAIL + ' adresine yazarak sağlayıcıdaki verilerinizin silinmesini de isteyebilirsiniz.'
     ] },
     { h: 'GDPR kapsamındaki haklarınız', p: [
       'AB\'de yerleşikyseniz GDPR maddeleri 15–22 uyarınca erişim, düzeltme, silme ("unutulma hakkı"), işlemeyi kısıtlama, veri taşınabilirliği, itiraz ve otomatik karar vermeye tabi olmama haklarına sahipsiniz.',
@@ -253,7 +257,7 @@
       'Yanıtımız yetersiz gelirse, KVKK m.14 uyarınca Kişisel Verileri Koruma Kurulu\'na; AB\'de yerleşikseniz ilgili denetim otoritesine şikâyette bulunabilirsiniz.'
     ] },
     { h: 'Çocukların verileri', p: [
-      'Uygulama çocuklara yönelik tasarlanmamıştır ve bilerek çocuklardan veri toplamaz. Uygulamanın sunucusu olmadığı için zaten hiçbir kullanıcı verisi toplanmaz.'
+      'Uygulama çocuklara yönelik tasarlanmamıştır ve bilerek çocuklardan veri toplamaz. Kayıtlarınız varsayılan olarak yalnızca cihazınızda saklanır; isteğe bağlı bulut senkronizasyonu dışında hiçbir yere gönderilmez ve uygulama analitik veya reklam yoluyla veri toplamaz.'
     ] },
     { h: 'İletişim formunda paylaştığınız bilgiler', p: [
       'Formda ad, soyad, isteğe bağlı telefon, e-posta ve mesaj istenir. Bu bilgiler uygulama tarafından hiçbir sunucuya iletilmez ve cihazda saklanmaz; pencere kapanınca kaybolur.',
@@ -274,8 +278,8 @@
       'Data controller: ' + DEVELOPER_EN + '. Contact: ' + EMAIL + '. The App has no legal entity, call centre or organisation requiring a data protection officer.'
     ] },
     { h: 'Summary: your data stays on your device', p: [
-      'Oktanote DOES NOT SEND your records to a server. Fill-ups, expenses, trips, vehicles, maintenance, settings and receipt photos are stored only on your own device, in the browser\'s localStorage and IndexedDB.',
-      'The Developer has no direct access to those local records. There is no user account, sign-in, analytics, advertising or tracking code in the App. Third-party providers may receive their service requests and see your IP address under their own policies.'
+      'By default Oktanote DOES NOT SEND your records to a server. Fill-ups, expenses, trips, vehicles, maintenance, settings and receipt photos are stored only on your own device, in the browser\'s localStorage and IndexedDB. Only if you turn on the optional cloud sync are your records (and, if you choose, your photos) sent to Supabase cloud infrastructure; sync is off by default.',
+      'The Developer has no direct access to those local records. The App has an optional email account and sign-in feature; there is no analytics, advertising or tracking code. With cloud sync off, the account is used only for authentication and grants no access to your records. Third-party providers may receive their service requests and see your IP address under their own policies.'
     ] },
     { h: 'Categories of data kept on your device', p: [
       'Vehicle data: name, type, icon, a plate-like label if you enter one, odometer, tank capacity, fuel type.',
@@ -286,11 +290,12 @@
     { h: 'Legal basis', p: [
       'For records kept on your device, processing is necessary for the App to work and is entirely under your control (KVKK Art. 5/2-c: directly related to performing a contract; GDPR Art. 6(1)(b)).',
       'Internet-dependent features and location permission work only on your request; the legal basis for those is your explicit consent (KVKK Art. 5/1; GDPR Art. 6(1)(a)). You can withdraw consent at any time by not pressing the button or by turning the setting off.',
-      'For email you send via the Contact form, the basis is necessity to answer your request (GDPR Art. 6(1)(b) and (f)).'
+      'For email you send via the Contact form, the basis is necessity to answer your request (GDPR Art. 6(1)(b) and (f)).',
+      'For the optional cloud sync the basis is your explicit consent (KVKK Art. 5/1; GDPR Art. 6(1)(a)); you can withdraw it at any time by turning sync off in Settings.'
     ] },
     { h: 'Receipt photos and OCR', p: [
       'Receipt scanning runs entirely on your device. The Tesseract engine and Turkish language model load from the app folder; image processing happens in a WebWorker inside your browser.',
-      'Your photos are NEVER SENT to any server, cloud service or AI service. You can scan receipts with the internet disconnected.'
+      'Your photos are NEVER SENT to any server, cloud service or AI service for OCR; scanning happens entirely on your device. Only if you enable cloud sync and photo syncing are your photos uploaded to Supabase storage; with it off, your photos never leave the device. You can scan receipts with the internet disconnected.'
     ] },
     { h: 'Location', p: [
       'Location permission is requested only when you press "My location", "Update from location" or "Start a GPS trip". The coordinates are used for that action only; during a GPS trip the distance and endpoints may be written to the record, but nothing is sent to the Developer.',
@@ -300,6 +305,7 @@
       'Weather — Open-Meteo (api.open-meteo.com): only the selected city\'s latitude and longitude are sent. The result is cached on the device for 30 minutes.',
       'City / station search — Photon (photon.komoot.io, OpenStreetMap data): only the text you type in the search box is sent.',
       'Maps — OpenStreetMap tiles or Google Maps: tiles for the area you view are requested only when you open the map screen. Technically your IP address is visible to the provider in such requests.',
+      'Cloud sync — Supabase: only when you enable sync; your records (and, if you choose, your photos) are sent to your own account\'s infrastructure. No such request is made while sync is off.',
       'App files — hosting provider (GitHub Pages): the app downloads its files on first load, which produces standard server logs as with any website.',
       'None of these requests contain your identity, records, notes or photos.'
     ] },
@@ -309,20 +315,22 @@
     ] },
     { h: 'International transfers', p: [
       'The optional services above may be located abroad. When you use the related feature, the limited technical data sent (coordinates, search text or tile request) goes to that service\'s server.',
-      'Such transfer must be assessed under KVKK Art. 9 and GDPR Chapter V. It happens only when you press the related button, with your explicit consent. If you prefer, simply do not use those features and no transfer occurs; the rest of the App keeps working offline.'
+      'Such transfer must be assessed under KVKK Art. 9 and GDPR Chapter V. It happens only when you press the related button, with your explicit consent. If you prefer, simply do not use those features and no transfer occurs; the rest of the App keeps working offline.',
+      'When optional cloud sync is on, your records and photos are sent to servers of Supabase (supabase.co), which acts as data processor; those servers may be located abroad. This is a transfer under KVKK Art. 9 and GDPR Chapter V and happens only with your consent when you turn sync on; turn it off in Settings or delete your account to end it. Account deletion permanently deletes your cloud data as well.'
     ] },
     { h: 'Retention', p: [
       'Records on your device remain until you delete them. You can delete a single record, reset everything under Settings → Data, or clear your browser data.',
       'The weather cache expires after 30 minutes. In-app automatic backups are kept in the number you configure.',
+      'With cloud sync on, records are kept at the provider until your account is deleted; "Delete account" permanently deletes your cloud data and photos (local records on this device are not deleted).',
       'Email you send via the Contact form may be kept in the inbox for up to 2 years after your request is resolved; you may ask for earlier deletion.'
     ] },
     { h: 'Security', p: [
-      'Your data is protected within the security boundaries of your device and browser. Because the App sends no data out, it carries no centralised breach risk.',
+      'Your data is protected within the security boundaries of your device and browser. In default mode the App sends no records out and carries no centralised breach risk. If you turn on cloud sync, records are stored under the provider\'s security measures and a centralised breach risk arises; the provider\'s KVKK/GDPR obligations then apply.',
       'Anyone with access to your device can see your records. Using a device lock and protecting your browser profile on shared devices is recommended. On a shared device, deleting your data is sufficient.'
     ] },
     { h: 'Your rights under KVKK', p: [
       'Under Article 11 of KVKK you may learn whether your personal data is processed, request information, learn the purpose and whether it is used accordingly, know the third parties it is transferred to at home or abroad, request correction of incomplete or inaccurate data, request deletion or destruction under the conditions in the law, request that these actions be notified to transferees, object to an adverse result produced by automated analysis, and claim compensation for damage caused by unlawful processing.',
-      'For data kept on your device you can exercise most of these rights yourself inside the App: viewing, correcting and deleting are available in the interface.'
+      'For data kept on your device you can exercise most of these rights yourself inside the App: viewing, correcting and deleting are available in the interface. If you use cloud sync you may also request deletion of your data at the provider by deleting your account or writing to ' + EMAIL + '.'
     ] },
     { h: 'Your rights under the GDPR', p: [
       'If you are resident in the EU, Articles 15–22 GDPR give you rights of access, rectification, erasure ("right to be forgotten"), restriction of processing, data portability, objection, and not to be subject to automated decision-making.',
@@ -334,7 +342,7 @@
       'If our reply is insufficient you may complain to the Turkish Personal Data Protection Board under Article 14 KVKK, or, if resident in the EU, to the competent supervisory authority.'
     ] },
     { h: 'Children', p: [
-      'The App is not designed for children and does not knowingly collect data from them. As the App has no server, no user data is collected in any case.'
+      'The App is not designed for children and does not knowingly collect data from them. By default your records stay only on your device and are sent nowhere except the optional cloud sync, and the App collects no data through analytics or advertising.'
     ] },
     { h: 'Information you share via the Contact form', p: [
       'The form asks for first name, last name, optional phone, email and message. The App transmits this to no server and does not store it on the device; it disappears when the window closes.',
@@ -353,6 +361,13 @@
   // DEĞİŞİKLİK GÜNLÜĞÜ
   // ==================================================================
   var CHANGELOG = [
+    { v: '12.0 – 12.9', date: '2026-12-14', tr: [
+      '11.7.0 sonrasındaki sürümlerde yerel bildirim güvenilirliği ve yerel takvim tarihleri (12.0), dinamik sürüm gösterimi (12.0.1), isteğe bağlı e-posta hesabı (12.1) ve açık rızaya dayalı bulut senkronizasyonu (12.4) eklendi: fotoğraflar SHA-256 ile doğrulanır, çakışmalar kullanıcıya sorulur, silinen fotoğraflar tombstone ile diğer cihaza yayılır.',
+      'Sonraki sürümlerde hesabı ve bulut verilerini kalıcı olarak silme, gelişmiş raporlar ve OCR iyileştirmeleri yapıldı. Bulut senkronizasyonu varsayılan olarak kapalıdır; yalnızca siz etkinleştirirseniz çalışır. Şifreli yedek özelliği kullanımdan kaldırılmıştır; düzenli JSON yedeklemesi önerilir.'
+    ], en: [
+      'After 11.7.0: reliable local notifications and local-calendar dates (12.0), dynamic version display (12.0.1), an optional email account (12.1) and consent-based cloud sync (12.4) were added — photos verified with SHA-256, conflicts surfaced to the user, deleted photos propagated as tombstones.',
+      'Later versions added permanent account and cloud-data deletion, advanced reports and OCR improvements. Cloud sync is off by default and only runs when you enable it. The encrypted-backup feature has been removed; regular JSON backups are recommended.'
+    ] },
     { v: '11.7.0', date: '2026-11-30', tr: ['Bozuk veya geçersiz cihaz kayıtları artık varsayılan örnek verilerle sessizce değiştirilmez.','Kayıt sorunu algılanırsa ham kayıt dışa aktarılabilir ve kayıt işlemleri kurtarma tamamlanana kadar durdurulur.','Geçerli yedek geri yüklendiğinde kayıt koruması otomatik kalkar.'], en: ['Corrupt local records are no longer silently replaced with demo defaults.','Raw data can be exported and writes are blocked until recovery.','Write protection clears after a valid backup is restored.'] },
     { v: '11.6.1', date: '2026-11-29', tr: [
       'Tüm alt ekranlara ortak geri düğmesi eklendi; düğme her zaman doğrudan Ana sayfa ekranına döner.',
@@ -580,8 +595,7 @@
       'Ayarlar → Yedekleme → "Yedek al" tüm kayıtları tek bir JSON dosyasına yazar. "Yedeği paylaş" ile dosyayı buluta, e-postaya veya başka bir cihaza gönderebilirsiniz.',
       'Ayarlar → Uygulama içi yedekler, her değişiklikten sonra cihaz içinde otomatik yedek tutar; saklanacak sayıyı siz seçersiniz.',
       'Geri yükleme öncesi özet gösterilir ve onay istenir. Otomatik yedek hatırlatması uzun süre yedek almadıysanız sizi uyarır.',
-      'Veriler tarayıcıda durduğu için tarayıcı verilerini temizlemek kayıtları siler. Düzenli yedek almak en güvenli yoldur.',
-      'İsterseniz "Şifreli yedek al" ile dosyayı parola ile şifreleyebilirsiniz; geri yüklemede parola gerekir.'
+      'Veriler tarayıcıda durduğu için tarayıcı verilerini temizlemek kayıtları siler. Düzenli yedek almak en güvenli yoldur.'
     ] },
     { h: 'Birimler, dil ve tarih', p: [
       'Ayarlar → Genel tercihler: mesafe (km/mil), hacim (L/galon), tüketim (L/100km, km/L, MPG), para birimi, tarih biçimi ve haftanın ilk günü.',
@@ -661,8 +675,7 @@
       'Settings → Backup → "Take backup" writes every record into one JSON file. "Share backup" sends it to cloud storage, e-mail or another device.',
       'Settings → In-app backups keeps automatic snapshots on the device after each change; you choose how many to keep.',
       'Before a restore you see a summary and must confirm. The backup reminder warns you if you have not taken a backup for a long time.',
-      'Because data lives in the browser, clearing browser data deletes your records. Taking regular backups is the safest habit.',
-      'Optionally use "Take an encrypted backup" to protect the file with a password; restoring requires that password.'
+      'Because data lives in the browser, clearing browser data deletes your records. Taking regular backups is the safest habit.'
     ] },
     { h: 'Units, language and dates', p: [
       'Settings → Main preferences: distance (km/miles), volume (L/gallon), consumption (L/100km, km/L, MPG), currency, date format and first day of week.',
@@ -760,11 +773,11 @@
     var rows = l === 'en'
       ? [['App', 'Oktanote'], ['Version', v], ['Developer', DEVELOPER_EN], ['Contact', EMAIL],
          ['Receipt engine', 'Tesseract.js — runs on your device, offline'], ['Measured OCR accuracy', '62/72 fields (86%) on a 12-receipt test set'],
-         ['Your records', 'Stored locally; optional service queries go to providers'], ['Oktanote data server', 'None'],
+         ['Your records', 'Stored locally by default; optional cloud sync and service queries go to providers'], ['Cloud sync', 'Optional; off by default (Supabase)'],
          ['Terms version', DOC_VERSION + ' · ' + enDate(EFFECTIVE)], ['Source', REPO]]
       : [['Uygulama', 'Oktanote'], ['Sürüm', v], ['Geliştirici', DEVELOPER_TR], ['İletişim', EMAIL],
          ['Fiş motoru', 'Tesseract.js — cihazınızda, çevrimdışı çalışır'], ['Ölçülen OCR doğruluğu', '12 fişlik test kümesinde 62/72 alan (%86)'],
-         ['Kayıtlarınız', 'Cihazda saklanır; isteğe bağlı servis sorguları sağlayıcılara gider'], ['Oktanote veri sunucusu', 'Yok'],
+         ['Kayıtlarınız', 'Varsayılan olarak cihazda saklanır; isteğe bağlı senkronizasyon ve servis sorguları sağlayıcılara gider'], ['Bulut senkronizasyonu', 'İsteğe bağlı; varsayılan kapalı (Supabase)'],
          ['Koşullar sürümü', DOC_VERSION + ' · ' + trDate(EFFECTIVE)], ['Kaynak', REPO]];
     var out = '<div class="flex items-center gap-3 mb-3">' +
       '<div class="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-gauge-high text-xl"></i></div>' +
