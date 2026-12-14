@@ -2884,7 +2884,8 @@
                 if (!continueExit) return;
             }
         }
-        if (!saveState()) {
+        const exitSave = stateCommit.commit(() => {});
+        if (!exitSave.ok) {
             const continueExit = confirm(weatherText(
                 'Son yerel kayıt doğrulanamadı. Uygulamadan çıkarsanız son değişiklikler kaybolabilir. Yine de çıkılsın mı?',
                 'The latest local save could not be verified. Some recent changes may be lost if you exit. Continue?'));
