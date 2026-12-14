@@ -328,24 +328,21 @@
       }
     });
 
-    // Only a photo no longer referenced by ANY merged record is an intentional
-    // deletion. This covers deleting a refuel or removing its photo on either device.
+    // Deletion is only planned here. The tombstone is written in the same database
+    // transaction as record upserts/deletes, so a failed record batch cannot hide a
+    // photo that is still referenced by the previous cloud state.
+    var photoTombstones = [];
     if (previousIds) {
       for (var b = 0; b < previousIds.length; b++) {
         var missingId = previousIds[b], missingRemote = remoteById[missingId];
         if (!referencedPhotoIds.has(missingId) && missingRemote && !missingRemote.deleted_at) {
-          var tombstone = await client.from('user_photos')
-            .update({ deleted_at: new Date().toISOString() })
-            .eq('user_id', user.id).eq('photo_id', missingId).is('deleted_at', null);
-          if (tombstone.error) throw tombstone.error;
-          missingRemote.deleted_at = new Date().toISOString();
+          photoTombstones.push(missingId);
         }
       }
     }
 
-    var localIds = new Set(), uploaded = 0, downloaded = 0;
-    // A cloud tombstone is authoritative on every device, including a device that
-    // still has the photo locally. Keep the metadata row so the ID cannot be re-uploaded.
+    // A tombstone committed by an earlier sync is authoritative on every device.
+    // A referenced tombstone was rejected above, so this local cleanup is safe.
     for (var r = 0; r < (remote.data || []).length; r++) {
       var deletedItem = remote.data[r], deletedId = String(deletedItem.photo_id);
       if (deletedItem.deleted_at && localById[deletedId]) {
@@ -355,14 +352,17 @@
       }
     }
 
-    var activeLocal = Object.keys(localById).map(function (id) { return localById[id]; });
+    var localIds = new Set(), uploaded = 0, downloaded = 0;
+    // Only photos referenced by the merged records are uploaded or downloaded.
+    var activeLocal = Array.from(referencedPhotoIds).filter(function (id) {
+      return !!localById[id];
+    }).map(function (id) { return localById[id]; });
+
     for (var i = 0; i < activeLocal.length; i++) {
       var photo = activeLocal[i], id = String(photo.id), path = user.id + '/' + id;
       var existing = remoteById[id];
       if (existing && existing.deleted_at) {
-        if (window.YakitApp.deletePhoto) await window.YakitApp.deletePhoto(id);
-        delete localById[id];
-        continue;
+        throw new Error('Kayıtlara bağlı fotoğraf bulutta silinmiş olarak işaretli (' + id + ').');
       }
       localIds.add(id);
       var localHash = await sha256(photo.blob);
@@ -406,9 +406,10 @@
       }
       uploaded++;
     }
+
     for (var j = 0; j < (remote.data || []).length; j++) {
       var item = remote.data[j], remoteId = String(item.photo_id);
-      if (item.deleted_at || localIds.has(remoteId)) continue;
+      if (item.deleted_at || !referencedPhotoIds.has(remoteId) || localIds.has(remoteId)) continue;
       var file = await client.storage.from(BUCKET).download(item.storage_path);
       if (file.error) throw file.error;
       var expectedHash = item.metadata && item.metadata.sha256;
@@ -419,7 +420,16 @@
       localIds.add(remoteId);
       downloaded++;
     }
-    return { uploaded: uploaded, downloaded: downloaded, photoIds: Array.from(localIds) };
+
+    referencedPhotoIds.forEach(function (id) {
+      if (!localIds.has(id)) throw new Error('Fotoğraf eşitlemesi doğrulanamadı (' + id + ').');
+    });
+    return {
+      uploaded: uploaded,
+      downloaded: downloaded,
+      photoIds: Array.from(localIds),
+      photoTombstones: photoTombstones
+    };
   }
   async function runSyncInternal() {
     if (busy) throw new Error('Senkronizasyon zaten çalışıyor.');
