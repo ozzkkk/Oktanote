@@ -939,7 +939,9 @@ for (const result of runReplaceStateChecks()) ok(result.name, result.passed);
 
 // Exercise the production full-reset path, including photo cleanup and recovery lock behavior.
 const { runResetCommitChecks } = await import('./reset-commit-runtime.mjs');
-for (const result of runResetCommitChecks()) ok(result.name, result.passed);
+for (const result of await runResetCommitChecks()) ok(result.name, result.passed);
+const { runSettingsResetChecks } = await import('./settings-reset-runtime.mjs');
+for (const result of await runSettingsResetChecks()) ok(result.name, result.passed);
 
 // Exercise production CSV imports and GPS trip creation against the shared commit helper.
 const { runCsvCommitChecks } = await import('./csv-import-commit-runtime.mjs');
