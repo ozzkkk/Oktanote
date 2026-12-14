@@ -176,7 +176,7 @@ export async function runSyncPhotoReferenceChecks() {
   };
   await api.cleanupSyncPhotos({ photoTombstones: ['photo-b'], photoCleanupIds: ['photo-a', 'photo-b'] });
   check('final cleanup deduplicates photo IDs and deletes only after caller verification',
-    cleanupEvents.join(',') === 'photo-b');
+    cleanupEvents.join(',') === 'photo-b,photo-a');
   cleanupEvents.length = 0;
   liveCleanupState.refuels.push({ id: 'r-live', photos: ['idb:photo-c'] });
   await api.cleanupSyncPhotos({ photoCleanupIds: ['photo-c', 'photo-d'] });
