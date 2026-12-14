@@ -271,7 +271,7 @@ export async function runSyncAtomicChecks() {
     /p_photo_resurrections jsonb/i.test(photoRestoreMigration) &&
     /security invoker/i.test(photoRestoreMigration) &&
     /grant execute on function public\\.oktanote_apply_sync_batch_v2\\(jsonb, jsonb, jsonb, jsonb\\)\\s+to authenticated/i.test(photoRestoreMigration) &&
-    /metadata->>'sha256'\\s*=\\s*v_expected_sha256/i.test(photoRestoreMigration) &&
+    /metadata->>'sha256'\s*=\s*v_expected_sha256/i.test(photoRestoreMigration) &&
     /deleted_at\\s*=\\s*null/i.test(photoRestoreMigration));
   check('Supabase migration enforces revision checks, per-user write serialization and photo reference guards',
     /revision\s*=\s*v_expected_revision/i.test(migration) &&
