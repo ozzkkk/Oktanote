@@ -3050,15 +3050,20 @@
             }, {
                 afterCommit: () => {
                     // Fotoğraf silme ve arayüz işlemleri yalnızca doğrulanmış
-                    // kalıcı kayıt sonrasında yürütülür.
-                    sessionAddedPhotoIds.clear();
-                    if (removedPhotoIds.length) {
-                        removedPhotoIds.forEach(revokePhotoUrl);
-                        idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
+                    // kalıcı kayıt sonrasında yürütülür. Arayüz hatası kaydı geri almaz.
+                    try {
+                        sessionAddedPhotoIds.clear();
+                        if (removedPhotoIds.length) {
+                            removedPhotoIds.forEach(revokePhotoUrl);
+                            idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
+                        }
+                        closeRefuelModal();
+                        renderAll();
+                        showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
+                    } catch (e) {
+                        console.error('Dolum kaydedildi ancak arayüz güncellenemedi:', e);
+                        showToast('Dolum kaydedildi; ekran yenilenirken bir sorun oluştu. Ana ekranı yenileyebilirsiniz.');
                     }
-                    closeRefuelModal();
-                    renderAll();
-                    showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
                 },
                 onError: (error, info) => {
                     if (info && info.rollbackOk === false) {
