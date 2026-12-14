@@ -230,7 +230,7 @@ const deleteFunction = readFileSync(join(root, 'supabase/functions/delete-accoun
 const accountIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
 ok('account deletion requires explicit cloud-data checkbox confirmation', authDeletionSource.includes('oktanote-delete-cloud-confirm') && authDeletionSource.includes('DELETE_MY_OKTANOTE_ACCOUNT'));
 ok('account deletion invokes authenticated server function', authDeletionSource.includes("functions.invoke('delete-account'") && authDeletionSource.includes('Authorization: \'Bearer \''));
-ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')"));
+ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')") && authDeletionSource.includes("removeItem('oktanote-cloud-sync-owner-v1')") && authDeletionSource.includes('oktanote-cloud-sync-last-success-v1:'));
 ok('account drawer exposes delete account action', accountIndexSource.includes("['Hesabı sil','user-xmark'"));
 ok('update action uses an icon present in the bundled icon font', accountIndexSource.includes("['Güncellemeleri denetle','rotate-left'") && readFileSync(join(root, 'settings-ui.js'), 'utf8').includes("icon: 'rotate-left'"));
 ok('update action is rendered inside its own settings group', /group\('Güncellemeler', \[\s*row\(\{ icon: 'rotate-left'/.test(readFileSync(join(root, 'settings-ui.js'), 'utf8')));
@@ -250,7 +250,7 @@ ok('period PDF action is labeled for selected report period', accountIndexSource
 ok('report screen has a view-report shortcut', /Raporu Görüntüle/.test(accountIndexSource) && accountIndexSource.includes('report-period-summary'));
 const appVer = (settings.match(/APP_VERSION = '([^']+)'/) || [])[1];
 const cacheVer = (sw.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
-ok('app version and service worker cache generation are aligned', appVer === '12.9.38' && cacheVer === '12.9.38-sync-cleanup-order', appVer + ' / ' + cacheVer);
+ok('app version and service worker cache generation are aligned', appVer === '12.9.39' && cacheVer === '12.9.39-account-scoped-sync', appVer + ' / ' + cacheVer);
 
 const settingsUi = readFileSync(join(root, 'settings-ui.js'), 'utf8');
 const settingsSource = readFileSync(join(root, 'settings.js'), 'utf8');
@@ -259,7 +259,9 @@ ok('settings renders only selected category', /if \(key !== activeGroup\) return
 ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf\(key\) === -1/.test(settingsUi) && /activeGroup = key/.test(settingsUi));
 
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
-ok('cloud sync is opt-in by default', /function enabled\(\)[^\n]*getItem\(ENABLED_KEY\) === 'true'/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
+ok('cloud sync opt-in is bound to one authenticated account', /var OWNER_KEY = 'oktanote-cloud-sync-owner-v1'/.test(syncSource) && /function assertSyncOwner\(user\)/.test(syncSource) && /assertSyncOwner\(user\)/.test(syncSource) && /setEnabled\(true, ownerAuth\.user\.id\)/.test(syncSource));
+ok('cloud sync verifies account ownership before taking a safety backup or reading cloud records', syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("createLocalBackup('safety')") && syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("from('user_records').select"));
+ok('cloud sync is opt-in by default', /function enabled\(\)[\s\S]*?getItem\(ENABLED_KEY\) === 'true'[\s\S]*?getItem\(OWNER_KEY\)/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
 ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
 ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
@@ -276,7 +278,7 @@ ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.d
 ok('photo sync stages tombstoned local photos for guarded cleanup after verification', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /photoCleanupIds\.push\(deletedId\)/.test(syncSource) && /await window\.YakitApp\.deletePhoto\(ids\[i\]\)/.test(syncSource));
 ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
-ok('app version and service worker cache generation match the sync cleanup order release', appVer === '12.9.38' && cacheVer === '12.9.38-sync-cleanup-order');
+ok('app version and service worker cache generation match the account-scoped sync release', appVer === '12.9.39' && cacheVer === '12.9.39-account-scoped-sync');
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
 ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
@@ -329,8 +331,8 @@ ok('startup update prompt offers update, cancel and later', /Yeni güncelleme me
 ok('automatic update check runs after service worker registration', pwaJs.includes("await reg.update()") && pwaJs.includes("navigator.serviceWorker.controller"));
 ok('OCR cache preserved', /OCR_VERSION = '6\.0\.0'/.test(sw));
 ok('current shell cache takes priority over stale runtime cache', /const shellCached = await shellCache\.match\(request\);[\s\S]*const runtimeCached = await runtimeCache\.match\(request\);/.test(sw));
-ok('app version is explicitly bumped to 12.9.38', /var APP_VERSION = '12\.9\.38'/.test(settings));
-ok('service worker cache generation is refreshed for 12.9.38 sync cleanup order release', /const CACHE_VERSION = '12\.9\.38-sync-cleanup-order'/.test(sw));
+ok('app version is explicitly bumped to 12.9.39', /var APP_VERSION = '12\.9\.39'/.test(settings));
+ok('service worker cache generation is refreshed for 12.9.39 account-scoped sync release', /const CACHE_VERSION = '12\.9\.39-account-scoped-sync'/.test(sw));
 ok('PWA exposes active service worker version', /data\.type === 'GET_VERSION'/.test(sw) && /async function refreshVersionStatus/.test(pwaJs) && /info\.version/.test(pwaJs));
 ok('settings show app and active worker versions separately', /id="pwa-app-version"/.test(settingsUi) && /id="pwa-worker-version"/.test(settingsUi) && /pwa-version-refresh-btn/.test(settingsUi));
 ok('version verification button is included in delegated click handling', /pwa-version-refresh-btn/.test(pwaJs.match(/target\.closest\(([^\n]+)/)?.[1] || ''));
