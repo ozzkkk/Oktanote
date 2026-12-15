@@ -49,6 +49,15 @@ export function runMapRefuelChecks(){
   reduced=true;calls.length=0;nav.go({lat:39,lon:32},false);
   check('reduced motion places map immediately without flying',calls.some(x=>x[0]==='set')&&!calls.some(x=>x[0]==='fly'));
   nav.dispose();check('camera cleanup removes interaction handlers',!handlers.has('dragstart')&&!handlers.has('moveend'));
+  calls.length=0;
+  const explicit=c.window.OktanoteMapRefuels.createNavigator(map,true);
+  explicit.go({lat:38,lon:30},false);
+  check('explicitly enabled map motion works even with reduced device motion',calls.some(x=>x[0]==='fly')&&handlers.has('moveend'));
+  calls.length=0;explicit.setAnimation(false);
+  check('disabling map animation finishes at selected destination',!handlers.has('moveend')&&calls.some(x=>x[0]==='set'&&x[1].lat===38));
+  calls.length=0;explicit.go({lat:37,lon:29},false);
+  check('disabled map motion remains immediate',calls.some(x=>x[0]==='set')&&!calls.some(x=>x[0]==='fly'));
+  explicit.dispose();
   runInNewContext(readFileSync(new URL('../map-browse.js',import.meta.url),'utf8'),c);
   const stats=c.window.OktanoteBrowseMap.buildStats([
     {record:{station:'Edirne'},key:'a',position:{lat:1,lon:1}},

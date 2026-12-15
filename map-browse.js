@@ -3,6 +3,9 @@
   'use strict';
   var map=null, cards=null, layers=[], grouping=false, style='normal', pending=null, current=null, locationMarker=null;
   var el=function(id){return document.getElementById(id);};
+  // Harita için açıkça istenen geçiş varsayılan olarak açıktır; isteyen kapatabilir.
+  var animationEnabled=true;
+  try { animationEnabled=localStorage.getItem('oktanoteMapMotion')!=='off'; } catch(e) {}
   function icon(kind){
     var color=kind==='selected'?'#0f172a':'#059669';
     return L.divIcon({className:'station-pin-wrap',html:'<div style="width:30px;height:38px;filter:drop-shadow(0 2px 3px #0006)"><svg viewBox="0 0 30 38" width="30" height="38" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.9 15 38 15 38s15-12.1 15-23.2C30 6.6 23.3 0 15 0z" fill="'+color+'"/><circle cx="15" cy="14" r="8" fill="white"/><path d="M11 9h7v10h-7zM18 12h2v4a1.5 1.5 0 0 0 3 0v-6l-2-2" stroke="'+color+'" stroke-width="1.6" fill="none"/></svg></div>',iconSize:[30,38],iconAnchor:[15,38]});
@@ -42,6 +45,8 @@
   function init(){
     map=L.map('browse-map',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView([39,35],6);setStyle(style);
     el('map-menu-toggle').addEventListener('click',function(){var menu=el('map-options');menu.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));});
+    el('map-motion').setAttribute('aria-checked',String(animationEnabled));
+    el('map-motion').addEventListener('click',function(){animationEnabled=!animationEnabled;this.setAttribute('aria-checked',String(animationEnabled));try{localStorage.setItem('oktanoteMapMotion',animationEnabled?'on':'off');}catch(e){}if(cards)cards.setAnimation(animationEnabled);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
     el('map-grouping').addEventListener('click',function(){grouping=!grouping;this.setAttribute('aria-checked',String(grouping));if(cards)cards.setGrouping(grouping);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
     document.querySelectorAll('[data-map-layer]').forEach(function(b){b.addEventListener('click',function(){setStyle(this.dataset.mapLayer);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});});
     el('map-statistics').addEventListener('click',function(){showInfo('Konum istatistikleri',statisticsHtml(cards?cards.items:[]),'statistics');});
@@ -54,7 +59,7 @@
   function render(data){
     current=data;
     if(!pending)pending=window.YakitMapLoader.load().then(function(){init();}).catch(function(){pending=null;el('browse-map-status').textContent='Harita yüklenemedi.';});
-    pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon});cards.setGrouping(grouping);setTimeout(function(){map.invalidateSize();},80);});
+    pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon,animationEnabled:animationEnabled});cards.setGrouping(grouping);setTimeout(function(){map.invalidateSize();},80);});
   }
   window.OktanoteBrowseMap={render:render,buildStats:buildStats};
 })();

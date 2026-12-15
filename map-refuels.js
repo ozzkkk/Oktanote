@@ -34,8 +34,8 @@
       '<div class="map-refuel-body"><div><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>'+esc(station)+(address?' · '+esc(address):'')+'</span></div><div><i class="fa-solid fa-droplet" aria-hidden="true"></i><span>'+esc(volume)+' → '+esc(price)+(r.fuelType?' ('+esc(r.fuelType)+')':'')+'</span></div><div><i class="fa-solid fa-calendar" aria-hidden="true"></i><span>'+esc(r.note||'—')+'</span></div>'+position+'</div></article>';
   }
   // İki aşamalı uçuş yakın istasyonlarda bile uzaklaşma ve yeniden yakınlaşmayı görünür kılar.
-  function createNavigator(map){
-    var nextLeg=null, targetZoom=null;
+  function createNavigator(map,animationEnabled){
+    var nextLeg=null, targetZoom=null, targetPosition=null;
     function cancel(){
       if(nextLeg){map.off('moveend',nextLeg);nextLeg=null;}
       map.stop();
@@ -59,20 +59,20 @@
     function go(position,initial){
       var previousTarget=targetZoom, zoom=Math.max(13,previousTarget===null?map.getZoom():previousTarget);
       cancel();
-      if(!position){targetZoom=null;return;}
+      if(!position){targetZoom=null;targetPosition=null;return;}
       var destination=window.L.latLng(position.lat,position.lon);
-      var reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var reduced=animationEnabled===false || (animationEnabled!==true && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       if(initial || reduced){
-        targetZoom=null;map.setView(destination,zoom,{animate:false});return;
+        targetZoom=null;targetPosition=null;map.setView(destination,zoom,{animate:false});return;
       }
-      if(map.distance(map.getCenter(),destination)<2){targetZoom=null;return;}
-      targetZoom=zoom;
+      if(map.distance(map.getCenter(),destination)<2){targetZoom=null;targetPosition=null;return;}
+      targetZoom=zoom;targetPosition=destination;
       var bounds=window.L.latLngBounds(map.getCenter(),destination);
       var fit=map.getBoundsZoom(bounds.pad(0.25));
       var cruise=Math.max(map.getMinZoom(),Math.min(zoom-2,Number.isFinite(fit)?fit:zoom-2));
       nextLeg=function(){
         nextLeg=null;
-        nextLeg=function(){nextLeg=null;targetZoom=null;};
+        nextLeg=function(){nextLeg=null;targetZoom=null;targetPosition=null;};
         map.once('moveend',nextLeg);
         fly(destination,zoom);
       };
@@ -80,9 +80,12 @@
       // Önce uzaklaşarak doğrudan istasyona var, ardından orada yakınlaş.
       fly(destination,cruise);
     }
-    function interrupt(){if(nextLeg){cancel();targetZoom=null;}}
+    function interrupt(){if(nextLeg){cancel();targetZoom=null;targetPosition=null;}}
     map.on('dragstart',interrupt);
-    return {go:go,dispose:function(){cancel();targetZoom=null;map.off('dragstart',interrupt);}};
+    return {go:go,setAnimation:function(enabled){
+      animationEnabled=enabled;
+      if(enabled===false && nextLeg){var destination=targetPosition,zoom=targetZoom;cancel();targetZoom=null;targetPosition=null;if(destination)map.setView(destination,zoom,{animate:false});}
+    },dispose:function(){cancel();targetZoom=null;targetPosition=null;map.off('dragstart',interrupt);}};
   }
   var active=null;
   function destroy(){
@@ -100,7 +103,7 @@
   }
   function mount(opts){
     destroy();
-    var host=opts.container,map=opts.map,items=build(opts.refuels,opts.vehicleId),layer=window.L.layerGroup().addTo(map),markers=new Map(),index=-1,navigator=createNavigator(map),scrollTarget=null,scrollTimer=null;
+    var host=opts.container,map=opts.map,items=build(opts.refuels,opts.vehicleId),layer=window.L.layerGroup().addTo(map),markers=new Map(),index=-1,navigator=createNavigator(map,opts.animationEnabled),scrollTarget=null,scrollTimer=null;
     host.innerHTML=items.map(function(item,i){return cardHtml(item,i,items.length);}).join('');
     opts.empty.textContent=items.length?'':'Seçili araç için dolum kaydı yok.';
     opts.empty.hidden=!!items.length;
@@ -153,7 +156,7 @@
     map.on('moveend',drawMarkers);
     active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey,onMove:drawMarkers,navigator:navigator,cancelScroll:cancelScroll};
     drawMarkers();select(0,false);
-    return {items:items,select:select,setGrouping:function(value){grouping=!!value;drawMarkers();}};
+    return {items:items,select:select,setGrouping:function(value){grouping=!!value;drawMarkers();},setAnimation:function(value){navigator.setAnimation(value);}};
   }
   window.OktanoteMapRefuels={build:build,coords:coords,stationKey:stationKey,mount:mount,destroy:destroy,createNavigator:createNavigator};
 })();
