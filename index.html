@@ -1219,7 +1219,12 @@
                 <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div id="ocr-progress-bar" class="h-full bg-slate-800 transition-all" style="width:0%"></div>
                 </div>
-                <div id="ocr-progress-text" class="text-[11px] font-semibold text-slate-600 text-center">Başlatılıyor…</div>
+                <div id="ocr-progress-text" role="status" aria-live="polite" class="text-[11px] font-semibold text-slate-600 text-center">Başlatılıyor…</div>
+                <div id="ocr-scan-controls" class="flex gap-2 pt-2">
+                    <button type="button" id="ocr-finish-btn" class="flex-1 border border-slate-200 rounded-xl py-2.5 text-xs font-semibold">Bu okuma yeterli</button>
+                    <button type="button" id="ocr-cancel-btn" class="flex-1 border border-rose-200 text-rose-700 rounded-xl py-2.5 text-xs font-semibold">İptal et</button>
+                </div>
+                <p id="ocr-finish-hint" class="text-[10px] text-slate-500 text-center">Erken sonuç, devam eden okuma tamamlandığında gösterilir. Alanları mutlaka kontrol edin.</p>
                 <div class="text-[10px] text-slate-400 text-center">İlk kullanımda motor ve dil modeli yüklenir; sonraki taramalar daha hızlıdır.</div>
             </div>
 

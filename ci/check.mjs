@@ -426,6 +426,73 @@ const sampleReceipt = [
   const result = await flow.window.YakitOCR.recognizeFile({}, { passes: 2 });
   ok('OCR reuses merges until a new recognition pass is added', reads >= 2 && flow.window.__mergeCalls === reads - 1 && result.passes === reads && result.fields.total.value === 100);
 }
+// Cancellation must settle even when a terminated Tesseract recognize promise never does.
+{
+  const flow = { window: {}, document: { addEventListener: () => {}, getElementById: () => null }, console,
+    Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
+  runInNewContext(ocrSource, flow, { timeout: 5000 });
+  const api = flow.window.YakitOCR;
+  let start, finish, terminated = 0;
+  const entered = new Promise(resolve => { start = resolve; });
+  const recognition = new Promise(resolve => { finish = resolve; });
+  api.state.ready = true;
+  api.state.worker = { recognize: () => { start(); return recognition; }, terminate: async () => { terminated++; } };
+  api.preprocessImage = async () => ({});
+  const running = api.recognizeFile({}, { passes: 5 });
+  await entered;
+  ok('OCR cancellation is accepted while recognition is pending', api.cancelScan());
+  let cancelled = false;
+  try { await running; } catch (e) { cancelled = e.name === 'OcrCancelled'; }
+  await Promise.resolve();
+  ok('OCR cancellation settles without worker response and terminates worker', cancelled && terminated === 1 && !api.state.busy && !api.state.ready && !api.state.worker && !api.state.lastResult);
+  finish({ data: { text: sampleReceipt, tsv: '' } });
+  await Promise.resolve();
+  ok('late OCR result cannot publish after cancellation', !api.state.lastResult);
+  let reads = 0;
+  api.state.ready = true;
+  api.state.worker = { recognize: async () => { reads++; return { data: { text: sampleReceipt, tsv: '', confidence: 90 } }; } };
+  const retry = await api.recognizeFile({}, { passes: 2 });
+  ok('OCR can run again after cancellation', retry.passes >= 2 && reads >= 2);
+}
+{
+  const flow = { window: {}, document: { addEventListener: () => {}, getElementById: () => null }, console,
+    Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
+  runInNewContext(ocrSource, flow, { timeout: 5000 });
+  const api = flow.window.YakitOCR;
+  let start, finish, reads = 0;
+  const entered = new Promise(resolve => { start = resolve; });
+  const recognition = new Promise(resolve => { finish = resolve; });
+  api.state.ready = true;
+  api.state.worker = { recognize: () => { reads++; start(); return recognition; } };
+  api.preprocessImage = async () => ({});
+  const running = api.recognizeFile({}, { passes: 5 });
+  await entered;
+  ok('OCR accepts request to finish with current pass', api.finishEarly());
+  finish({ data: { text: sampleReceipt, tsv: '', confidence: 90 } });
+  const result = await running;
+  ok('OCR early finish returns completed first pass without further reads', result.stoppedEarly && result.passes === 1 && reads === 1 && result.fields.total.value === 100);
+}
+// Cancellation while the engine is loading must clean up its eventual worker.
+{
+  let begin, complete, terminated = 0;
+  const started = new Promise(resolve => { begin = resolve; });
+  const pending = new Promise(resolve => { complete = resolve; });
+  const engine = { createWorker: () => { begin(); return pending; } };
+  const flow = { window: { Tesseract: engine }, Tesseract: engine, WebAssembly: { validate: () => true }, Uint8Array,
+    document: { addEventListener: () => {}, getElementById: () => null }, console,
+    Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
+  runInNewContext(ocrSource, flow, { timeout: 5000 });
+  const api = flow.window.YakitOCR;
+  const running = api.recognizeFile({});
+  await started;
+  api.cancelScan();
+  let cancelled = false;
+  try { await running; } catch (e) { cancelled = e.name === 'OcrCancelled'; }
+  complete({ setParameters: async () => {}, terminate: async () => { terminated++; } });
+  // Allow the in-flight initialization and deferred cleanup to complete.
+  await new Promise(resolve => setTimeout(resolve, 0));
+  ok('OCR cancellation during initialization cleans up the eventual worker', cancelled && terminated === 1 && !api.state.ready && !api.state.worker);
+}
 const receiptTotal = ocrApi.parseReceipt(sampleReceipt).fields.total;
 ok('printed Opet Ultra Force product-line total is preferred over calculated amount', !!receiptTotal && receiptTotal.value === 100 && !receiptTotal.computed);
 const productFuel = ocrApi.extractFuelType(['Ultra Force 95   %20   *100,00']);

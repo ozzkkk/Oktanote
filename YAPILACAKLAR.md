@@ -85,7 +85,7 @@
 - [ ] **8.3 `renderAll()` her kayıtta tüm 13 ekranı yeniden çiziyor** → hedefli `renderSection()`; görünür ekranı çiz.
 - [x] **8.4 `theme.js:11,31` ham `localStorage`** yazıyor, diğer her şey `settings.js` üzerinden → tema ayarı da `YakitSettings.set`'e delege edilsin (çift yazma yolu riski). → **Yapıldı:** Tema yazımı yalnız ayarlar modülünden yapılır; erken açılış okuması korunur ve başarısız kayıt görünümü değiştirmez.
 - [ ] **8.5 `sync.js` (623 satır) saf fonksiyonlara ayrılsın** (`planSync`, `detectConflicts`) → birim testi yazılabilsin; bugünkü testlerin çoğu kaynak-metin grep'i (203 `ok()`'un ~%48'i) — davranış testine çevir.
-- [ ] **8.6 OCR'da iptal yok** → 5 geçiş mobilde dakikalar sürebilir; "yeterli" durdurma + iptal düğmesi.
+- [x] **8.6 OCR durdurma.** İptal ve mevcut okuma tamamlandıktan sonra erken sonuç alma eklendi; iptal edilen sonuç gösterilmez, yeni tarama başlatılabilir. Motor hazırlığı sürüyorsa sonradan temizlenir.
 - [ ] **8.7 `contact.js:14` + `legal.js:16` e-posta açık** (`o.elver@gmail.com`) — spam botuna açık; obfuscate veya form servisi (mailto kalabilir).
 - [x] **8.8 `resetDemoData` (`index.html:1672`) async değil** — `resetAllData()`/`idbClearPhotos()` await edilmiyor → sıfırlama sırası garanti değil; `async/await` zinciri kur. → **Yapıldı:** Ayar/yedek ve fotoğraf temizliği sırayla beklenir; işlem sırasında etkileşim engellenir, hata durumunda kısmi sıfırlama uyarılır.
 - [x] **8.9 Erişilebilirlik boşlukları:** aktif menüde `aria-current` yok, istatistik sekmelerinde `role="tablist"` yok, tablolarda `<th scope>` yok. → **Yapıldı:** Etkin menü, klavye destekli istatistik sekmeleri ve istasyon tablosu başlıkları erişilebilirlik nitelikleriyle güncellendi.

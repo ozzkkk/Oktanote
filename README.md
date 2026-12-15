@@ -28,7 +28,7 @@ Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İz
 - Kayıtlar ve fotoğraflar cihazda tutulur. Supabase hesabı ve bulut senkronizasyonu isteğe bağlıdır; senkronizasyon varsayılan olarak kapalıdır.
 - Yedek alıp geri yüklemek için Ayarlar → Yedekler bölümünü kullanın. Dışa aktarılan yedekler şifreli değildir; güvenli bir yerde saklayın.
 - Ayarlar’daki tüm verileri sıfırlama işlemi yerel kayıtları, fotoğrafları ve uygulama içi yedekleri siler; boş bir araç bırakır. Önce yedek alın.
-- Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir.
+- Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir. Fiş okurken **İptal et** mevcut taramayı bırakır; **Bu okuma yeterli** devam eden okuma ve alan doğrulamaları tamamlanınca erken sonuç gösterir. Erken sonuçlar dahil tüm alanlar kaydetmeden önce kontrol edilmelidir. Motor ilk kez hazırlanırken iptal, arayüzü hemen serbest bırakır; başlamış motor hazırlığı arka planda tamamlanıp başka tarama kullanmıyorsa temizlenir.
 
 ## Sürüm yönetimi
 

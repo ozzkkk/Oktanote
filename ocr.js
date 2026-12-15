@@ -343,7 +343,7 @@
         parsed.fields.time = { value: t.value, source: `Saat bölgesi yeniden okundu: ${t.value}`, sourceType: 'time-crop', verified: newConf >= 80, raw: t.raw, confidence: Math.round(newConf) };
         parsed.foundCount = ['liters', 'price', 'total', 'date', 'fuelType', 'time'].filter(k => parsed.fields[k]).length;
       }
-    } catch (e) { console.warn('Saat doğrulama başarısız:', e); }
+    } catch (e) { if (e && e.name === 'OcrCancelled') throw e; console.warn('Saat doğrulama başarısız:', e); }
     return parsed;
   }
 
@@ -728,7 +728,7 @@
           }
         }
       }
-    } catch (e) { console.warn('Sayısal alan doğrulama başarısız:', e); }
+    } catch (e) { if (e && e.name === 'OcrCancelled') throw e; console.warn('Sayısal alan doğrulama başarısız:', e); }
     return parsed;
   }
 
@@ -1567,7 +1567,45 @@
     lang: './'
   };
 
-  const state = { worker: null, loading: null, ready: false, lastResult: null, busy: false };
+  const state = { worker: null, loading: null, ready: false, lastResult: null, busy: false, scan: null, warming: false };
+  let modalGeneration = 0;
+
+  function cancelError() { const err = new Error('Fiş okuma iptal edildi.'); err.name = 'OcrCancelled'; return err; }
+  function checkCancelled(scan) { if (scan.cancelled) throw cancelError(); }
+  function waitForScan(promise, scan) {
+    checkCancelled(scan);
+    return Promise.race([Promise.resolve(promise), scan.cancelPromise]).then(value => { checkCancelled(scan); return value; });
+  }
+  function cancelScan() {
+    const scan = state.scan;
+    if (!scan || scan.cancelled) return false;
+    scan.cancelled = true;
+    scan.rejectCancel(cancelError());
+    // createWorker henüz sürüyorsa ortak hazırlık tamamlanınca yeniden kullanılabilir.
+    // Etkin worker durdurulur; Tesseract bekleyen recognize vaadini çözmeyebilir.
+    if (scan.worker && state.worker === scan.worker) {
+      state.worker = null; state.ready = false;
+      Promise.resolve().then(() => scan.worker.terminate()).catch(() => {});
+    } else if (!scan.worker && state.loading) {
+      // Tesseract başlangıcı tamamlanmadan doğrudan kesilemiyor; yeni bir
+      // tarama/hazırlık kullanmıyorsa oluşan worker hemen serbest bırakılır.
+      state.loading.then(worker => {
+        if (!state.busy && !state.warming && state.worker === worker) {
+          state.worker = null; state.ready = false;
+          return worker.terminate();
+        }
+      }).catch(() => {});
+    }
+    return true;
+  }
+  function finishEarly() {
+    if (!state.scan || state.scan.cancelled) return false;
+    state.scan.stopRequested = true;
+    const btn = $('ocr-finish-btn');
+    if (btn) btn.disabled = true;
+    setProgress('Mevcut okuma tamamlanınca sonuç gösterilecek', 0);
+    return true;
+  }
 
   function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
@@ -1600,6 +1638,7 @@
   }
 
   function progressCb(m) {
+    if (!state.busy && !state.warming) return;
     const status = String(m && m.status || '');
     const p = Math.round((Number(m && m.progress) || 0) * 100);
     const map = {
@@ -1653,10 +1692,19 @@
     const o = opts || {};
     if (state.busy) throw new Error('Devam eden bir tarama var.');
     state.busy = true;
+    state.lastResult = null;
+    const scan = { cancelled: false, stopRequested: false, worker: null };
+    scan.cancelPromise = new Promise((_resolve, reject) => { scan.rejectCancel = reject; });
+    state.scan = scan;
     try {
       setProgress('Fiş karekodu kontrol ediliyor', 3);
-      const qrData = await decodeReceiptQr(file);
-      const worker = await ensureWorker();
+      const qrData = await waitForScan(decodeReceiptQr(file), scan);
+      const realWorker = await waitForScan(ensureWorker(), scan);
+      scan.worker = realWorker;
+      const worker = {
+        recognize: (...args) => { checkCancelled(scan); return waitForScan(realWorker.recognize(...args), scan); },
+        setParameters: (...args) => { checkCancelled(scan); return waitForScan(realWorker.setParameters(...args), scan); }
+      };
       const pre = (window.YakitOCR && window.YakitOCR.preprocessImage) || preprocessImage;
       const passes = [];
       let mergedCount = -1;
@@ -1672,14 +1720,14 @@
 
       // --- 1. geçiş ---
       setProgress('Görüntü iyileştiriliyor', 5);
-      const pre1 = await pre(file, { variant: 'plain', targetShort: 1500 });
+      const pre1 = await waitForScan(pre(file, { variant: 'plain', targetShort: 1500 }), scan);
       setProgress('Fiş okunuyor', 12);
       const r1 = await worker.recognize(pre1, {}, { text: true, tsv: true });
       const p1 = parseReceipt(r1 && r1.data && r1.data.text || '');
       p1.confidence = r1 && r1.data && Number.isFinite(r1.data.confidence) ? Math.round(r1.data.confidence) : null;
       p1._tsvRows = parseTsvRows(r1 && r1.data && r1.data.tsv);
-      await verifyTimeWithCrop(worker, pre1, p1);
-      await verifyNumericCrops(worker, pre1, p1);
+      await waitForScan(verifyTimeWithCrop(worker, pre1, p1), scan);
+      await waitForScan(verifyNumericCrops(worker, pre1, p1), scan);
       passes.push(p1);
 
       // Yeterli mi? 6 alan bulundu ve tutarlar birbirini doğruluyorsa bitir.
@@ -1692,19 +1740,20 @@
       const goodEnough = (numericOk && p1.fields.fuelType && p1.fields.time) || posOk;
       const forceSecond = o.passes === 2;
       const lowNumericConfidence = needsNumericConfidencePass(p1);
-      if (!goodEnough || forceSecond || lowNumericConfidence) {
+      if (!scan.stopRequested && (!goodEnough || forceSecond || lowNumericConfidence)) {
         setProgress('İkinci okuma (doğrulama)', 55);
         try {
-          const pre2 = await pre(file, { variant: 'stretch', targetShort: 2000 });
+          const pre2 = await waitForScan(pre(file, { variant: 'stretch', targetShort: 2000 }), scan);
           setProgress('Fiş yeniden okunuyor', 62);
           const r2 = await worker.recognize(pre2, {}, { text: true, tsv: true });
           const p2 = parseReceipt(r2 && r2.data && r2.data.text || '');
           p2.confidence = r2 && r2.data && Number.isFinite(r2.data.confidence) ? Math.round(r2.data.confidence) : null;
           p2._tsvRows = parseTsvRows(r2 && r2.data && r2.data.tsv);
-          await verifyTimeWithCrop(worker, pre2, p2);
-          await verifyNumericCrops(worker, pre2, p2);
+          await waitForScan(verifyTimeWithCrop(worker, pre2, p2), scan);
+          await waitForScan(verifyNumericCrops(worker, pre2, p2), scan);
           passes.push(p2);
         } catch (e) {
+          if (e && e.name === 'OcrCancelled') throw e;
           console.warn('İkinci geçiş başarısız, ilk sonuç kullanılıyor:', e);
         }
       }
@@ -1714,53 +1763,53 @@
       const weak = !mergedSoFar.consistent || mergedSoFar.foundCount < 5 ||
         ['liters', 'price', 'total', 'date'].some(k => !mergedSoFar.fields[k]) ||
         needsNumericConfidencePass(mergedSoFar);
-      if ((weak || o.passes === 3) && passes.length < 3) {
+      if (!scan.stopRequested && (weak || o.passes === 3) && passes.length < 3) {
         setProgress('Zor görüntü için üçüncü okuma', 78);
         try {
-          const pre3 = await pre(file, { variant: 'adaptive', targetShort: 2500 });
+          const pre3 = await waitForScan(pre(file, { variant: 'adaptive', targetShort: 2500 }), scan);
           const r3 = await worker.recognize(pre3, {}, { text: true, tsv: true });
           const p3 = parseReceipt(r3 && r3.data && r3.data.text || '');
           p3.confidence = r3 && r3.data && Number.isFinite(r3.data.confidence) ? Math.round(r3.data.confidence) : null;
           p3._tsvRows = parseTsvRows(r3 && r3.data && r3.data.tsv);
-          await verifyTimeWithCrop(worker, pre3, p3);
-          await verifyNumericCrops(worker, pre3, p3);
+          await waitForScan(verifyTimeWithCrop(worker, pre3, p3), scan);
+          await waitForScan(verifyNumericCrops(worker, pre3, p3), scan);
           passes.push(p3);
-        } catch (e) { console.warn('Üçüncü geçiş başarısız:', e); }
+        } catch (e) { if (e && e.name === 'OcrCancelled') throw e; console.warn('Üçüncü geçiş başarısız:', e); }
       }
 
       // --- 4. geçiş: hâlâ litre/fiyat eksikse parlak fiş bölgesini kırpıp oku ---
       const m2 = currentMerge();
       const stillWeak = !m2.fields.liters || !m2.fields.price || !m2.consistent;
-      if ((stillWeak || o.passes === 4) && passes.length < 4) {
+      if (!scan.stopRequested && (stillWeak || o.passes === 4) && passes.length < 4) {
         setProgress('Fiş bölgesi kırpılarak okunuyor', 86);
         try {
-          const pre4 = await pre(file, { variant: 'receipt', targetShort: 3000, C: 8, crop: true });
+          const pre4 = await waitForScan(pre(file, { variant: 'receipt', targetShort: 3000, C: 8, crop: true }), scan);
           const r4 = await worker.recognize(pre4, {}, { text: true, tsv: true });
           const p4 = parseReceipt(r4 && r4.data && r4.data.text || '');
           p4.confidence = r4 && r4.data && Number.isFinite(r4.data.confidence) ? Math.round(r4.data.confidence) : null;
           p4._tsvRows = parseTsvRows(r4 && r4.data && r4.data.tsv);
-          await verifyTimeWithCrop(worker, pre4, p4);
-          await verifyNumericCrops(worker, pre4, p4);
+          await waitForScan(verifyTimeWithCrop(worker, pre4, p4), scan);
+          await waitForScan(verifyNumericCrops(worker, pre4, p4), scan);
           passes.push(p4);
-        } catch (e) { console.warn('Dördüncü geçiş başarısız:', e); }
+        } catch (e) { if (e && e.name === 'OcrCancelled') throw e; console.warn('Dördüncü geçiş başarısız:', e); }
       }
 
       // --- 5. geçiş: hâlâ zayıfsa CLAHE + deskew (agresif ön işleme) ---
       const m3 = currentMerge();
       // 4 geçişte hiçbir alan bulunamadıysa (fiş olmayan fotoğraf) 5. geçiş zaman kaybıdır.
       const weak5 = m3.foundCount > 0 && (!m3.fields.liters || !m3.fields.price || !m3.consistent);
-      if ((weak5 || o.passes === 5) && passes.length < 5) {
+      if (!scan.stopRequested && (weak5 || o.passes === 5) && passes.length < 5) {
         setProgress('Kontrast ve eğiklik düzeltilerek okunuyor', 90);
         try {
-          const pre5 = await pre(file, { variant: 'clahe', targetShort: 3000, deskew: true });
+          const pre5 = await waitForScan(pre(file, { variant: 'clahe', targetShort: 3000, deskew: true }), scan);
           const r5 = await worker.recognize(pre5, {}, { text: true, tsv: true });
           const p5 = parseReceipt(r5 && r5.data && r5.data.text || '');
           p5.confidence = r5 && r5.data && Number.isFinite(r5.data.confidence) ? Math.round(r5.data.confidence) : null;
           p5._tsvRows = parseTsvRows(r5 && r5.data && r5.data.tsv);
-          await verifyTimeWithCrop(worker, pre5, p5);
-          await verifyNumericCrops(worker, pre5, p5);
+          await waitForScan(verifyTimeWithCrop(worker, pre5, p5), scan);
+          await waitForScan(verifyNumericCrops(worker, pre5, p5), scan);
           passes.push(p5);
-        } catch (e) { console.warn('Beşinci geçiş başarısız:', e); }
+        } catch (e) { if (e && e.name === 'OcrCancelled') throw e; console.warn('Beşinci geçiş başarısız:', e); }
       }
 
       setProgress('Sonuçlar birleştiriliyor', 92);
@@ -1773,12 +1822,14 @@
       // QR ile gelen basılı hacim ve zaman alanları, OCR oylamasından sonra uygulanır.
       merged.correctedCount = ['liters', 'price', 'total'].filter(k => merged.fields[k] && merged.fields[k].corrected).length;
       merged.passes = passes.length;
+      merged.stoppedEarly = scan.stopRequested;
       state.lastResult = merged;
       return merged;
-    } finally { state.busy = false; }
+    } finally { if (state.scan === scan) state.scan = null; state.busy = false; }
   }
 
   async function terminate() {
+    cancelScan();
     if (state.worker) { try { await state.worker.terminate(); } catch (e) {} }
     state.worker = null; state.ready = false;
   }
@@ -1925,7 +1976,7 @@
       const checkText = parsed.numericCheck
         ? ` · Hesaplanan: ${formatReceiptAmount(parsed.numericCheck.calculatedTotal)} ₺ · Fark: ${formatReceiptAmount(parsed.numericCheck.difference)} ₺`
         : '';
-      conf.textContent = `${confidenceText}${qrText} · ${parsed.foundCount}/6 alan bulundu${checkText}${extra}`;
+      conf.textContent = `${parsed.stoppedEarly ? 'Erken durduruldu · ' : ''}${confidenceText}${qrText} · ${parsed.foundCount}/6 alan bulundu${checkText}${extra}`;
     }
     showResult();
     if (parsed.foundCount === 0) {
@@ -1942,7 +1993,12 @@
   }
 
   async function handleFile(file) {
-    if (!file) return;
+    if (!file || state.busy) return;
+    const generation = modalGeneration;
+    $('ocr-scan-controls')?.classList.remove('hidden');
+    $('ocr-finish-hint')?.classList.remove('hidden');
+    const finishBtn = $('ocr-finish-btn');
+    if (finishBtn) finishBtn.disabled = false;
     if (!/^image\//.test(file.type || '')) { setStatus('Lütfen bir görsel dosyası seçin.', 'error'); return; }
     const prev = $('ocr-preview');
     if (prev) {
@@ -1953,12 +2009,15 @@
     setProgress('Başlatılıyor', 0);
     try {
       const parsed = await recognizeFile(file);
-      renderResult(parsed);
+      if (generation === modalGeneration) renderResult(parsed);
     } catch (err) {
-      console.error('OCR hatası:', err);
+      if (generation !== modalGeneration) return;
+      if (!err || err.name !== 'OcrCancelled') console.error('OCR hatası:', err);
       hideProgress();
       showPicker();
-      setStatus((err && err.message) ? err.message : 'Fiş okunamadı. Lütfen tekrar deneyin veya elle girin.', 'error');
+      const input = $('ocr-file-input'); if (input) input.value = '';
+      const camera = $('ocr-camera-input'); if (camera) camera.value = '';
+      setStatus((err && err.message) ? err.message : 'Fiş okunamadı. Lütfen tekrar deneyin veya elle girin.', err && err.name === 'OcrCancelled' ? '' : 'error');
     }
   }
 
@@ -2010,6 +2069,7 @@
   function openReceiptModal() {
     const modal = $('receipt-modal');
     if (!modal) return;
+    modalGeneration++;
     modal.classList.remove('hidden');
     state.lastResult = null;
     setStatus('');
@@ -2020,6 +2080,8 @@
     if (input) input.value = '';
   }
   function closeReceiptModal() {
+    modalGeneration++;
+    cancelScan();
     const modal = $('receipt-modal');
     if (modal) modal.classList.add('hidden');
   }
@@ -2031,16 +2093,20 @@
 
   // Motoru önceden indir (kullanıcı isterse)
   async function warmUp() {
+    if (state.busy || state.warming) return;
+    state.warming = true;
+    $('ocr-scan-controls')?.classList.add('hidden');
+    $('ocr-finish-hint')?.classList.add('hidden');
     try {
       setStatus('OCR motoru hazırlanıyor…');
       await ensureWorker();
+      if (state.busy) return;
       hideProgress();
       setStatus('OCR hazır. Artık internet olmadan da fiş okuyabilirsiniz.', 'ok');
       if (typeof window.showToast === 'function') window.showToast('OCR motoru hazır ✓');
     } catch (err) {
-      hideProgress();
-      setStatus((err && err.message) || 'OCR motoru hazırlanamadı.', 'error');
-    }
+      if (!state.busy) { hideProgress(); setStatus((err && err.message) || 'OCR motoru hazırlanamadı.', 'error'); }
+    } finally { state.warming = false; }
   }
 
   // v11.2: Kamera mı var? Dokunmatik cihazlarda capture="environment" arka kamerayı açar.
@@ -2076,6 +2142,8 @@
     const cam = $('ocr-camera-input');
     if (cam) cam.addEventListener('change', e => handleFile(e.target.files && e.target.files[0]));
     setupPickButtons();
+    $('ocr-cancel-btn')?.addEventListener('click', cancelScan);
+    $('ocr-finish-btn')?.addEventListener('click', finishEarly);
     $('ocr-apply-btn')?.addEventListener('click', applyToRefuel);
     $('ocr-retry-btn')?.addEventListener('click', () => {
       state.lastResult = null; showPicker(); setStatus('');
@@ -2092,7 +2160,7 @@
     extractFuelType, extractTime, normalizeTime, parseTsvRows, verifyTimeWithCrop,
     verifyNumericCrops, cropRecognize, parseNumericCropValue, findQtyPriceWord, findTotalAmountWord, expandWordRect, shouldAcceptPriceCrop, groupLines, reconcileNumeric,
     REFUEL_FUEL_TYPES,
-    recognizeFile, ensureWorker, terminate, warmUp,
+    recognizeFile, ensureWorker, terminate, warmUp, cancelScan, finishEarly,
     openReceiptModal, closeReceiptModal, applyToRefuel, handleFile, consumeShared,
     cameraLikely, setupPickButtons,
     state, preprocessImage, pickAlternative
