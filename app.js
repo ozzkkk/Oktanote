@@ -843,8 +843,12 @@
 
     function switchView(viewName) {
         openTimelineMenuId = null;
-        const backBar = document.getElementById('view-backbar');
-        if (backBar) backBar.classList.toggle('hidden', viewName === 'home');
+        const appShell = document.getElementById('app');
+        if (appShell) appShell.dataset.compactView = String(viewName !== 'home');
+        const title = document.getElementById('compact-view-title');
+        const titles = {timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Diğer Maliyetler'};
+        const submenuTitle = document.getElementById('drawer-submenu-title');
+        if (title) title.textContent = viewName === 'drawer-submenu' && submenuTitle ? submenuTitle.textContent : (titles[viewName] || 'Menü');
         const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses'];
         views.forEach(v => {
             const el = document.getElementById('view-' + v);

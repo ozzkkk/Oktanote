@@ -24,6 +24,16 @@
         }
         if (nameEl) nameEl.textContent = vehicle.name;
         if (odoEl) odoEl.textContent = fmtDistance(vehicle.odometer, 0);
+        const compactSelector = document.getElementById('compact-vehicle-select');
+        if (compactSelector) {
+            compactSelector.replaceChildren(...state.vehicles.map(v => {
+                const option = document.createElement('option');
+                option.value = v.id;
+                option.textContent = v.name;
+                return option;
+            }));
+            compactSelector.value = vehicle.id;
+        }
         // Ortak üst bilgi ve formların birim etiketleri her görünümde güncel olmalı.
         updateUnitLabels();
         renderSection(currentRenderView());

@@ -81,7 +81,7 @@
     ];
     var current = (S.get().navItems || ['timeline','calculator','stats','trips']).slice(0,4);
     document.getElementById('settings-picker-title').textContent = 'Alt menüyü düzenle';
-    body.innerHTML = '<p class="px-3.5 py-3 text-xs text-slate-500">Ana sayfa sabittir. En fazla 4 kısayol seçebilirsiniz (toplam 5 menü).</p>' +
+    body.innerHTML = '<p class="px-3.5 py-3 text-xs text-slate-500">Ana sayfada ana sayfa düğmesi ve en fazla 4 seçili kısayol gösterilir. Diğer ekranlardan ana sayfaya yan menüden geçilir.</p>' +
       '<div class="divide-y divide-slate-100">' + choices.map(function (item) {
         var checked = current.indexOf(item[0]) >= 0;
         return '<label class="flex items-center gap-3 px-4 py-3 text-sm"><input type="checkbox" data-nav-choice="' + item[0] + '" ' + (checked ? 'checked' : '') + ' class="w-4 h-4 accent-slate-800"><span class="font-semibold text-slate-700">' + item[1] + '</span></label>';
@@ -136,7 +136,7 @@
       row({ icon: 'house', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Varsayılan sayfa',
             desc: 'Uygulama açılınca gösterilecek ekran', badge: viewLabel(s.defaultView), action: 'defaultview' }),
       row({ icon: 'sliders', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Alt menüyü düzenle',
-            desc: 'Ana sayfa sabit kalır; en fazla 4 kısayol seçin', action: 'nav-items', arrow: true }),
+            desc: 'En fazla 4 alt menü kısayolu seçin', action: 'nav-items', arrow: true }),
       row({ icon: 'shield-halved', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Veri giriş uyarıları',
             desc: 'Mükerrer dolum, sayaç gerilemesi ve tüketim sapması uyarısı', toggle: true, value: s.dataGuards, action: 'toggle-guards' }),
       row({ icon: 'trash', iconBg: '#fee2e2', iconFg: '#dc2626', title: 'Tüm verileri sıfırla',

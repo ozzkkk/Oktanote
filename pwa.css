@@ -196,3 +196,25 @@ html[data-theme="dark"] .stats-line-area { fill:#93c5fd; }
 .stats-plot { width:calc(100% + 24px); margin-left:-12px; }
 .stats-line-item { width:84px; }
 .stats-bar-track { height:clamp(220px, 34dvh, 340px); }
+
+/* Alt ekranlarda tek satırlı menü, ekran adı ve araç seçimi. */
+.compact-view-title,.compact-vehicle-select { display:none; }
+#app[data-compact-view="true"] #home-brand,
+#app[data-compact-view="true"] #home-header-weather,
+#app[data-compact-view="true"] #home-vehicle-card,
+#app[data-compact-view="true"] #nav-home { display:none !important; }
+#app[data-compact-view="true"] #app-header { justify-content:flex-start; gap:8px; background:transparent; border-color:transparent; }
+#app[data-compact-view="true"] .compact-view-title { display:block; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:700; color:#17243a; }
+#app[data-compact-view="true"] .compact-vehicle-select { display:block; flex:0 1 auto; width:auto; max-width:42%; min-width:82px; border:1px solid #94a3b8; border-radius:999px; padding:6px 24px 6px 10px; background-color:transparent; color:#17243a; text-overflow:ellipsis; }
+#app[data-compact-view="true"] #view-stats > h2,
+#app[data-compact-view="true"] #view-calculator > h2,
+#app[data-compact-view="true"] #view-reports > h2,
+#app[data-compact-view="true"] #view-vehicles > h2,
+#app[data-compact-view="true"] #view-timeline > div:first-child > h2,
+#app[data-compact-view="true"] #view-trips > div:first-child,
+#app[data-compact-view="true"] #view-maintenance > div:first-child,
+#app[data-compact-view="true"] #view-settings > div:first-child,
+#app[data-compact-view="true"] #view-expenses > div:first-child h2,
+#app[data-compact-view="true"] #drawer-submenu-title { display:none; }
+#app[data-compact-view="true"] #view-timeline > div:first-child { justify-content:flex-end; }
+html[data-theme="dark"] #app[data-compact-view="true"] .compact-view-title { color:#f1f5f9; }

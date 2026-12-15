@@ -78,6 +78,9 @@
     'Seçili dönemdeki dolumlar arasındaki sayaç farklarının birikimli toplamı; gezi kayıtları eklenmez.': 'Cumulative odometer differences between fill-ups in the selected period; trips are not added.',
     'Tam depo aralığındaki yakıt maliyeti / mesafe; diğer giderler dahil değildir. Başlangıç ve bitiş dönemde olmalıdır.': 'Fuel cost per distance for full-tank intervals; other expenses excluded. Both endpoints must be in the period.',
     'Dönemdeki ardışık dolumlar arasındaki mesafe, sonraki dolumun ayına yazılır; aylar arasında paylaştırılmaz.': 'Distance between consecutive fill-ups in the period is assigned to the later fill-up month, not split across months.',
+    'Aktif araç seç': 'Select active vehicle',
+    'Ana sayfada ana sayfa düğmesi ve en fazla 4 seçili kısayol gösterilir. Diğer ekranlardan ana sayfaya yan menüden geçilir.': 'The home button and up to four shortcuts appear on the home screen. Use the side menu to return home from other screens.',
+    'En fazla 4 alt menü kısayolu seçin': 'Choose up to four navigation shortcuts',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',
