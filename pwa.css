@@ -17,3 +17,25 @@
 }
 /* Google Haritalar çevrimdışı yer tutucusu */
 #trip-map-offline { backdrop-filter: blur(2px); }
+
+/* Ana sayfa: çizimdeki yakıt özeti ve iki dönemli maliyet kartı. */
+.home-overview-section { margin-top: 18px; }
+.home-section-heading { display: flex; align-items: center; gap: 9px; margin: 0 2px 10px; color: #1e293b; }
+.home-section-heading h2 { font-size: 17px; font-weight: 750; letter-spacing: -.015em; }
+.home-section-icon { display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; border-radius: 50%; background: #e2e8f0; color: #334155; font-size: 12px; }
+.home-record-count { margin-left: auto; font-size: 11px; color: #64748b; }
+.home-summary-card { border: 1px solid #cbd5e1; border-radius: 19px; background: #fff; padding: 17px 18px; box-shadow: 0 2px 9px rgba(15,23,42,.04); }
+.home-fuel-type { color: #1e293b; font-size: 13px; font-weight: 750; margin-bottom: 10px; }
+.home-summary-rows { display: grid; gap: 10px; }
+.home-summary-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.home-summary-rows dt { color: #64748b; font-size: 13px; line-height: 1.35; }
+.home-summary-rows dd { margin: 0; color: #1e293b; font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-fuel-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; padding-top: 11px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 11px; }
+.home-cost-card { display: grid; gap: 17px; }
+.home-cost-period + .home-cost-period { padding-top: 14px; border-top: 1px solid #e2e8f0; }
+.home-period-label { display: inline-block; margin: 0 0 10px; padding: 3px 9px; border-radius: 8px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 750; }
+html[data-theme="dark"] .home-section-heading, html[data-theme="dark"] .home-fuel-type, html[data-theme="dark"] .home-summary-rows dd { color: #f1f5f9; }
+html[data-theme="dark"] .home-summary-card { background: #1e293b; border-color: #475569; }
+html[data-theme="dark"] .home-section-icon, html[data-theme="dark"] .home-period-label { background: #334155; color: #e2e8f0; }
+html[data-theme="dark"] .home-summary-rows dt, html[data-theme="dark"] .home-fuel-footer, html[data-theme="dark"] .home-record-count { color: #cbd5e1; }
+html[data-theme="dark"] .home-fuel-footer, html[data-theme="dark"] .home-cost-period + .home-cost-period { border-color: #475569; }

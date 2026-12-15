@@ -213,67 +213,34 @@
             <div id="backup-reminder" class="hidden"></div>
             <div id="maintenance-home"></div>
             <div id="budget-home"></div>
-            <!-- Yakıt Bölümü -->
-            <div>
-                <div class="flex items-center justify-between mb-2 px-1">
-                    <div class="flex items-center gap-2">
-                        <div class="w-7 h-7 rounded-full bg-slate-200/80 text-slate-700 flex items-center justify-center">
-                            <i class="fa-solid fa-gas-pump text-xs"></i>
-                        </div>
-                        <h2 class="font-bold text-slate-800 text-base">Yakıt Dolumları</h2>
-                    </div>
-                    <span id="home-refuel-count" class="text-xs font-medium text-slate-500">1 kayıt</span>
+            <!-- Çizimdeki iki özet: yakıt ve aylık maliyetler. -->
+            <div class="home-overview-section">
+                <div class="home-section-heading">
+                    <span class="home-section-icon" aria-hidden="true"><i class="fa-solid fa-gas-pump"></i></span>
+                    <h2>Yakıt</h2>
+                    <span id="home-refuel-count" class="home-record-count"></span>
                 </div>
-                <div id="home-refuels-list" class="space-y-3"></div>
+                <div id="home-refuels-list" aria-live="polite"></div>
             </div>
-
-            <!-- Maliyetler Bölümü -->
-            <div>
-                <div class="flex items-center gap-2 mb-2 px-1">
-                    <div class="w-7 h-7 rounded-full bg-slate-200/80 text-slate-700 flex items-center justify-center">
-                        <i class="fa-solid fa-turkish-lira-sign text-xs"></i>
-                    </div>
-                    <h2 class="font-bold text-slate-800 text-base">Maliyetler</h2>
+            <div class="home-overview-section">
+                <div class="home-section-heading">
+                    <span class="home-section-icon" aria-hidden="true"><i class="fa-solid fa-turkish-lira-sign"></i></span>
+                    <h2>Maliyetler</h2>
                 </div>
-                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-                    <div>
-                        <span class="inline-block bg-slate-200/80 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider mb-2">BU AY</span>
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-gas-pump text-slate-600 text-sm w-4 text-center"></i>
-                                    <span id="home-this-month-fuel" class="font-bold text-slate-800 text-base">₺2.986,56</span>
-                                </div>
-                                <span class="text-xs text-slate-500">Yakıt</span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-receipt text-slate-600 text-sm w-4 text-center"></i>
-                                    <span id="home-this-month-other" class="font-bold text-slate-800 text-base">₺0,00</span>
-                                </div>
-                                <span class="text-xs text-slate-500">Diğer maliyetler</span>
-                            </div>
-                        </div>
+                <div class="home-summary-card home-cost-card">
+                    <div class="home-cost-period">
+                        <h3 class="home-period-label">Bu ay</h3>
+                        <dl class="home-summary-rows">
+                            <div><dt>Yakıt</dt><dd id="home-this-month-fuel">—</dd></div>
+                            <div><dt>Diğer maliyetler</dt><dd id="home-this-month-other">—</dd></div>
+                        </dl>
                     </div>
-
-                    <div class="pt-2 border-t border-slate-100">
-                        <span class="inline-block bg-slate-200/80 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider mb-2">GEÇEN AY</span>
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-gas-pump text-slate-400 text-sm w-4 text-center"></i>
-                                    <span id="home-last-month-fuel" class="font-semibold text-slate-700 text-sm">₺0,00</span>
-                                </div>
-                                <span class="text-xs text-slate-400">Yakıt</span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-receipt text-slate-400 text-sm w-4 text-center"></i>
-                                    <span id="home-last-month-other" class="font-semibold text-slate-700 text-sm">₺0,00</span>
-                                </div>
-                                <span class="text-xs text-slate-400">Diğer maliyetler</span>
-                            </div>
-                        </div>
+                    <div class="home-cost-period">
+                        <h3 class="home-period-label">Geçen ay</h3>
+                        <dl class="home-summary-rows">
+                            <div><dt>Yakıt</dt><dd id="home-last-month-fuel">—</dd></div>
+                            <div><dt>Diğer maliyetler</dt><dd id="home-last-month-other">—</dd></div>
+                        </dl>
                     </div>
                 </div>
             </div>

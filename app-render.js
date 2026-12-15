@@ -57,44 +57,29 @@
         const homeRefuelsList = document.getElementById('home-refuels-list');
         if (homeRefuelCount) homeRefuelCount.textContent = `${vRefuels.length} kayıt`;
         if (homeRefuelsList) {
-            const sortedRefuels = [...vRefuels].sort(compareRefuelsDesc);
-            const totalCount = sortedRefuels.length;
-            const latestRefuels = sortedRefuels.slice(0, 1);
-            homeRefuelsList.innerHTML = latestRefuels.map((r, idx) => {
-                const seqNum = totalCount - idx;
-                const prev = sortedRefuels[idx + 1];
-                let kmDiffText = '';
-                if (prev && r.odometer > prev.odometer) {
-                    kmDiffText = ` (+${fmtDistance(r.odometer - prev.odometer, 0)})`;
-                }
-                return `
-                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-[10px] font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">#${seqNum}</span>
-                                    <span class="inline-block bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">${escapeHtml(vehicle.fuelType)}</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xl font-bold text-slate-800">${formatCurrency(r.pricePerLiter)}</span>
-                                    <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">${r.liters.toFixed(2).replace('.', ',')} L</span>
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-xs font-bold text-slate-800">${formatCurrency(r.totalCost)}</div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(fmtDate(r.date))} · ${fmtDistance(r.odometer, 0)}<span class="text-emerald-600 font-semibold">${kmDiffText}</span></div>
-                            </div>
-                        </div>
-                        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                            <span><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHtml(r.station || 'Belirtilmedi')}</span>
-                            <div class="flex items-center gap-2">
-                                ${r.weather ? `<span class="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">${escapeHtml(r.weather)}</span>` : ''}
-                                <span class="font-medium text-slate-700">${escapeHtml(r.note || '')}</span>
-                            </div>
-                        </div>
+            const latest = [...vRefuels].sort(compareRefuelsDesc)[0];
+            const intervals = analyzeConsumption(vRefuels).intervals;
+            const avg = intervals.length ? intervals.reduce((sum, item) => sum + item.l100, 0) / intervals.length : null;
+            const last = intervals.length ? intervals[intervals.length - 1].l100 : null;
+            const price = latest && Number.isFinite(Number(latest.pricePerLiter)) && Number(latest.pricePerLiter) > 0
+                ? (window.YakitSettings ? window.YakitSettings.pricePerVolume(latest.pricePerLiter) : formatCurrency(latest.pricePerLiter)) + ' / ' + volLabel()
+                : '—';
+            const age = latest && latest.date ? window.OktanoteDate.daysBetween(latest.date, todayKey()) : NaN;
+            const ageText = Number.isFinite(age) && age >= 0 ? (age === 0 ? 'Bugün' : age === 1 ? 'Dün' : age + ' gün önce') : '';
+            const fuelName = (latest && latest.fuelType) || vehicle.fuelType || 'Yakıt';
+            homeRefuelsList.innerHTML = `
+                <div class="home-summary-card home-fuel-card">
+                    <div class="home-fuel-type">${escapeHtml(fuelName)}</div>
+                    <dl class="home-summary-rows">
+                        <div><dt>Ortalama yakıt tüketimi</dt><dd>${avg === null ? '—' : escapeHtml(fmtConsumption(avg, 1))}</dd></div>
+                        <div><dt>Son yakıt tüketimi</dt><dd>${last === null ? '—' : escapeHtml(fmtConsumption(last, 1))}</dd></div>
+                        <div><dt>Son yakıt fiyatı</dt><dd>${escapeHtml(price)}</dd></div>
+                    </dl>
+                    <div class="home-fuel-footer">
+                        <span>${latest ? escapeHtml(fmtDate(latest.date)) : 'Henüz yakıt dolumu yok'}</span>
+                        <span>${escapeHtml(ageText)}</span>
                     </div>
-                `;
-            }).join('') || '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">Henüz yakıt dolumu eklenmedi.</div>';
+                </div>`;
         }
 
         const nowMonth = thisMonthKey();
