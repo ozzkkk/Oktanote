@@ -924,6 +924,8 @@
             ['Yedekler','database',function(){switchView('settings');YakitSettingsUI.openGroup('Yedekler');}],
             ['Fiş okuma (OCR)','receipt',function(){switchView('settings');YakitSettingsUI.openGroup('Fiş okuma (OCR)');}],
             ['Güncellemeleri denetle','rotate-left',function(){switchView('settings');YakitSettingsUI.openGroup('Güncellemeler');}],
+            ['Uygulama hakkında','circle-info',function(){switchView('settings');YakitSettingsUI.openGroup('Uygulama hakkında');}],
+            ['İletişim','envelope',function(){openContactModal();}],
 
         ]},
         records: { title: 'Kayıtlar', items: [
@@ -982,6 +984,7 @@
         if (open) {
             backdrop.classList.remove('hidden');
             drawer.classList.remove('-translate-x-full');
+            if (window.YakitAuth) window.YakitAuth.refreshDrawerMenu();
         } else {
             drawer.classList.add('-translate-x-full');
             backdrop.classList.add('hidden');
@@ -1779,7 +1782,9 @@
     }
     function invalidateStationMap() { setTimeout(() => { if (stationMap) stationMap.invalidateSize(); }, 80); }
 
-    function openStationPicker(mode) {
+    let stationBrowseOnly = false;
+    function openStationPicker(mode, browseOnly) {
+        stationBrowseOnly = !!browseOnly;
         const modal = document.getElementById('station-modal');
         if (!modal) return;
         modal.classList.remove('hidden');
@@ -1953,6 +1958,7 @@
         }
     }
     function confirmStation(name, meta) {
+        if (stationBrowseOnly) { closeStationPicker(); return; }
         selectedStationName = String(name || '').trim();
         if (!selectedStationName) { showToast('Lütfen bir istasyon adı girin'); return; }
         if (meta && isFiniteCoord(Number(meta.lat), Number(meta.lon))) {

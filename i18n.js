@@ -22,6 +22,10 @@
     'Ortalama yakıt tüketimi': 'Average fuel consumption', 'Son yakıt tüketimi': 'Last fuel consumption',
     'Son yakıt fiyatı': 'Last fuel price', 'Henüz yakıt dolumu yok': 'No fill-ups yet',
     'Bu ay': 'This month', 'Geçen ay': 'Last month', 'Bugün': 'Today', 'Dün': 'Yesterday',
+    'Alarm': 'Alerts', 'Gezi Kaydı': 'Trip log', 'Yolculuk Hesaplama': 'Trip calculator',
+    'Grafikler': 'Charts', 'Maliyet': 'Cost', 'Maliyet İstatistik': 'Cost statistics', 'Yedekleme': 'Backup',
+    'Hesap bilgileri': 'Account details', 'Hesap bilgisi yükleniyor…': 'Loading account details…',
+    'Hesap bilgisi alınamadı': 'Account details unavailable', 'Henüz giriş yapılmadı': 'Not signed in yet', 'E-posta bilgisi yok': 'No email address',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',
