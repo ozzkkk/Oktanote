@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — İki dil desteği (Türkçe / English)
+/* Oktanote v12.9.39 — İki dil desteği (Türkçe / English)
  * Bağımsız modül: window.YakitI18n
  *
  * Tasarım: kaynak kod ve veri değerleri Türkçe kalır (kanonik). Bu katman
@@ -301,6 +301,7 @@
     'OCR dosyaları indiriliyor…': 'Downloading OCR files…', 'OCR motoru hazırlanamadı.': 'OCR engine could not be prepared.',
     'OCR kütüphanesi zaman aşımına uğradı. Dosyaların sunucuda olduğunu kontrol edin.': 'OCR library timed out. Check that the files are on the server.',
     'Veri': 'Data', 'Depolama': 'Storage', 'Fotoğraf Deposu': 'Photo Storage',
+    'Uygulama açıkken bakım, bütçe ve yedek hatırlatmaları': 'Maintenance, budget and backup reminders while the app is open',
     'Tüm verileri sıfırla': 'Reset all data', 'Araçlar, tüm kayıtlar, fotoğraflar ve yedekler silinir': 'Vehicles, all records, photos, and backups will be deleted',
     'Varsayılan Verilere Sıfırla': 'Reset to Default Data', 'Varsayılan verilere sıfırlandı': 'Reset to default data',
     'Araçlarınız, yakıt dolumları, giderler, geziler, bakım hatırlatıcıları, fotoğraflar, ayarlar ve uygulama içi yedekler silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?': 'Your vehicles, fill-ups, expenses, trips, maintenance reminders, photos, settings, and in-app backups will be deleted. An empty “My vehicle” entry will be created so you can continue using the app. This cannot be undone. Are you sure?',
@@ -310,7 +311,6 @@
     'Araç ve kayıtları silindi; boş araç oluşturuldu': 'Vehicle and records deleted; an empty vehicle was created',
     'Araç ve kayıtları silindi': 'Vehicle and records deleted',
     '"${v.name}" ve tüm dolum/gider/gezi kayıtları silinecek. Emin misiniz?': '"${v.name}" and all its fill-up, expense, and trip records will be deleted. Are you sure?',
-    'Tüm kayıtlarınız silinip varsayılan demo verileri yüklenecek. Emin misiniz?': 'All your records will be deleted and default demo data loaded. Are you sure?', 
     'Hakkında': 'About', 'Gizlilik': 'Privacy', 'Veriler cihazınızda kalır. Sunucuya hiçbir şey gönderilmez.': 'Data stays on your device. Nothing is sent to a server.',
     'Açık kaynak lisansları': 'Open-source licenses', 'LICENSES.txt — Tesseract, Leaflet, Inter, Font Awesome': 'LICENSES.txt — Tesseract, Leaflet, Inter, Font Awesome',
     'Çevrimdışı / PWA': 'Offline / PWA', 'Çevrimdışı kabuk hazır': 'Offline shell ready',
@@ -348,6 +348,23 @@
     'Dil güncellendi': 'Language updated'
   };
 
+
+  // Critical account, sync and data-safety messages. English remains a beta;
+  // these translations do not imply full coverage of the rest of the app.
+  Object.assign(DICT, {
+    'Bazı ekranlar Türkçe kalabilir. / Some screens may remain in Turkish.': 'Some screens may remain in Turkish.',
+    'Bu işlem geri alınamaz': 'This action cannot be undone',
+    'Hesabı sil': 'Delete account',
+    'Oturumu kapat': 'Sign out',
+    'Oturum açık': 'Signed in',
+    'Oturum kapalı': 'Signed out',
+    'Hesabınızı silmek istediğinize emin misiniz? Supabase bulutundaki tüm Oktanote kayıtlarınız ve fotoğraflarınız kalıcı olarak silinir. Bu cihazdaki yerel kayıtlarınız silinmez.': 'Are you sure you want to delete your account? All Oktanote records and photos in the Supabase cloud will be permanently deleted. Local records on this device will not be deleted.',
+    'Buluttaki tüm verilerimin ve fotoğraflarımın da silineceğini anladım ve onaylıyorum.': 'I understand and confirm that all my cloud data and photos will also be deleted.',
+    'Bulut senkronizasyonu etkinleştirilsin mi? Önce fotoğraflar dahil yerel güvenlik yedeği alınacak. Mevcut yerel kayıtlarınız silinmeyecek.': 'Enable cloud sync? A local safety backup, including photos, will be created first. Your existing local records will not be deleted.',
+    'Çakışma bilgisi bu cihazda saklanamadı; kayıtlar korunuyor. Yerel depolama alanını kontrol edin.': 'Conflict information could not be saved on this device; your records are protected. Check local storage space.',
+    'Dil ayarı kaydedilemedi; depolama alanını kontrol edin': 'Language setting could not be saved; check storage space.',
+    'Ayar kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.': 'Setting could not be saved. Check storage space and try again.'
+  });
 
   // v10.5 ek sözlük: bakım, PWA, ayarlar listesi, OCR durum, eksik etiketler
   Object.assign(DICT, {
@@ -554,7 +571,7 @@
     'Dördüncü geçiş başarısız:': 'Fourth pass failed:',
     'Kontrast ve eğiklik düzeltilerek okunuyor': 'Reading with contrast and skew correction',
     'Beşinci geçiş başarısız:': 'Fifth pass failed:',
-    // v11.4: tema, bildirim, bütçe, CSV, istasyon, GPS, şifreli yedek, yazdırma
+    // v11.4: tema, bildirim, bütçe, CSV, istasyon, GPS, yazdırma
     'Tema': 'Theme', 'Açık': 'Light', 'Koyu': 'Dark', 'Sistem': 'System',
     'Açık, koyu veya sistem': 'Light, dark or system',
     'Cihazın açık/koyu ayarını izle': 'Follow the device light/dark setting',
@@ -591,17 +608,6 @@
     'GPS gezisi sürüyor': 'GPS trip in progress', 'Bitir ve kaydet': 'Finish and save', 'İptal': 'Cancel',
     'Tarayıcı konum desteklemiyor': 'The browser does not support location', 'GPS başlatılamadı': 'GPS could not be started',
     'GPS gezisi kaydedildi': 'GPS trip saved', 'GPS gezisi': 'GPS trip',
-    'Şifreli yedek al': 'Take an encrypted backup', 'Parola ile AES-GCM şifreli dosya': 'AES-GCM encrypted file with a password',
-    'Şifreli yedekten geri yükle': 'Restore from an encrypted backup', 'Şifreli yedek dosyası + parola': 'Encrypted backup file + password',
-    'Parola': 'Password', 'En az 6 karakter parola girin.': 'Enter a password of at least 6 characters.',
-    'Devam': 'Continue', 'Şifreleniyor…': 'Encrypting…', 'Çözülüyor…': 'Decrypting…',
-    'Şifreli yedek indirildi': 'Encrypted backup downloaded', 'Şifreli yedek geri yüklendi': 'Encrypted backup restored',
-    'Parola yanlış veya dosya bozuk.': 'Wrong password or corrupt file.', 'Bu bir Oktanote şifreli yedeği değil.': 'This is not an Oktanote encrypted backup.',
-    'Tüm kayıtlar ve fotoğraflar parola ile şifrelenir.': 'All records and photos are encrypted with the password.',
-    'Parola kaydedilmez. Kaybederseniz yedek çözülemez.': 'The password is not stored. If you lose it, the backup cannot be decrypted.',
-    'Şifreli yedek dosyasını seçin, ardından parolayı girin.': 'Select the encrypted backup file, then enter the password.',
-    'Parolayı girin': 'Enter the password',
-    'Şifreli yedek geri yüklenecek. Mevcut veriler değiştirilecek. Devam edilsin mi?': 'The encrypted backup will be restored. Current data will be replaced. Continue?',
     'Yazdır / PDF kaydet': 'Print / Save as PDF', 'Oktanote — Araç Raporu': 'Oktanote — Vehicle Report',
     // v11.2: kameradan çekme
     'Kameradan çek': 'Take a photo', 'Galeriden seç': 'Choose from gallery',

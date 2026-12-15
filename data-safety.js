@@ -1,3 +1,4 @@
+/* Oktanote v12.9.39 — Veri güvenliği */
 (function (root) {
   'use strict';
   function inspect(raw) {

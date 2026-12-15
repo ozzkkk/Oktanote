@@ -1,94 +1,29 @@
-OKTANOTE v12.0.1 — BİLDİRİM GÜVENİLİRLİĞİ
-- Bildirim gönderim kaydı yalnızca bildirim başarıyla oluşturulduktan sonra yazılır.
-- İzin/gönderim hatasında bildirim yeniden denenebilir.
-- Tarih hesapları cihazın yerel takvimine göre yapılır.
-- Bildirim ve tarih testleri eklendi.
+OKTANOTE — KURULUM VE YAYIN
 
-ÖNCEKİ v11.9.0 — AYAR KAYDETME GÜVENİLİRLİĞİ
-- Ayar kaydı başarısızsa önceki değerler korunur.
-- Kayıt hataları ekranda bildirilir.
-- Depolama hata senaryoları otomatik test edilir.
+Uygulama: https://ozzkkk.github.io/Oktanote/
+Depo: https://github.com/ozzkkk/Oktanote
+Güncel uygulama sürümü: 12.9.39 (kaynak: version.json).
 
-ÖNCEKİ v11.8.0 — GPS MESAFE BİRİMİ DÜZELTMESİ
-- GPS gezisi mesafesi ve sayaç değerleri daima kilometre olarak saklanır.
-- Mil seçimi yalnızca ekrandaki gösterimi etkiler.
-- GPS birim dönüşümü için otomatik testler eklendi.
+KULLANIM
+- Siteyi desteklenen güncel bir tarayıcıda açın. İlk yüklemeden sonra temel uygulama çevrimdışı kullanılabilir.
+- OCR dosyalarının ilk indirilmesi ve harita, hava durumu ve isteğe bağlı bulut eşitlemesi için internet gerekir.
+- Hesap açılması zorunlu değildir. Bulut senkronizasyonu varsayılan olarak kapalıdır; etkinleştirilirse yerel kayıtlar hesabınızla eşitlenebilir.
 
-ÖNCEKİ v11.7.0 — YEREL KAYIT KURTARMA KORUMASI
-- Bozuk/eksik yerel kayıtlar sessizce varsayılan verilerle değiştirilmez.
-- Ham kayıt dosyası dışa aktarılabilir; kurtarma tamamlanana kadar kayıt yazımı engellenir.
-- Geçerli yedek geri yüklenince koruma kalkar.
-- Tüm alt ekranlara ortak geri düğmesi eklendi; her zaman Ana sayfaya döner.\n- Taşıtlarım, Analiz/İstatistikler ve diğer ekranlarda geri düğmesi tutarlı hale getirildi.\n- Kayıtlar ve Veri menülerine görünür simgeler eklendi.
-- Çevrimdışı/PWA ayarları ve OCR çevrimdışı hazırlığı Ayarlar → Bilgi altına taşındı.
-- Güncellemeleri denetle seçeneği Bilgi bölümüne alındı.
-- Uygulama sürümü ana menü başlığında gösterilir.
-- Ana tercihler kategorisi Genel tercihler olarak adlandırıldı.
-- Ayarlar ekranında yalnızca seçilen kategori gösterilir; diğer kategoriler ekranda görünmez.
-- Ayarlar ilk açıldığında yalnızca Genel tercihler görünür.
-- Ana menü, Kayıtlar / Analiz / Araç yönetimi / Uygulama açılır başlıklarına ayrıldı.
-- Ayarlar içindeki bölümler açılır-kapanır menülere dönüştürüldü.
-- Dosya yedekleme ve cihaz içi otomatik yedekleme tek Yedekler bölümünde toplandı.
-- Yedeği paylaşma, şifreli yedek ve saklanacak yedek sayısı seçenekleri arayüzden kaldırıldı.
+YEDEK VE VERİ
+- Güncelleme öncesinde Ayarlar > Yedekler üzerinden yedek alın ve güvenli yerde saklayın. Dışa aktarılan yedekler şifreli değildir.
+- Sıfırlama, yerel kayıtları, fotoğrafları, tercihleri ve uygulama içi yedekleri siler; boş bir başlangıç aracı bırakır. Dışarı kaydedilmiş dosyalar silinmez.
+- Cihazın tarayıcı verileri temizlenirse yalnızca o cihazdaki veriler kaybolabilir. Tarayıcı izinleri uygulama sıfırlanarak geri alınmaz.
 
-ÖNCEKİ v11.5.0 DEĞİŞİKLİKLERİ
-========================================================
+YEREL TEST
+1. Depoyu indirin ve dizine girin.
+2. python3 serve.py komutunu çalıştırın, sonra gösterilen yerel adresi açın.
+3. node ci/check.mjs ile otomatik kontrolleri çalıştırın.
+- Sürüm güncellemesinde version.json dosyasını değiştirip node tools/sync-version.mjs çalıştırın.
+- Kabuk dosyaları değişirse cacheRevision değerini de yenileyin.
+4. Yayın öncesi mobil/masaüstü, çevrimdışı kullanım ve yedek geri yüklemeyi ayrıca test edin.
 
-BU GÜNCELLEMEDE
-- Bilgi menüsünde Çevrimdışı kullanım ve PWA ayrı açılır alt menü oldu.
-- Güncellemeleri denetle ayrı menü satırına taşındı.
-- Araç düzenle ekranındaki “Aracı Sil” artık son araçta da çalışır.
-- Bir araç silinince ona bağlı dolumlar, giderler, geziler, bakım hatırlatıcıları,
-  tekrarlayan giderler, bütçe ve fotoğraflar da temizlenir.
-- Son araç silinirse uygulama boş “Aracım” başlangıç kaydı oluşturur; gerçek
-  araç ve ona bağlı kayıtlar silinmiş olur, uygulama kullanılabilir kalır.
-- Ayarlar > Veri > Tüm verileri sıfırla; araçları ve bütün kayıtları, fotoğrafları,
-  ayarları ve uygulama içi yedekleri siler. Demo yakıt kaydı geri yüklemez.
-  Sıfırlama sonrası yalnızca boş “Aracım” başlangıç kaydı kalır.
-- Yedek dosyası içindeki araç, işlem listeleri, ayarlar ve fotoğraflar geri yükleme öncesinde doğrulanır.
-- Fotoğraf/ayar/ana kayıt yazma hataları geri yükleme akışını durdurur; mümkün olduğunda önceki durum geri alınır.
-- Şifreli yedeklerde PBKDF2 iterasyon, salt, IV ve dosya boyutu sınırları kontrol edilir.
-- Uygulama sürümü 11.5.0 oldu. Kişisel kayıtlar ve dil, güncelleme sırasında korunur.
-
-ÖNEMLİ: GITHUB’A YÜKLEME SIRASI
-Güncelleme ZIP’ini açın. GitHub’da `ozzkkk/OktaNote-v11.4.1` deposunun `main`
-kolunda dosyaları yükleyin. Mevcut dosyaları yenileriyle değiştirin; yeni dosyaları
-yollarıyla ekleyin. Bütün dosyalar aynı commit’te olabilir; ancak `sw.js` dosyasını
-EN SON, ayrı bir commit ile yükleyin. Böylece servis çalışanı eksik dosya görmez.
-
-YÜKLENECEK DOSYALAR
-- Değişen: `index.html`, `settings.js`, `secure-backup.js`, `legal.js`, `README.md`,
-  `KURULUM.txt`, `ci/check.mjs`
-- Son olarak: `sw.js` (servis çalışanı önbellek sürümünü günceller)
-- Diğer uygulama modülleri ZIP’te tamdır; isterseniz tüm güncelleme ZIP’indeki
-  dosyaları aynı isim/path ile GitHub’a yükleyebilirsiniz.
-
-ADIMLAR
-1. Önce mevcut kayıtların yedeğini alın (Ayarlar > Yedekleme).
-2. v11.5 henüz test aşamasındadır; bu dalı `main` üzerine elle yüklemeyin.
-3. Geliştirme ve testler GitHub Pull Request #1 üzerinden yürütülür:
-   https://github.com/ozzkkk/OktaNote-v11.4.1/pull/1
-4. PR onaylanıp `main` dalına birleştirilmeden GitHub Pages sürümü değişmez.
-5. Birleştirme kararı verildiğinde yayın paketi ve güncel kurulum adımları ayrıca hazırlanır.
-7. Ayarlar > Hakkında bölümünde sürüm **11.5.0** görünmeli.
-8. Düzenle ekranında “Aracı Sil”i deneyin. Tüm verileri silmek için Ayarlar >
-   Veri > Tüm verileri sıfırla kullanılır. Her iki işlem de onay sorar.
-
-VERİLERİNİZ
-- Güncelleme, mevcut araçları/kayıtları/fotoğrafları ve tercihleri korur.
-- “Tüm verileri sıfırla” ise kayıtları, araçları, fotoğrafları, ayarları ve
-  uygulama içi yerel yedekleri kalıcı olarak siler. Dışarı aktardığınız dosyalar
-  uygulama dışında kalır. Tarayıcının bildirim izni gibi OS izinleri uygulama
-  tarafından geri alınamaz.
-- Arkadaşlarla aynı GitHub Pages bağlantısını paylaşmak kayıtları paylaşmaz:
-  her cihaz/tarayıcı profili kendi yerel verisini tutar; uygulamanın sunucusu
-  ve hesap tabanlı eşitlemesi yoktur. Aynı cihazda aynı tarayıcı profilini
-  kullanırlarsa o profildeki kayıtları görebilirler.
-
-TEST
-- CI, tüm kök JavaScript dosyalarında sözdizimi kontrolü yapar; manifest, sürüm eşleşmesi,
-  Service Worker önbellek dosyaları ve üçüncü taraf ürün atıflarını denetler.
-- v11.5 ile geçerli/geçersiz yedek şeması, seçili araç, fotoğraf verisi ve biçim sürümü
-  için otomatik regresyon kontrolleri eklendi.
-- Android/Chrome, masaüstü tarayıcı, çevrimdışı açılış ve eski JSON/şifreli yedeklerle
-  manuel testler tamamlanmadan v11.5 kararlı sürüm olarak yayınlanmamalıdır.
-- OCR motoru ve OCR önbelleği 6.0.0 korunur.
+YAYIN
+- GitHub Actions, main dalına gönderilen değişiklikleri GitHub Pages'e yayımlar.
+- Değişiklikleri önce ayrı bir çalışma dalında test edin; onaylandıktan sonra pull request ile main'e birleştirin.
+- Supabase hesap silme işlevini dağıtmadan önce supabase/README.md içindeki ALLOWED_ORIGINS talimatlarını uygulayın.
+- Eski sürüm bilgileri için CHANGELOG.md dosyasına bakın.

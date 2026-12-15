@@ -70,7 +70,7 @@ function createRecordHarness(options = {}) {
 export function runRecordCommitChecks() {
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
   const expenseSource = extractFunction(html, '    function saveExpense() {', '    function openTripModal() {');
   const expense = createRecordHarness();

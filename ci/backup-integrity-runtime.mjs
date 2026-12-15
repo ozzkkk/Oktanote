@@ -178,7 +178,7 @@ check('restore accepts a decodable image and verifies its stored photo reference
   validImageRestore && photoWrites === 1 && restoredPhotos.length === 1 &&
   liveState.refuels[0].photos[0] === 'idb:good-image');
 
- 
+
 // If the record write fails after photo replacement, both stores must return
 // to their previous contents before the restore reports failure.
 let restorePhotoCalls = 0;

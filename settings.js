@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
+/* Oktanote v12.9.39 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
  * Bağımsız modül: window.YakitSettings
  * Veri modeli: state.settings (localStorage içinde, ana state ile birlikte)
  */
@@ -6,7 +6,7 @@
   'use strict';
 
   var SETTINGS_KEY = 'yakitTakipSettings';
-  // v10.9: tek kaynak — sürüm her yerde buradan okunur
+  // version.json kaynağından tools/sync-version.mjs ile eşitlenir.
   var APP_VERSION = '12.9.39';
 
   var DEFAULTS = {
@@ -96,6 +96,7 @@
   }
 
   function validate() {
+    if (['system', 'light', 'dark'].indexOf(settings.theme) < 0) settings.theme = 'system';
     if (['km', 'mi'].indexOf(settings.distanceUnit) < 0) settings.distanceUnit = 'km';
     if (['L', 'galUS', 'galUK'].indexOf(settings.volumeUnit) < 0) settings.volumeUnit = 'L';
     if (['L/100km', 'km/L', 'MPG-US', 'MPG-UK'].indexOf(settings.consumptionUnit) < 0) settings.consumptionUnit = 'L/100km';
@@ -230,12 +231,11 @@
     var w = v === undefined ? settings.weekStart : Number(v);
     return w === 0 ? 'Pazar' : 'Pazartesi';
   }
-  function dateKeyLocal(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
+  function dateKeyLocal(d) { return window.OktanoteDate.toDateKey(d); }
   // Seçilen haftanın ilk gününe göre [başlangıç, bitiş] (yerel tarih, DST güvenli)
   function weekRange(date, firstDay) {
-    var d = date ? new Date(date) : new Date();
+    var d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? window.OktanoteDate.parseDateKey(date) : (date ? new Date(date) : new Date());
     if (isNaN(d.getTime())) d = new Date();
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
     var fd = Number(firstDay === undefined ? settings.weekStart : firstDay) === 0 ? 0 : 1;

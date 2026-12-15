@@ -1,6 +1,6 @@
-# Oktanote v12.9.31 — Güvenli kayıt ve atomik senkronizasyon
+# Oktanote
 
-## v12.9.31 değişiklikleri
+## Kayıt güvenliği ve atomik senkronizasyon
 - Dolum ekleme/düzenleme/silme, gider, gezi, araç, bakım, bütçe ve tekrarlayan gider işlemleri ortak doğrulamalı kayıt/geri alma mekanizmasına taşındı.
 - Kalıcı kayıt sonrası depodan geri okuma doğrulaması eklendi; başarısız kayıtta bellek ve ham depolama verisi geri yüklenir.
 - Fotoğraflar, dolum veya araç kaydı kalıcı olarak silinmeden temizlenmez.
@@ -10,127 +10,50 @@
 - Başarısız cloud batch sonrasında baseline ilerletilmez; sonraki deneme güvenli uzlaştırma yapar.
 - Kayıt, fotoğraf, geri alma ve yeniden deneme senaryoları için CI regresyon testleri eklendi.
 
-# Oktanote v12.1.0 — E-posta hesabı altyapısı
+Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.39**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
 
-## v12.1.0 değişiklikleri
-- Supabase e-posta/şifre ile hesap oluşturma ve oturum açma altyapısı eklendi.
-- Şifre sıfırlama ve yeni şifre belirleme akışları eklendi.
-- Hesap oturumu yerel kayıt deposundan ayrı tutulur.
-- Bu aşamada bulut senkronizasyonu etkin değildir; mevcut kayıtlar ve fotoğraflar cihazda kalır.
+## Ekran düzeni
 
-# Oktanote v12.0.1 — Sürüm bilgisinin dinamik gösterimi
+Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişliğinde telefon çerçevesiyle kullanılır. Geniş ekranlarda uygulama ayrı bir tablet veya masaüstü düzenine geçmez.
 
-## v12.0.1 değişiklikleri
-- Yan menüdeki sürüm numarası artık HTML içine sabit yazılmıyor; `settings.js` içindeki uygulama sürümünden otomatik gösteriliyor.
-- Service Worker önbelleği 12.0.1 olarak yenilendi.
+## Güvenlik politikası ve barındırma
 
-## v12.0.0 değişiklikleri
-- Bildirim gönderim kaydı yalnızca bildirim başarıyla oluşturulduktan sonra yazılır.
-- İzin veya gönderim hatasında bildirim yeniden denenebilir.
-- Gün anahtarı ve gün farkları cihazın yerel takvimine göre hesaplanır.
-- Bildirim ve tarih davranışları için otomatik regresyon testleri eklendi.
+GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek olarak HTTP başlığı ve frame-ancestors, HSTS, Permissions-Policy ve X-Frame-Options başlıkları tanımlıdır. GitHub Pages bu HTTP başlıklarını yapılandırmaya izin vermez; meta CSP, frame-ancestors veya HSTS yerine geçmez. CSP, `script-src-elem 'self'` ile destekleyen tarayıcılarda satır içi script öğelerini engeller; mevcut olay işleyicileri için `script-src-attr 'unsafe-inline'` ve eski tarayıcı uyumluluğu için `script-src 'unsafe-inline'` korunur. Satır içi stillere ve kullanıcı tanımlı Photon sunucusu için HTTPS bağlantılarına da izin verilir. Bu nedenle tam bir XSS veya veri sızdırma engeli değildir; eski tarayıcılarda script öğesi kısıtlaması da uygulanmayabilir.
 
-## v11.9.0 — Ayar kaydetme güvenilirliği
+## Uygulama güncellemeleri
 
-## v11.9.0 değişiklikleri
-- Ayar kaydı başarısız olursa eski değerler korunur ve işlem başarısız bildirilir.
-- İlişkili birim tercihleri tek işlemde kaydedilir.
-- Ayarlar ekranı kayıt hatalarını kullanıcıya bildirir.
-- Başarılı ve başarısız depolama senaryoları otomatik test edilir.
+Yeni sürümler otomatik denetlenir ve uygulama açıkken kullanıcıya "Güncelle" veya "Daha sonra" seçeneği sunulur. Güncelle seçilirse bekleyen sürüm hemen etkinleştirilir; aksi hâlde tarayıcı eski sürümü kullanan tüm sekmeler kapandığında bekleyen sürümü kendiliğinden etkinleştirebilir.
 
-## v11.8.0 — GPS mesafe birimi düzeltmesi
+## Dil desteği
 
-## v11.8.0 değişiklikleri
-- GPS ile kaydedilen gezilerin mesafesi ve sayaç değerleri her zaman kilometre olarak saklanır.
-- Mil seçimi yalnızca ekrandaki gösterimi etkiler; istatistikler ve kilometre sayacı doğru kalır.
-- GPS birim dönüşümü için otomatik regresyon testleri eklendi.
+İngilizce arayüz **beta** durumundadır: bazı ekranlar ve mesajlar Türkçe kalabilir. Türkçe ve İngilizce arasında Ayarlar → Dil bölümünden geçiş yapılabilir; seçim veri değerlerini çevirmemelidir.
 
-## v11.7.0 — Yerel kayıt kurtarma koruması
+## Bildirimler
 
-v11.5.1’de ana gezinme ve Ayarlar ekranı açılır-kapanır gruplara dönüştürüldü. Dosya yedekleme ve cihaz içi otomatik yedekleme tek “Yedekler” başlığında birleştirildi. Yedeği paylaşma, şifreli yedek ve saklama sayısı seçenekleri arayüzden kaldırıldı.
+Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İzin verildiğinde desteklenen tarayıcılarda servis çalışanı üzerinden gösterilir. Uygulama kapalıyken kendiliğinden zamanlanmış hatırlatma gönderilmez.
 
-## v11.7.0 değişiklikleri
-- Bozuk yerel kayıtlar varsayılan verilerle sessizce ezilmez.
-- Ham kayıt dışa aktarılabilir; kayıt yazımı kurtarma tamamlanana kadar engellenir.
-- Geçerli yedek geri yüklendiğinde koruma kaldırılır.
+## Kullanım ve veriler
 
-## v11.6.1 değişiklikleri\n- Tüm alt ekranlara ortak geri düğmesi eklendi; her zaman Ana sayfa ekranına döner.\n- Taşıtlarım, Analiz/İstatistikler ve geri düğmesi eksik diğer ekranlarda gezinme tutarlı hale getirildi.\n\n## v11.6.0 değişiklikleri
-- Bilgi ekranında çevrimdışı/PWA ayrıntıları ayrı ve açılır bir alt menüye taşındı.
-- Güncellemeleri denetle ayrı bir Bilgi menü satırı oldu.
-- Bilgi menüsü istenen sıraya göre düzenlendi.
+- Uygulama: https://ozzkkk.github.io/Oktanote/ · Depo: https://github.com/ozzkkk/Oktanote
+- Kayıtlar ve fotoğraflar cihazda tutulur. Supabase hesabı ve bulut senkronizasyonu isteğe bağlıdır; senkronizasyon varsayılan olarak kapalıdır. Eşitleme planlaması ve çakışma kararları `sync-plan.js` içinde saf olarak hesaplanır; otomatik testlerde sahte bulut kullanılır, bu testler canlı Supabase dağıtımının doğrulaması değildir.
+- Yedek alıp geri yüklemek için Ayarlar → Yedekler bölümünü kullanın. Dışa aktarılan yedekler şifreli değildir; güvenli bir yerde saklayın.
+- Ayarlar’daki tüm verileri sıfırlama işlemi yerel kayıtları, fotoğrafları ve uygulama içi yedekleri siler; boş bir araç bırakır. Önce yedek alın.
+- Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir. Fiş okurken **İptal et** mevcut taramayı bırakır; **Bu okuma yeterli** devam eden okuma ve alan doğrulamaları tamamlanınca erken sonuç gösterir. Erken sonuçlar dahil tüm alanlar kaydetmeden önce kontrol edilmelidir. Motor ilk kez hazırlanırken iptal, arayüzü hemen serbest bırakır; başlamış motor hazırlığı arka planda tamamlanıp başka tarama kullanmıyorsa temizlenir.
 
-## v11.5.9 değişiklikleri
-- Kayıtlar ve Veri menülerine Font Awesome alt kümesinde bulunan simgeler atandı.
-- Çevrimdışı/PWA araçları Ayarlar → Bilgi bölümüne taşındı; güncelleme denetimi de burada.
-- Uygulama sürümü ana menü başlığında gösterilir.
-- Ana tercihler kategorisi Genel tercihler olarak adlandırıldı.
+## OCR dosyaları ve depo boyutu
 
-## v11.5.8 değişiklikleri
-- Ayarlar ekranında yalnızca ana menüden seçilen kategori gösterilir; diğer kategori başlıkları ve içerikleri ekranda yer kaplamaz.
-- Ayarlar ilk açıldığında varsayılan olarak yalnızca Genel tercihler görünür.
-- Kategori geçişi seçili grubu değiştirir; ayar kayıtları ve diğer özellikler korunur.
+Değerlendirmede izlenen dosyaların toplamı yaklaşık 8,34 MB (Git geçmişi hariç), OCR çekirdeği ve Türkçe model birlikte yaklaşık 5,90 MB olarak ölçüldü. OCR motor dosyaları ana kabuktan ayrı önbellektedir; ilk kullanımda veya isteğe bağlı önbelleğe alma sırasında indirilir. Git LFS işaretçileriyle yayın yapmamak için Pages iş akışında gerçek dosyaların indirilmesi gerekir; kota ve dağıtım maliyeti de değerlendirilmelidir. Release varlıkları ise farklı adres, yönlendirme ve erişim/önbellek davranışının doğrulanmasını gerektirir. Mevcut boyut ve çevrimdışı çalışma önceliği nedeniyle öneri, dosyaları şimdilik depoda tutmaktır; taşıma yapılmamıştır.
 
-## v11.5.1 değişiklikleri
-- Ana menü seçenekleri Kayıtlar, Analiz, Araç yönetimi ve Uygulama başlıkları altında toplandı.
-- Ayarlar bölümleri açılır-kapanır hâle getirildi.
-- Dosya yedeği ve uygulama içi cihaz yedekleri tek Yedekler grubunda birleştirildi.
-- Gereksiz yedek paylaşma, şifreli yedek ve saklama sayısı seçenekleri kaldırıldı.
+## Sürüm yönetimi
 
-## v11.5.0 — yedekleme ve geri yükleme güvenliği
+Ana uygulama kodu `app.js` (durum ve başlatma), `app-refuel.js`, `app-vehicles.js` ve `app-render.js` dosyalarına ayrılmıştır. Bunlar `index.html` sonunda belirtilen sırayla yüklenen klasik scriptlerdir ve mevcut ortak uygulama kapsamını paylaşır. Ana sayfanın tıklama eylemleri `app-actions.js` içindeki açık eylem listesine ve `data-app-action` niteliklerine bağlıdır; ana HTML'deki giriş, değişiklik ve klavye olayları da aynı dosyada doğrudan dinleyicilerle bağlanır. Değişiklik yaparken yeni eylemleri ilgili listeye ve çevrimdışı kabuğa dahil edilen ilgili dosyaya ekleyin. Diğer modüllerde satır içi olaylar bulunduğundan bunlar kaldırılana kadar CSP olay işleyicilerine izin vermeye devam eder.
 
-v11.4’ün üzerine gelen bakım sürümüdür. Araç silme artık son aracı da destekler;
-araçla ilişkili kayıtlar temizlenir. “Tüm verileri sıfırla” demo verileri yüklemek
-yerine kullanıcı verilerini gerçekten temizler.
+Ekran çiziminde `renderAll()` eski çağrılarla uyumlu bir köprüdür: ortak üst bilgi ve birim etiketlerini, ardından yalnızca görünür ana ekran bölümünü yeniler. `renderSection(name)` gizli bölümleri çizmez; ekran açıldığında güncel verilerden oluşturulur. Yazdırma öncesi, görünür olmasa bile rapor özel olarak güncellenir. Liste filtreleri yalnız ilgili görünümü yeniler.
 
-## v11.5.0 değişiklikleri
+`version.json` içindeki `appVersion` uygulama sürümünün tek kaynağıdır. `node tools/sync-version.mjs` komutu uygulama sürüm sabitini, birinci taraf dosya başlıklarını ve belgelerdeki güncel sürüm bilgisini eşitler; `node tools/sync-version.mjs --check` uyumsuzlukları değişiklik yapmadan denetler. Üçüncü taraf kütüphanelerin ve geçmiş sürüm notlarının sürümleri değiştirilmez. Hukuki belge sürümü ve OCR motor önbelleği uygulama sürümünden bağımsızdır.
 
-- Yedek içindeki araç, işlem listeleri, ayarlar ve fotoğraf verileri geri yükleme öncesinde daha kapsamlı doğrulanır.
-- Geri yükleme sırasında yazma hataları sessizce geçilmez; önceki durum ve fotoğraflar mümkün olduğunda geri alınır.
-- Şifreli yedeklerde PBKDF2 iterasyon aralığı, salt/IV uzunluğu ve dosya boyutu kontrol edilir.
-- Gizlilik açıklamaları ve depo bağlantısı güncellendi.
+`cacheRevision`, servis çalışanının önbellek neslini uygulama sürümünden bağımsız değiştirmeye yarar. Uygulama kabuğundaki dosyalar değiştiğinde, uygulama sürümü değişmese bile `version.json` içinde bu değeri yenileyin ve eşitleme komutunu çalıştırın; aksi hâlde kurulu cihazlar eski dosyaları kullanabilir.
 
-## v11.4.1 değişiklikleri
+## Geliştirme ve yayın
 
-- **Araç silme:** araç, dolum, gider, gezi, bakım hatırlatıcıları, tekrarlayan
-giderleri, bütçesi ve fotoğraflarıyla birlikte silinir. Son araç silinirse
-uygulamanın çalışır kalması için boş bir “Aracım” başlangıç kaydı oluşturulur.
-- **Tüm verileri sıfırla:** tüm araçları, yakıt dolumlarını, giderleri, gezileri,
-bakım verilerini, fotoğrafları, tercihleri ve uygulama içi yedekleri siler;
-demo verileri geri yüklemez. Boş başlangıç aracı bırakır.
-- Arkadaşlar GitHub Pages bağlantısını ayrı cihaz/profilde açarsa kayıtları
-birbirinden ayrıdır. Uygulamanın sunucusu ya da bulut eşitlemesi yoktur.
-
-## v11.4 özellikleri
-
-1. **Karanlık mod** — Açık / Koyu / Sistem.
-2. **CSV içe aktarma** — dolum ve gider için önizleme ve sütun eşleştirme.
-3. **Bütçe + tekrarlayan giderler** — araç başına aylık yakıt bütçesi.
-4. **PDF/yazdırma raporu** ve istasyon fiyat karşılaştırması.
-5. **GPS’li gezi takibi** ve yerel bildirimler.
-6. **Şifreli yedek** (AES-GCM + PBKDF2), Leaflet tembel yükleme, GitHub Actions CI.
-7. **Hukuk/marka ön araştırması** — `MARKA-VE-HUKUK.md`.
-
-## Korunanlar
-
-- Veri anahtarı `yakit_takip_data_v1`, fotoğraf DB `yakit_takip_photos`.
-- Yedek formatı `yakit-takip-backup`; eski yedekler içe aktarılabilir.
-- OCR önbelleği `OCR_VERSION 6.0.0` (5,6 MB yeniden indirilmez).
-- Manifest kimliği, `start_url/scope`, ikonlar, kısayollar ve OCR akışı.
-- Güncelleme mevcut kişisel kayıtları ve tercihleri korur; yalnızca kullanıcı
-  “Tüm verileri sıfırla”yı onaylarsa veriler silinir.
-
-## GitHub’a yükleme
-
-Depo: `ozzkkk/OktaNote-v11.4.1` (main). Güncelleme ZIP’indeki dosyaları aynı
-klasör yapısıyla yükleyin ve `sw.js` dosyasını **en son, ayrı commit’te** yayınlayın.
-Adımlar için `KURULUM.txt` dosyasına bakın.
-
-## v11.5 test durumu
-
-- Bu dalda yedek doğrulama, fotoğraf geri yükleme/geri alma ve şifreli yedek sınırları
-  için testler tamamlanmadan sürüm yayınlanmış sayılmaz.
-- Mobil tarayıcıda (Android/Chrome), masaüstü tarayıcıda ve çevrimdışı açılışta
-  manuel regresyon yapılmalıdır.
-- Önceki sürümlerin JSON ve şifreli yedekleriyle geriye dönük uyumluluk doğrulanmalıdır.
-- OCR motoru ve önbelleği değiştirilmedi; mevcut OCR test sonuçları bu değişikliklerin
-  yeniden test edildiği anlamına gelmez.
+Yerel test için `python3 serve.py` çalıştırın; kontroller için `node ci/check.mjs` kullanın. GitHub Pages yayını `main` dalındaki değişikliklerle yapılır. Geliştirme dalları doğrudan canlı yayını değiştirmez. Kurulum ayrıntıları [KURULUM.txt](KURULUM.txt), eski sürüm notları [CHANGELOG.md](CHANGELOG.md) içindedir.

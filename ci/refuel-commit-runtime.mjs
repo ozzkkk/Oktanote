@@ -95,7 +95,7 @@ function createRefuelHarness(options = {}) {
 export function runRefuelCommitChecks() {
   const checks = [];
   const check = (name, passed, detail = '') => checks.push({ name: name + (!passed && detail ? ' — ' + detail : ''), passed: !!passed });
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const productionFunction = extractFunction(html, '    function saveRefuel() {', '    function calculateTrip() {');
 
   const add = createRefuelHarness();
@@ -176,7 +176,7 @@ export function runRefuelCommitChecks() {
     ],
     expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
   };
-  const deleteSource = extractFunction(html, '    function deleteRefuelRecord(id) {', '    function openEditRefuelModal(id) {');
+  const deleteSource = extractFunction(readFileSync(new URL('../app-refuel.js', import.meta.url), 'utf8'), '    function deleteRefuelRecord(id) {', '    function openEditRefuelModal(id) {');
   const deletion = createRefuelHarness({ state: deleteState });
   runInNewContext(deleteSource, deletion.context, { timeout: 3000 });
   deletion.context.deleteRefuelRecord('r1');

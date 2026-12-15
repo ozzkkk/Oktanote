@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — İletişim formu, kurallar ve şartlar
+/* Oktanote v12.9.39 — İletişim formu, kurallar ve şartlar
  * Bağımsız modül: window.YakitContact
  *
  * Tasarım (sunucusuz):
@@ -85,11 +85,7 @@
     return title + '\n' + ver + '\n\n' + rows.map(function (r, i) { return (i + 1) + '. ' + r[0] + '\n' + r[1]; }).join('\n\n') + '\n';
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
 
   // ------------------------------------------------------------------
   // Doğrulama

@@ -79,7 +79,7 @@ function createVehicleHarness(options = {}) {
 export function runVehicleCommitChecks() {
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../app-vehicles.js', import.meta.url), 'utf8') + '\n    function downloadCSVReport() {';
 
   const addSource = extractFunction(html, '    function addVehicle() {', '    // ===== v7: ARAÇ SİMGESİ =====');
   const add = createVehicleHarness();

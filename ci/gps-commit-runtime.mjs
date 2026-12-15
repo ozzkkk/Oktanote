@@ -22,6 +22,8 @@ function createGpsHarness(options = {}) {
     toast(message) { events.toasts.push(message); },
     console: { error() {}, warn() {} }
   };
+  runInNewContext(readFileSync(new URL('../oktanote-date.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
+  context.localKey = value => context.window.OktanoteDate.toDateKey(value);
   runInNewContext(readFileSync(new URL('../data-safety.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   runInNewContext(readFileSync(new URL('../state-commit.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   raw = JSON.stringify(context.state);

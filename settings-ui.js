@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — Ayarlar ekranı (gruplu ayar listesi)
+/* Oktanote v12.9.39 — Ayarlar ekranı (gruplu ayar listesi)
  * window.YakitSettingsUI
  */
 (function () {
@@ -7,11 +7,7 @@
   var S = window.YakitSettings;
   var pendingBackup = null;   // okunmuş ama henüz uygulanmamış yedek
 
-  function esc(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(v) { return window.OktanoteEscape(v); }
   function toast(msg) { if (window.showToast) window.showToast(msg); }
   function saveSetting(key, value, successMessage, refresh) {
     if (!S.set(key, value)) { toast('Ayar kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.'); return false; }
@@ -116,11 +112,11 @@
 
     html += group('Genel tercihler', [
       row({ icon: 'sliders', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Dil',
-            desc: 'Arayüz dili / Interface language', badge: s.language === 'en' ? 'English' : 'Türkçe', action: 'language', arrow: true }),
+            desc: 'Arayüz dili / Interface language', badge: s.language === 'en' ? 'English (beta)' : 'Türkçe', action: 'language', arrow: true }),
       row({ icon: 'circle-info', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Tema',
             desc: 'Açık, koyu veya sistem', badge: window.YakitTheme ? YakitTheme.label() : 'Sistem', action: 'theme', arrow: true }),
       row({ icon: 'calendar-days', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Bildirimler',
-            desc: 'Bakım, bütçe ve yedek hatırlatmaları', toggle: true, value: !!s.notifications, action: 'toggle-notifications' }),
+            desc: 'Uygulama açıkken bakım, bütçe ve yedek hatırlatmaları', toggle: true, value: !!s.notifications, action: 'toggle-notifications' }),
       row({ icon: 'ruler-combined', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'Mesafe birimi',
             desc: 'Kilometre veya mil', badge: S.distanceLabel(), action: 'units', arrow: true }),
       row({ icon: 'fill-drip', iconBg: '#e0f2fe', iconFg: '#0284c7', title: 'Hacim birimi',
@@ -324,7 +320,7 @@
       return '<button type="button" data-val="' + esc(o.value) + '" class="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition">' +
         '<span class="flex-1 min-w-0"><span class="block text-[13px] font-semibold text-slate-800">' + esc(o.label) + '</span>' +
         (o.desc ? '<span class="block text-[11px] text-slate-400 mt-0.5">' + esc(o.desc) + '</span>' : '') + '</span>' +
-        (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-regular fa-circle text-slate-200"></i>') +
+        (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-solid fa-circle text-slate-200"></i>') +
         '</button>';
     }).join('');
     back.classList.remove('hidden');
@@ -345,7 +341,7 @@
     return '<button type="button" data-city=\'' + esc(JSON.stringify({ id: c.id || '', name: c.name, lat: c.lat, lon: c.lon })) + '\' class="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition">' +
       '<span class="flex-1 min-w-0"><span class="block text-[13px] font-semibold text-slate-800">' + esc(c.name) + '</span>' +
       '<span class="block text-[11px] text-slate-400 mt-0.5">' + esc(c.desc || (c.id ? 'İl merkezi · plaka ' + c.id : Number(c.lat).toFixed(3) + ', ' + Number(c.lon).toFixed(3))) + '</span></span>' +
-      (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-regular fa-circle text-slate-200"></i>') +
+      (active ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : '<i class="fa-solid fa-circle text-slate-200"></i>') +
       '</button>';
   }
 
@@ -450,10 +446,11 @@
       case 'language':
         openPicker('Dil', [
           { value: 'tr', label: 'Türkçe', desc: 'Arayüz dili' },
-          { value: 'en', label: 'English', desc: 'Interface language' }
+          { value: 'en', label: 'English (beta)', desc: 'Bazı ekranlar Türkçe kalabilir. / Some screens may remain in Turkish.' }
         ], s.language, function (v) {
           if (window.YakitI18n && window.YakitI18n.setLang) window.YakitI18n.setLang(v);
-          else { S.set('language', v); toast(v === 'en' ? 'Language updated' : 'Dil güncellendi'); }
+          else if (!S.set('language', v)) { toast('Dil ayarı kaydedilemedi; depolama alanını kontrol edin'); }
+          else { toast(v === 'en' ? 'Language updated' : 'Dil güncellendi'); }
         });
         break;
       case 'weather-city':

@@ -33,7 +33,7 @@ function extractMethod(source, signature) {
 }
 
 export async function runPhotoRestoreRuntimeChecks() {
-  const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../app-refuel.js', import.meta.url), 'utf8');
   const rows = new Map();
   const revoked = [];
   const created = [];
@@ -159,7 +159,7 @@ export async function runPhotoRestoreRuntimeChecks() {
     created.length === 1 && created[0].blob.type === 'image/jpeg' && created[0].blob.size === original.size);
 
   await api.openRefuelPhoto(0);
-  check('restored photo thumbnail click opens the full-screen viewer', 
+  check('restored photo thumbnail click opens the full-screen viewer',
     context.viewerImage.src === url && !context.viewer.classes.has('hidden') &&
     context.viewer.attributes['aria-hidden'] === 'false');
   check('photo viewer is moved above app modal stacking contexts',

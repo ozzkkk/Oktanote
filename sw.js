@@ -1,11 +1,11 @@
-/* Oktanote v11.4.1 — Service Worker
+/* Oktanote v12.9.39 — Service Worker
  * App shell: sürümlü, kurulumda önceden önbelleğe alınır.
  * Gezinme: network-first, çevrimdışıyken önbellekteki index.html.
  * Aynı origin statik dosyalar: cache-first.
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.39-account-scoped-sync';
+const CACHE_VERSION = '12.9.39-integration1';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -29,6 +29,13 @@ const APP_SHELL = [
   './leaflet.js',
   './pwa.js',
   './ocr.js',
+  './app-refuel.js',
+  './app-vehicles.js',
+  './app-render.js',
+  './app.js',
+  './app-actions.js',
+  './oktanote-date.js',
+  './oktanote-escape.js',
   './guards.js',
   './maintenance.js',
   './weather.js',
@@ -48,8 +55,9 @@ const APP_SHELL = [
   './csv-import.js',
   './stations.js',
   './gps.js',
-  './secure-backup.js',
   './auth.js',
+  './supabase-js-2.117.2.js',
+  './sync-plan.js',
   './sync.js',
   './LICENSES.txt',
   './settings.js',
@@ -69,6 +77,37 @@ const APP_SHELL = [
   './screenshot-phone.png',
   './screenshot-desktop.png'
 ];
+
+// Görseller eksik olsa da temel uygulama kurulabilir. Kod, stil ve manifest
+// başarısızsa güncellemeyi durdur: eksik sürüm eski çalışan sürümü ezmesin.
+const OPTIONAL_SHELL = new Set([
+  './favicon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
+  './apple-touch-icon.png', './screenshot-phone.png', './screenshot-desktop.png'
+]);
+const SHELL_FETCH_TIMEOUT_MS = 15000;
+const SHARE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+async function cacheShellAsset(cache, path) {
+  const url = new URL(path, self.registration.scope).href;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SHELL_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(new Request(url, { cache: 'reload', signal: controller.signal }));
+    if (!response || !response.ok) throw new Error('App shell dosyası indirilemedi: ' + path);
+    await cache.put(url, response);
+  } finally { clearTimeout(timer); }
+}
+
+// Süre dolmuş veya tarihi bilinmeyen geçici paylaşımı uygulama bir sonraki
+// açıldığında sil. Tarayıcı kapalıyken çalışan bir zamanlayıcı vaat edilmez.
+async function pruneSharedReceipt() {
+  const cache = await caches.open(SHARE_CACHE);
+  const response = await cache.match(SHARE_KEY);
+  if (!response) return;
+  const sharedAt = Number(response.headers.get('X-Shared-At'));
+  const age = Date.now() - sharedAt;
+  if (!sharedAt || age < 0 || age > SHARE_MAX_AGE_MS) await cache.delete(SHARE_KEY);
+}
 
 // OCR varlıkları büyük (~5,6 MB); kurulumda değil, kullanıcı istediğinde önbelleğe alınır.
 // NOT: './ocr.js' burada YOK — küçük bir dosya ve APP_SHELL'de sürümlü olarak
@@ -98,14 +137,15 @@ async function precacheOcr() {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    // Yeni shell kurulurken tarayıcının HTTP önbelleğindeki eski JS/CSS/HTML
-    // yanıtlarını kullanma. Her dosyayı ağdan yeniden doğrulayarak indir.
-    await Promise.all(APP_SHELL.map(async (path) => {
-      const url = new URL(path, self.registration.scope).href;
-      const response = await fetch(new Request(url, { cache: 'reload' }));
-      if (!response || !response.ok) throw new Error('App shell dosyası indirilemedi: ' + path);
-      await cache.put(url, response);
-    }));
+    // Her dosyayı ağdan yeniden doğrula; yalnızca opsiyonel varlıklar
+    // başarısız olduğunda temel sürüm kurulumuna devam edilebilir.
+    const results = await Promise.allSettled(APP_SHELL.map((path) => cacheShellAsset(cache, path)));
+    const criticalFailures = results.flatMap((result, i) =>
+      result.status === 'rejected' && !OPTIONAL_SHELL.has(APP_SHELL[i]) ? [APP_SHELL[i]] : []);
+    if (criticalFailures.length) throw new Error('Temel dosyalar indirilemedi: ' + criticalFailures.join(', '));
+    const optionalFailures = results.flatMap((result, i) =>
+      result.status === 'rejected' && OPTIONAL_SHELL.has(APP_SHELL[i]) ? [APP_SHELL[i]] : []);
+    if (optionalFailures.length) console.warn('İsteğe bağlı dosyalar indirilemedi; istenince yeniden denenecek:', optionalFailures.join(', '));
   })());
 });
 
@@ -114,9 +154,10 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(
       keys
-        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE && key !== RUNTIME_CACHE && !key.startsWith('yakit-takip-ocr-'))
+        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE && key !== RUNTIME_CACHE && key !== SHARE_CACHE && !key.startsWith('yakit-takip-ocr-'))
         .map((key) => caches.delete(key))
     );
+    try { await pruneSharedReceipt(); } catch (e) { console.warn('Paylaşım temizliği başarısız:', e); }
     await self.clients.claim();
   })());
 });
@@ -217,6 +258,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isNavigationRequest(request)) {
     if (url.origin !== self.location.origin) return;
+    event.waitUntil(pruneSharedReceipt().catch(() => {}));
     event.respondWith(handleNavigation(request));
     return;
   }
@@ -257,4 +299,16 @@ self.addEventListener('message', (event) => {
       if (port) port.postMessage({ ready: n === OCR_ASSETS.length, cached: n, count: n, total: OCR_ASSETS.length });
     })());
   }
+});
+
+// Bildirime dokunulduğunda uygulamayı aç veya mevcut penceresine dön.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => client.url.startsWith(scope));
+    if (existing) return existing.focus();
+    return self.clients.openWindow(scope);
+  })());
 });

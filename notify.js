@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — yerel bildirimler (push sunucusu yok) */
+/* Oktanote v12.9.39 — yerel bildirimler (push sunucusu yok) */
 (function () {
   'use strict';
   var LOG_KEY = 'oktanoteNotifyLog';
@@ -17,33 +17,38 @@
     try { localStorage.setItem(LOG_KEY, JSON.stringify(l)); return true; }
     catch (e) { return false; }
   }
-  function dateKey(value) {
-    var d;
-    if (value instanceof Date) d = value;
-    else if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
-      var p = value.split('-').map(Number);
-      d = new Date(p[0], p[1] - 1, p[2], 12, 0, 0, 0);
-    } else d = new Date(value == null ? Date.now() : value);
-    if (!d || isNaN(d.getTime())) return '';
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  function today() { return dateKey(new Date()); }
-  function once(key, title, body) {
+  function dateKey(value) { return window.OktanoteDate.toDateKey(value); }
+  function today() { return window.OktanoteDate.todayKey(); }
+  var pending = {};
+  async function once(key, title, body) {
     var day = today();
     var l = log();
-    if (l[key] === day || sessionLog[key] === day) return false;
-    // Bildirim gerçekten oluşturulmadan "gönderildi" kaydı yazma.
-    if (!notify(title, body, key)) return false;
-    l[key] = day;
-    sessionLog[key] = day;
-    saveLog(l);
-    return true;
-  }
-  function notify(title, body, tag) {
-    if (!enabled()) return false;
-    if (!supported() || Notification.permission !== 'granted') return false;
+    if (l[key] === day || sessionLog[key] === day || pending[key]) return false;
+    pending[key] = true;
     try {
-      var n = new Notification(title, { body: body || '', tag: tag || title, icon: './icon-192.png' });
+      if (!await notify(title, body, key)) return false;
+      // Yeniden oku: aynı anda tamamlanan farklı bildirimlerin kayıtları kaybolmasın.
+      l = log();
+      l[key] = day;
+      sessionLog[key] = day;
+      saveLog(l);
+      return true;
+    } finally { delete pending[key]; }
+  }
+  async function notify(title, body, tag) {
+    if (!enabled() || !supported() || Notification.permission !== 'granted') return false;
+    var options = { body: body || '', tag: tag || title, icon: './icon-192.png' };
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        var registration = await navigator.serviceWorker.getRegistration();
+        if (registration && registration.active && registration.showNotification) {
+          await registration.showNotification(title, options);
+          return true;
+        }
+      }
+    } catch (e) { /* SW kullanılamıyorsa pencere bildirimini dene. */ }
+    try {
+      var n = new Notification(title, options);
       setTimeout(function () { try { n.close(); } catch (e) {} }, 8000);
       return true;
     } catch (e) { return false; }
@@ -69,15 +74,7 @@
     if (window.YakitSettingsUI) YakitSettingsUI.render();
     return enabled();
   }
-  function daysBetween(a, b) {
-    var ka = dateKey(a), kb = dateKey(b);
-    if (!ka || !kb) return NaN;
-    function atLocalNoon(k) {
-      var p = k.split('-').map(Number);
-      return new Date(p[0], p[1] - 1, p[2], 12, 0, 0, 0).getTime();
-    }
-    return Math.round((atLocalNoon(kb) - atLocalNoon(ka)) / 86400000);
-  }
+  function daysBetween(a, b) { return window.OktanoteDate.daysBetween(a, b); }
   function checkAll() {
     if (!enabled() || !window.YakitApp) return;
     var st = YakitApp.getState(); if (!st) return;

@@ -172,6 +172,7 @@ function createSyncHarness() {
     Set, Map, Object, Array, String, Number, Boolean, Math, Date, JSON, Promise, Error,
     console: { warn() {}, error() {}, log() {} }
   };
+  runInNewContext(readFileSync(new URL('../sync-plan.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   runInNewContext(readFileSync(new URL('../sync.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   return {
     context, events,

@@ -1,21 +1,17 @@
-/* Oktanote v11.4 — aylık yakıt bütçesi + tekrarlayan giderler */
+/* Oktanote v12.9.39 — aylık yakıt bütçesi + tekrarlayan giderler */
 (function () {
   'use strict';
   function app() { return window.YakitApp; }
   function st() { return app() && app().getState ? app().getState() : null; }
-  function repaint() { if (window.renderAll) window.renderAll(); renderHome(); }
+  function repaint() { if (window.renderAll) window.renderAll(); else renderHome(); }
   function S() { return window.YakitSettings; }
   function money(n) { return S() ? S().money(n) : String(n); }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function fmtLocal(d) { return window.OktanoteDate.toDateKey(d); }
+  function today() { return window.OktanoteDate.todayKey(); }
   function monthKey(d) { return String(d || today()).slice(0, 7); }
   function active() { var s = st(); return s ? (s.vehicles.find(function (v) { return v.id === s.activeVehicleId; }) || s.vehicles[0]) : null; }
-  function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
-  function addMonths(key, m) {
-    var p = String(key).split('-').map(Number); var d = new Date(p[0], p[1] - 1, p[2] || 1);
-    var day = d.getDate(); d.setMonth(d.getMonth() + Number(m || 1));
-    if (d.getDate() < day) d.setDate(0);
-    return d.toISOString().slice(0, 10);
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
+  function addMonths(key, months) { return window.OktanoteDate.addMonths(key, months); }
   function status(vehicleId) {
     var s = st(); if (!s) return null;
     var id = vehicleId || s.activeVehicleId;

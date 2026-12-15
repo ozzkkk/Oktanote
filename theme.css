@@ -60,3 +60,33 @@ html[data-theme="dark"] .leaflet-popup-content-wrapper,
 html[data-theme="dark"] .leaflet-popup-tip { background: #1e293b; color: #e2e8f0; }
 html[data-theme="dark"] svg text { fill: #cbd5e1; }
 html[data-theme="dark"] .oktanote-progress { background-color: #334155 !important; }
+
+/* ===== v12.9 — madde 3.6: grafik renkleri ve yeni katman kapsama ===== */
+:root {
+  --chart-grid: #e2e8f0;
+  --chart-mut: #94a3b8;
+  --chart-bar: #0f172a;
+}
+html[data-theme="dark"] {
+  --chart-grid: #334155;
+  --chart-mut: #94a3b8;
+  --chart-bar: #e2e8f0;
+}
+.chart-grid { stroke: var(--chart-grid); }
+.chart-mut { stroke: var(--chart-mut); }
+.chart-label, html[data-theme="dark"] svg text.chart-label { fill: var(--chart-mut); }
+.chart-bar { fill: var(--chart-bar); }
+
+/* v12 yeni katmanları: alt gezinme aktif pilli, yarı saydam zeminler, kenarlık */
+html[data-theme="dark"] .bg-slate-200\/90,
+html[data-theme="dark"] .bg-amber-50\/50,
+html[data-theme="dark"] .bg-blue-50\/40 { background-color: #1e293b !important; }
+html[data-theme="dark"] .border-slate-200\/60 { border-color: #334155 !important; }
+
+/* Masaüstü çerçevenin koyu tema karşılığı (index.html inline stil) */
+@media (min-width: 640px) {
+  html[data-theme="dark"] .app-shell {
+    border-color: #334155 !important;
+    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5) !important;
+  }
+}

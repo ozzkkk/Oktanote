@@ -1,4 +1,4 @@
-/* Oktanote v11.4 — GPS ile gezi takibi (ekran açıkken) */
+/* Oktanote v12.9.39 — GPS ile gezi takibi (ekran açıkken) */
 (function () {
   'use strict';
   var watchId = null, points = [], distance = 0, startedAt = null, timer = null;
@@ -23,6 +23,9 @@
       endOdo: start + canonicalDistanceKm
     };
   }
+  // Yerel takvim tarihi (UTC kayması yok): YYYY-MM-DD.
+  // startTime/endTime zaten yerel (toTimeString); tarih de yerel olmalı.
+  function localKey(d) { return window.OktanoteDate.toDateKey(d); }
   function supported() { return 'geolocation' in navigator; }
   function renderPanel() {
     var host = document.getElementById('gps-panel'); if (!host) return;
@@ -77,9 +80,9 @@
       title: 'GPS gezisi',
       start: start ? ('GPS ' + start.lat.toFixed(4) + ',' + start.lon.toFixed(4)) : 'GPS başlangıç',
       end: end ? ('GPS ' + end.lat.toFixed(4) + ',' + end.lon.toFixed(4)) : 'GPS bitiş',
-      startDate: now.toISOString().slice(0, 10),
+      startDate: localKey(startedAt ? new Date(startedAt) : now),
       startTime: startedAt ? new Date(startedAt).toTimeString().slice(0, 5) : now.toTimeString().slice(0, 5),
-      endDate: now.toISOString().slice(0, 10),
+      endDate: localKey(now),
       endTime: now.toTimeString().slice(0, 5),
       category: 'Diğer',
       note: 'GPS ile ölçüldü · ' + points.length + ' nokta'

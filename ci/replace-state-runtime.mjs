@@ -47,9 +47,9 @@ function createReplaceHarness(options = {}) {
   runInNewContext(readFileSync(new URL('../data-safety.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   runInNewContext(readFileSync(new URL('../state-commit.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   const normalizeSource = extractBetween(
-    readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
+    readFileSync(new URL('../app.js', import.meta.url), 'utf8'),
     '    function normalizeStateData(parsed) {',
-    '    function loadState() {'
+    '    function markDataRecoveryRequired(reason) {'
   );
   runInNewContext(normalizeSource, context, { timeout: 3000 });
 
@@ -103,7 +103,7 @@ function createReplaceHarness(options = {}) {
   context.setWriteFailure = value => { failWrite = value; };
   context.setMismatchOnce = value => { mismatchOnce = value; wroteSinceMismatch = false; };
 
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const replaceProperty = extractBetween(html, '        replaceState: (next) => {', '        getAllPhotos: async () => {')
     .replace(/,\s*$/, '');
   const api = runInNewContext('({' + replaceProperty + '})', context, { timeout: 3000 });

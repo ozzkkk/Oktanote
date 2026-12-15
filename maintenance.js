@@ -1,4 +1,4 @@
-/* Oktanote v11.3 — Bakım hatırlatıcıları
+/* Oktanote v12.9.39 — Bakım hatırlatıcıları
  * Bağımsız modül: window.YakitMaintenance
  * Veri: state.reminders (localStorage, ana state ile birlikte).
  * İnternet/push yoktur; uygulama içi uyarı. Tarih veya km — hangisi önce gelirse.
@@ -21,40 +21,16 @@
   function state() { return app() && app().getState ? app().getState() : null; }
   function repaint() {
     if (typeof window.renderAll === 'function') window.renderAll();
-    renderHome();
-    renderView();
+    else { renderHome(); renderView(); }
   }
   function toast(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
   function S() { return window.YakitSettings; }
   function fmtKm(km, dec) { return S() ? S().distance(km, dec) : Math.round(km) + ' km'; }
   function fmtDate(key) { return S() ? S().formatDate(key) : key; }
-  function todayKey() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  function parseKey(key) {
-    var p = String(key || '').split('-').map(Number);
-    if (!p[0] || !p[1] || !p[2]) return null;
-    return new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
-  }
-  function daysBetween(aKey, bKey) {
-    var a = parseKey(aKey), b = parseKey(bKey);
-    if (!a || !b) return NaN;
-    return Math.round((b - a) / 86400000);
-  }
-  function addMonths(key, months) {
-    var d = parseKey(key);
-    if (!d) return '';
-    var day = d.getDate();
-    d.setMonth(d.getMonth() + Number(months || 0));
-    if (d.getDate() < day) d.setDate(0); // ay sonu taşması
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
+  function todayKey() { return window.OktanoteDate.todayKey(); }
+  function daysBetween(a, b) { return window.OktanoteDate.daysBetween(a, b); }
+  function addMonths(key, months) { return window.OktanoteDate.addMonths(key, months); }
   function num(v) { if (v === '' || v == null) return null; var x = Number(v); return isFinite(x) ? x : null; }
   function activeVehicle() {
     var st = state(); if (!st) return null;

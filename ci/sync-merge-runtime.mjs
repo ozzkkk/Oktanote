@@ -14,7 +14,7 @@ function extractFunction(source, signature) {
 }
 
 export function runSyncMergeChecks() {
-  const source = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../sync-plan.js', import.meta.url), 'utf8');
   const names = ['stable', 'same', 'mergeAppState', 'planMerge'];
   const functions = names.map(name => extractFunction(source, 'function ' + name + '('));
   const context = { Object, Array, Set, JSON, String };

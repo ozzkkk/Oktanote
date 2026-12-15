@@ -24,11 +24,10 @@ The atomic-sync migration adds:
 
 The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and existing RLS policies; execution is granted only to `authenticated`. The browser never receives a service-role key.
 
-## App sync behavior (v12.9.31)
+## App sync behavior (v12.9.39)
 
 - Sync is **off by default**. Opening or signing into an account does not upload local data.
-- The user must open the account panel and explicitly enable cloud sync.
-- Once enabled, sync can run on app startup, before exit, and from the manual **Şimdi senkronize et** action.
+- The user must explicitly enable cloud sync. Sync may run on startup, before in-app exit, or manually; page closing is best-effort and may be interrupted by the browser.
 - Before each sync attempt, Oktanote creates a local safety backup including photos. The backup payload is schema-validated and stored with a SHA-256 checksum; checksum is verified before restoring. Older local backups without checksums remain restorable after schema validation. A safety backup with a photo-read warning blocks sync and restore.
 - Records are reconciled by collection and record ID against a per-user, per-device baseline.
 - If both the device and cloud changed the same record differently, the operation stops before the cloud batch and saves a per-account conflict snapshot on that device. The account panel displays both JSON versions; the user chooses the local or cloud copy for each conflict before retrying. Choices are tied to a fingerprint of the exact compared versions and are discarded if either side changes.
@@ -42,6 +41,7 @@ The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and
 
 - The current version transfers vehicles, refuels, expenses, trips, reminders, recurring entries, budgets and photo files.
 - Conflict resolution supports choosing the device copy or cloud copy per conflicting record. It does not automatically merge individual fields; review both versions before choosing. Never reset local data to bypass a conflict.
+- Photo additions/downloads are synchronized and existing files are SHA-256 checked. Photo tombstones propagate deletions; no sync is guaranteed while the app is closed.
 - A sync batch is atomic for database records and photo tombstones. Binary Storage uploads/downloads and local IndexedDB writes are separate operations; failed uploads may leave unreferenced cloud objects, and failed local photo cleanup is retried on a later sync.
 - The migration does not read, modify or upload any device data. It only adds database functions and triggers.
 
@@ -50,3 +50,7 @@ The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and
 - Never commit the database password, a service-role key or a secret API key.
 - The browser must use only the Supabase publishable key and authenticated user session.
 - Keep the Storage bucket private. Do not make it public to work around permission errors.
+
+## Account deletion function deployment
+
+Before deploying `delete-account`, configure the Edge Function secret `ALLOWED_ORIGINS` as a comma-separated list of exact browser origins (scheme and host, with port if applicable; no path or trailing slash). Include every intended production origin. For the current GitHub Pages deployment, set it to `https://ozzkkk.github.io` (without `/Oktanote/`). Set it using `supabase secrets set ALLOWED_ORIGINS="..."`, then deploy with `supabase functions deploy delete-account`. Missing or unlisted origins are rejected, including preflight requests. Configure the secret **before** deploying or account deletion will be unavailable. CORS is not an authentication boundary: the function still requires and verifies the user's JWT. Existing deployments remain unchanged until redeployed.

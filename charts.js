@@ -1,4 +1,4 @@
-/* Oktanote v11.3 — Çevrimdışı SVG grafikler (kütüphane yok)
+/* Oktanote v12.9.39 — Çevrimdışı SVG grafikler (kütüphane yok)
  * 1) Tüketim eğrisi (tam depo aralıkları)   2) Yakıt fiyatı eğrisi
  * 3) Son 12 ayın maliyet sütunları (yakıt + diğer)
  * Değerler kullanıcının birim ayarlarına göre çizilir; veri dışarı çıkmaz.
@@ -9,11 +9,7 @@
   var W = 320, H = 130, PAD_L = 6, PAD_R = 6, PAD_T = 14, PAD_B = 22;
 
   function S() { return window.YakitSettings || null; }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
   function nf(v, dec) {
     var s = window.YakitSettings;
     if (s && s.num) return s.num(v, dec);
@@ -83,15 +79,15 @@
           '<stop offset="0%" stop-color="' + opts.color + '" stop-opacity="0.22"/>' +
           '<stop offset="100%" stop-color="' + opts.color + '" stop-opacity="0.02"/>' +
         '</linearGradient></defs>' +
-        '<line x1="' + PAD_L + '" y1="' + (PAD_T + innerH) + '" x2="' + (W - PAD_R) + '" y2="' + (PAD_T + innerH) + '" stroke="#e2e8f0" stroke-width="1"/>' +
-        '<line x1="' + PAD_L + '" y1="' + y(avg).toFixed(1) + '" x2="' + (W - PAD_R) + '" y2="' + y(avg).toFixed(1) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 3"/>' +
+        '<line x1="' + PAD_L + '" y1="' + (PAD_T + innerH) + '" x2="' + (W - PAD_R) + '" y2="' + (PAD_T + innerH) + '" class="chart-grid" stroke-width="1"/>' +
+        '<line x1="' + PAD_L + '" y1="' + y(avg).toFixed(1) + '" x2="' + (W - PAD_R) + '" y2="' + y(avg).toFixed(1) + '" class="chart-mut" stroke-width="1" stroke-dasharray="4 3"/>' +
         '<path d="' + area + '" fill="url(#' + id + '-g)"/>' +
         '<path d="' + line + '" fill="none" stroke="' + opts.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
         dots +
-        '<text x="' + PAD_L + '" y="10" font-size="8" fill="#94a3b8">' + esc(opts.fmt(ex.rawMax)) + '</text>' +
-        '<text x="' + (W - PAD_R) + '" y="10" font-size="8" fill="#94a3b8" text-anchor="end">' + esc(opts.fmt(ex.rawMin)) + '</text>' +
-        '<text x="' + PAD_L + '" y="' + (H - 6) + '" font-size="8" fill="#94a3b8">' + esc(shortDate(pts[0].date)) + '</text>' +
-        '<text x="' + (W - PAD_R) + '" y="' + (H - 6) + '" font-size="8" fill="#94a3b8" text-anchor="end">' + esc(shortDate(pts[pts.length - 1].date)) + '</text>' +
+        '<text x="' + PAD_L + '" y="10" font-size="8" class="chart-label">' + esc(opts.fmt(ex.rawMax)) + '</text>' +
+        '<text x="' + (W - PAD_R) + '" y="10" font-size="8" class="chart-label" text-anchor="end">' + esc(opts.fmt(ex.rawMin)) + '</text>' +
+        '<text x="' + PAD_L + '" y="' + (H - 6) + '" font-size="8" class="chart-label">' + esc(shortDate(pts[0].date)) + '</text>' +
+        '<text x="' + (W - PAD_R) + '" y="' + (H - 6) + '" font-size="8" class="chart-label" text-anchor="end">' + esc(shortDate(pts[pts.length - 1].date)) + '</text>' +
       '</svg>' +
       '<div id="' + id + '-read" class="text-[11px] text-slate-500 min-h-[16px]" aria-live="polite">' +
         'Son: <b class="text-slate-700">' + esc(opts.fmt(vals[vals.length - 1])) + '</b> · ' + esc(shortDate(pts[pts.length - 1].date)) +
@@ -115,9 +111,9 @@
       var cx = PAD_L + slot * i + slot / 2;
       var hF = (b.fuel / max) * innerH, hO = (b.other / max) * innerH;
       var yF = PAD_T + innerH - hF, yO = yF - hO;
-      if (hF > 0) rects += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + yF.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.8, hF).toFixed(1) + '" rx="2" fill="#0f172a"><title>' + esc(b.key + ' yakıt: ' + money(b.fuel)) + '</title></rect>';
+      if (hF > 0) rects += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + yF.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.8, hF).toFixed(1) + '" rx="2" class="chart-bar"><title>' + esc(b.key + ' yakıt: ' + money(b.fuel)) + '</title></rect>';
       if (hO > 0) rects += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + yO.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.8, hO).toFixed(1) + '" rx="2" fill="#f59e0b"><title>' + esc(b.key + ' diğer: ' + money(b.other)) + '</title></rect>';
-      labels += '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" font-size="7.5" fill="#94a3b8" text-anchor="middle">' + esc(b.label || monthLabel(b.key)) + '</text>';
+      labels += '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" font-size="7.5" class="chart-label" text-anchor="middle">' + esc(b.label || monthLabel(b.key)) + '</text>';
     });
     var sum = totals.reduce(function (a, b) { return a + b; }, 0);
     var titleB = isEn() ? (opts.titleEn || opts.title) : opts.title;
@@ -128,12 +124,12 @@
       '<div class="flex items-center justify-between text-[11px]">' +
         '<span class="font-semibold text-slate-500">En yüksek ay: ' + esc(money(max)) + '</span>' +
         '<span class="flex items-center gap-2 text-slate-400">' +
-          '<span class="flex items-center gap-1"><span style="width:8px;height:8px;border-radius:2px;background:#0f172a;display:inline-block"></span>Yakıt</span>' +
+          '<span class="flex items-center gap-1"><span style="width:8px;height:8px;border-radius:2px;background:var(--chart-bar);display:inline-block"></span>Yakıt</span>' +
           '<span class="flex items-center gap-1"><span style="width:8px;height:8px;border-radius:2px;background:#f59e0b;display:inline-block"></span>Diğer</span>' +
         '</span>' +
       '</div>' +
       '<svg id="' + opts.id + '" viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="auto" role="img" aria-label="' + esc(aria) + '" style="display:block">' +
-        '<line x1="' + PAD_L + '" y1="' + (PAD_T + innerH) + '" x2="' + (W - PAD_R) + '" y2="' + (PAD_T + innerH) + '" stroke="#e2e8f0" stroke-width="1"/>' +
+        '<line x1="' + PAD_L + '" y1="' + (PAD_T + innerH) + '" x2="' + (W - PAD_R) + '" y2="' + (PAD_T + innerH) + '" class="chart-grid" stroke-width="1"/>' +
         rects + labels +
       '</svg>' +
     '</div>';

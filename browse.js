@@ -1,4 +1,4 @@
-/* Oktanote v11.3 — Liste arama / filtre / sıralama / sayfalama
+/* Oktanote v12.9.39 — Liste arama / filtre / sıralama / sayfalama
  * Dolumlar (timeline) ve Gezi kaydı (trips) görünümlerinde çalışır.
  * Veriyi değiştirmez; yalnızca gösterilecek alt listeyi üretir.
  */
@@ -19,11 +19,7 @@
       .replace(/İ/g, 'i').trim();
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
 
   function inRange(date, from, to) {
     var d = String(date || '');
@@ -187,8 +183,9 @@
   }
 
   var timer = null;
-  function rerender() {
-    if (typeof window.renderAll === 'function') window.renderAll();
+  function rerender(view) {
+    if (typeof window.renderSection === 'function') window.renderSection(view);
+    else if (typeof window.renderAll === 'function') window.renderAll();
   }
 
   function set(view, key, value, debounce) {
@@ -198,19 +195,19 @@
     if (debounce) {
       clearTimeout(timer);
       timer = setTimeout(function () {
-        rerender();
+        rerender(view);
         var input = document.getElementById('browse-q-' + view);
         if (input && document.activeElement !== input) { /* odak korunuyor */ }
       }, 220);
       return;
     }
-    rerender();
+    rerender(view);
   }
 
   function toggle(view) {
     if (!st[view]) return;
     st[view].open = !st[view].open;
-    rerender();
+    rerender(view);
   }
 
   function reset(view) {
@@ -219,13 +216,13 @@
     st[view] = view === 'trips'
       ? { q: '', from: '', to: '', cat: '', sort: 'date-desc', limit: PAGE, open: open }
       : { q: '', from: '', to: '', fuel: '', sort: 'date-desc', limit: PAGE, open: open };
-    rerender();
+    rerender(view);
   }
 
   function more(view) {
     if (!st[view]) return;
     st[view].limit += PAGE;
-    rerender();
+    rerender(view);
   }
 
   // Arama kutusundaki odağı ve imleç konumunu yeniden çizimden sonra koru

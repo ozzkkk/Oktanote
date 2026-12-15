@@ -59,6 +59,8 @@ function createBudgetHarness(options = {}) {
   };
   context.OktanoteUI = context.window.OktanoteUI;
   context.YakitNotify = context.window.YakitNotify;
+  runInNewContext(readFileSync(new URL('../oktanote-date.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
+  runInNewContext(readFileSync(new URL('../oktanote-escape.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   runInNewContext(readFileSync(new URL('../data-safety.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   runInNewContext(readFileSync(new URL('../state-commit.js', import.meta.url), 'utf8'), context, { timeout: 3000 });
   raw = JSON.stringify(context.state);

@@ -21,6 +21,9 @@ function createResetHarness(options = {}) {
       YakitI18n: { setLang(lang, opts) { if (lang === 'tr' && opts.force) events.langResets++; } }
     },
     STORAGE_KEY,
+    resetInProgress: false,
+    document: { getElementById() { return null; } },
+    alert() {},
     DATA_RECOVERY_LOCK_KEY,
     clearDataRecoveryLock() { storage.delete(DATA_RECOVERY_LOCK_KEY); },
     RECENT_STATIONS_KEY: 'recentStations',
@@ -90,8 +93,8 @@ function createResetHarness(options = {}) {
   context.stateCommit = commit;
   context.storageRaw = () => context.localStorage.getItem(STORAGE_KEY);
   context.setWriteFailure = value => { failWrite = value; };
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const start = html.indexOf('    function resetDemoData() {');
+  const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const start = html.indexOf('    async function resetDemoData() {');
   const end = html.indexOf('    function showDataRecoveryNotice() {', start);
   if (start < 0 || end < 0) throw new Error('resetDemoData source not found');
   runInNewContext(html.slice(start, end), context, { timeout: 3000 });
@@ -103,7 +106,7 @@ export async function runResetCommitChecks() {
   const check = (name, passed) => checks.push({ name, passed: !!passed });
 
   const success = createResetHarness();
-  success.context.resetDemoData();
+  await success.context.resetDemoData();
   await new Promise(resolve => setTimeout(resolve, 0));
   check('resetDemoData commits the stable empty vehicle before reporting success',
     success.context.state.vehicles.length === 1 &&
@@ -124,7 +127,7 @@ export async function runResetCommitChecks() {
 
   const failed = createResetHarness({ failWrite: true });
   const before = failed.context.storageRaw();
-  failed.context.resetDemoData();
+  await failed.context.resetDemoData();
   check('failed reset persistence restores all previous records and raw storage',
     failed.context.state.refuels.length === 1 &&
     failed.context.state.vehicles[0].id === 'v1' &&
@@ -137,21 +140,21 @@ export async function runResetCommitChecks() {
     !failed.events.toasts.includes('Tüm kayıtlar silindi; boş araçla başlandı'));
 
   const recovery = createResetHarness({ recoveryRequired: true });
-  recovery.context.resetDemoData();
+  await recovery.context.resetDemoData();
   await new Promise(resolve => setTimeout(resolve, 0));
   check('confirmed full reset can recover from a previous local recovery lock',
     recovery.context.dataRecoveryRequired === false &&
     recovery.context.state.vehicles[0].id === 'v-oktanote-empty-default');
 
   const failedRecovery = createResetHarness({ recoveryRequired: true, failWrite: true });
-  failedRecovery.context.resetDemoData();
+  await failedRecovery.context.resetDemoData();
   check('failed reset while recovery-locked restores the original recovery protection',
     failedRecovery.context.dataRecoveryRequired === true &&
     failedRecovery.context.dataRecoveryReason === 'invalid old data' &&
     failedRecovery.context.state.vehicles[0].id === 'v1');
 
   const partialCleanup = createResetHarness({ failSettingsReset: true });
-  partialCleanup.context.resetDemoData();
+  await partialCleanup.context.resetDemoData();
   await new Promise(resolve => setTimeout(resolve, 0));
   check('full reset reports settings/backup cleanup failure instead of showing an unqualified success',
     partialCleanup.events.idbClears === 1 &&
@@ -160,7 +163,7 @@ export async function runResetCommitChecks() {
 
   const cancelled = createResetHarness({ confirm: false });
   const beforeCancel = cancelled.context.storageRaw();
-  cancelled.context.resetDemoData();
+  await cancelled.context.resetDemoData();
   check('cancelled full reset leaves all state and side effects untouched',
     cancelled.context.storageRaw() === beforeCancel &&
     cancelled.context.state.refuels.length === 1 &&

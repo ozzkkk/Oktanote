@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Oktanote v12.9.39 — yerel test sunucusu
 """Yerel PWA testi için basit sunucu. Kullanım: python3 serve.py [port]"""
 import http.server
 import socketserver
@@ -29,7 +30,7 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 with Server(('0.0.0.0', PORT), Handler) as httpd:
-    print(f'Yakıt Takip v7 → http://localhost:{PORT}')
+    print(f'Oktanote → http://localhost:{PORT}')
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

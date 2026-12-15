@@ -1,7 +1,7 @@
-/* Oktanote v11.4 — ortak modal yardımcıları */
+/* Oktanote v12.9.39 — ortak modal yardımcıları */
 (function () {
   'use strict';
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return window.OktanoteEscape(s); }
   function ensure(id, title) {
     var m = document.getElementById(id);
     if (m) return m;

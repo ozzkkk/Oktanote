@@ -1,9 +1,9 @@
-/* Oktanote v11.4 — CSV içe aktarma (dolum / gider) */
+/* Oktanote v12.9.39 — CSV içe aktarma (dolum / gider) */
 (function () {
   'use strict';
   function st() { return window.YakitApp && YakitApp.getState(); }
   function toast(m) { if (window.OktanoteUI) OktanoteUI.toast(m); else if (window.showToast) window.showToast(m); }
-  function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
+  function esc(s) { return window.OktanoteEscape(s); }
   function num(v) {
     if (v == null || v === '') return NaN;
     var s = String(v).trim().replace(/\s/g, '').replace(/[₺$€]/g, '');
@@ -18,7 +18,7 @@
     var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
     m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/); if (m) return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0');
-    var d = new Date(s); if (!isNaN(d)) return d.toISOString().slice(0, 10);
+    var d = new Date(s); if (!isNaN(d)) return window.OktanoteDate.toDateKey(d);
     return '';
   }
   function detectDelim(line) {
@@ -143,7 +143,7 @@
       var station = cell('station') || '';
       return { ok: true, rec: {
         date: date, time: time, odometer: isFinite(odo) ? odo : 0, liters: liters,
-        pricePerLiter: price, totalCost: total, station: station || 'Belirtilmedi',
+        pricePerLiter: price, totalCost: total, station: station,
         stationLat: isFinite(lat) && lat !== 0 ? lat : null,
         stationLon: isFinite(lon) && lon !== 0 ? lon : null,
         stationAddress: station, stationSource: station ? 'import' : '',

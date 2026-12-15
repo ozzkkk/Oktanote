@@ -1,4 +1,4 @@
-/* Oktanote — Supabase e-posta hesabı (v12.1)
+/* Oktanote v12.9.39 — Supabase e-posta hesabı
  * Yalnızca kimlik doğrulama sağlar; bu modül yerel kayıtları/fotoğrafları
  * okumaz, değiştirmez veya buluta yüklemez. Senkronizasyon ayrı ve isteğe bağlıdır.
  */
@@ -7,7 +7,7 @@
 
   var SUPABASE_URL = 'https://rhlfazkfadenjyvlpika.supabase.co';
   var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_NP8-bKAtVctcOuHlXDN-MA_q-1icwHC';
-  var SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
+  var SDK_URL = './supabase-js-2.117.2.js';
   var STORAGE_KEY = 'oktanote-supabase-auth-v1';
   var MODAL_ID = 'oktanote-auth-modal';
   var clientPromise = null;
@@ -17,7 +17,7 @@
   var busy = false;
 
   function ui() { return window.OktanoteUI; }
-  function esc(value) { return ui() ? ui().esc(value) : String(value || '').replace(/[&<>"']/g, ''); }
+  function esc(value) { return window.OktanoteEscape(value); }
   function status(message, isError) {
     var el = document.getElementById('oktanote-auth-status');
     if (!el) return;
@@ -43,9 +43,10 @@
       script.setAttribute('data-oktanote-supabase-sdk', 'true');
       script.onload = function () {
         if (window.supabase && window.supabase.createClient) resolve(window.supabase);
-        else reject(new Error('Supabase kütüphanesi yüklenemedi.'));
+        else { script.remove(); clientPromise = null; reject(new Error('Supabase kütüphanesi yüklenemedi.')); }
       };
       script.onerror = function () {
+        script.remove();
         clientPromise = null;
         reject(new Error('Supabase bağlantısı kurulamadı. İnternet bağlantınızı kontrol edin.'));
       };
@@ -85,7 +86,7 @@
   function baseNotice() {
     var syncOn = window.YakitSync && window.YakitSync.isEnabled();
     var note = syncOn
-      ? 'Bulut senkronizasyonu açık; yalnızca siz elle başlattığınızda çalışır.'
+      ? 'Bulut senkronizasyonu açık; uygulama açılışında ve çıkışında da çalışır.'
       : 'Kayıtlarınız ve fotoğraflarınız cihazınızda kalır. Bulut senkronizasyonu varsayılan olarak kapalıdır.';
     return '<p class="text-xs leading-relaxed text-slate-500">' + note + '</p>' +
       '<div id="oktanote-auth-status" role="status" aria-live="polite" class="text-xs mt-3"></div>';

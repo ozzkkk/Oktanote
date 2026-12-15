@@ -50,7 +50,7 @@ function createPhotoMigrationHarness(options = {}) {
   });
   context.stateCommit = commit;
   context.stateRaw = () => raw;
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const start = html.indexOf('    async function migratePhotosToIndexedDb() {');
   const end = html.indexOf('    // Hiçbir kaydın referans vermediği fotoğrafları temizle', start);
   if (start < 0 || end < 0) throw new Error('Photo migration production function not found');

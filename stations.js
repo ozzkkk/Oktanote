@@ -1,10 +1,10 @@
-/* Oktanote v11.4 — istasyon fiyat karşılaştırması (kendi dolumlarından) */
+/* Oktanote v12.9.39 — istasyon fiyat karşılaştırması (kendi dolumlarından) */
 (function () {
   'use strict';
   function st() { return window.YakitApp && YakitApp.getState(); }
   function S() { return window.YakitSettings; }
   function money(n) { return S() ? S().money(n) : String(n); }
-  function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
+  function esc(s) { return window.OktanoteEscape(s); }
   function active() { var s = st(); return s ? (s.vehicles.find(function (v) { return v.id === s.activeVehicleId; }) || s.vehicles[0]) : null; }
   function compare(vehicleId) {
     var s = st(); if (!s) return [];
@@ -12,7 +12,7 @@
     var map = {};
     s.refuels.forEach(function (r) {
       if (r.vehicleId !== id) return;
-      var name = String(r.station || '').trim(); if (!name) return;
+      var name = String(r.station || '').trim(); if (!name || name === 'Belirtilmedi') return;
       var price = Number(r.pricePerLiter) || (r.liters > 0 ? r.totalCost / r.liters : 0);
       if (!(price > 0)) return;
       var key = name.toLowerCase();
@@ -30,7 +30,7 @@
     if (!rows.length) return '<div class="text-xs text-slate-400">Karşılaştırma için istasyon adı ve fiyat içeren dolum kaydı gerekli.</div>';
     var best = rows[0];
     return '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500 border-b border-slate-200">' +
-      '<th class="py-1.5 pr-2">İstasyon</th><th class="py-1.5 pr-2">Ort.</th><th class="py-1.5 pr-2">Son</th><th class="py-1.5 pr-2">Min–Max</th><th class="py-1.5">#</th></tr></thead><tbody>' +
+      '<th scope="col" class="py-1.5 pr-2">İstasyon</th><th scope="col" class="py-1.5 pr-2">Ort.</th><th scope="col" class="py-1.5 pr-2">Son</th><th scope="col" class="py-1.5 pr-2">Min–Max</th><th scope="col" class="py-1.5">#</th></tr></thead><tbody>' +
       rows.map(function (g) {
         return '<tr class="border-b border-slate-100 ' + (g === best ? 'bg-emerald-50' : '') + '">' +
           '<td class="py-1.5 pr-2 font-semibold text-slate-800">' + esc(g.name) + (g === best ? ' <span class="text-emerald-600 text-[10px]">en ucuz ort.</span>' : '') + '</td>' +

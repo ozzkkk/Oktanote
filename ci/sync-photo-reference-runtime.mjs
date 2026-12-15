@@ -19,7 +19,7 @@ export async function runSyncPhotoReferenceChecks() {
   const source = readFileSync(new URL('../sync.js', import.meta.url), 'utf8');
   const helper = extractFunction(source, 'function referencedPhotoIdsFromMap(');
   const assertDecodablePhoto = extractFunction(source, 'async function assertDecodablePhoto(');
-  const stateToMap = extractFunction(source, 'function stateToMap(');
+  const stateToMap = extractFunction(readFileSync(new URL('../sync-plan.js', import.meta.url), 'utf8'), 'function stateToMap(');
   const cleanupSyncPhotos = extractFunction(source, 'async function cleanupSyncPhotos(');
   const syncPhotos = extractFunction(source, 'async function syncPhotos(');
   const context = { COLLECTIONS: ['vehicles', 'refuels', 'expenses', 'trips', 'reminders', 'recurring'], Set, Object, Array, String, Error, Date, Promise, Blob, URL, console: { warn() {} }, createImageBitmap: async blob => { const value = await blob.text(); if (value.includes('not-an-image')) throw new Error('decode failed'); return { width: 1, height: 1, close() {} }; }, window: { crypto: webcrypto }, BUCKET: 'oktanote-private' };
