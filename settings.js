@@ -366,8 +366,11 @@
     var missing = Object.create(null);
     var refuels = state && Array.isArray(state.refuels) ? state.refuels : [];
     var expenses = state && Array.isArray(state.expenses) ? state.expenses : [];
-    refuels.concat(expenses).forEach(function (record) {
-      (Array.isArray(record.photos) ? record.photos : []).forEach(function (ref) {
+    var vehicles = state && Array.isArray(state.vehicles) ? state.vehicles : [];
+    refuels.concat(expenses, vehicles).forEach(function (record) {
+      var refs = Array.isArray(record.photos) ? record.photos.slice() : [];
+      if (record.profilePhoto) refs.push(record.profilePhoto);
+      refs.forEach(function (ref) {
         if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
           var id = ref.slice(4);
           // An empty IndexedDB reference is malformed and must never be treated

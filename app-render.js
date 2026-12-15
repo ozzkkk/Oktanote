@@ -22,6 +22,9 @@
                 avatarEl.textContent = vehicle.name.charAt(0).toUpperCase();
             }
         }
+        if (avatarEl && vehicle.profilePhoto && window.OktanoteVehiclePhotos) {
+            const img=document.createElement('img'); img.className='vehicle-profile-image hidden'; img.alt=''; img.dataset.vehicleProfile=vehicle.id; avatarEl.classList.add('vehicle-profile-wrap'); avatarEl.appendChild(img); window.OktanoteVehiclePhotos.hydrate(avatarEl);
+        }
         if (nameEl) nameEl.textContent = vehicle.name;
         if (odoEl) odoEl.textContent = fmtDistance(vehicle.odometer, 0);
         const compactSelector = document.getElementById('compact-vehicle-select');
@@ -260,26 +263,17 @@
     }
     function renderVehiclesSection(vehicle) {
         const vehiclesListEl = document.getElementById('vehicles-list');
-        if (vehiclesListEl) {
-            vehiclesListEl.innerHTML = state.vehicles.map(v => `
-                <div data-vid="${escapeHtml(v.id)}" data-app-action="selectvehicle-1" class="bg-white rounded-2xl p-3.5 shadow-sm border ${v.id === vehicle.id ? 'border-slate-800 ring-1 ring-slate-800' : 'border-slate-100'} flex items-center justify-between cursor-pointer">
-                    <div class="flex items-center gap-3">
-                        ${window.YakitSettings ? window.YakitSettings.vehicleAvatarHtml(v, 'w-9 h-9 text-sm') : `<div class="w-9 h-9 rounded-full bg-slate-800 text-white font-bold flex items-center justify-center text-sm">${escapeHtml(v.name.charAt(0).toUpperCase())}</div>`}
-                        <div>
-                            <div class="font-bold text-slate-800 text-sm">${escapeHtml(v.name)}</div>
-                            <div class="text-[11px] text-slate-500">${fmtDistance(v.odometer, 0)} · ${escapeHtml(v.fuelType)}${v.tankCapacity ? ` · ${fmtVolume(v.tankCapacity, 0)} depo` : ''}</div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" data-vid="${escapeHtml(v.id)}" data-app-action="event-stoppropagation-2" title="Düzenle" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
-                            <i class="fa-solid fa-pen text-xs"></i>
-                        </button>
-                        ${v.id === vehicle.id ? '<i class="fa-solid fa-circle-check text-slate-800"></i>' : ''}
-                    </div>
+        if (!vehiclesListEl) return;
+        vehiclesListEl.innerHTML = state.vehicles.map(v => `
+            <article class="vehicle-record bg-white rounded-2xl p-3.5 shadow-sm border ${v.id === vehicle.id ? 'border-slate-800 ring-1 ring-slate-800' : 'border-slate-100'}">
+                <div class="vehicle-record-main">
+                    <div class="vehicle-profile-wrap">${window.YakitSettings ? window.YakitSettings.vehicleAvatarHtml(v, 'w-10 h-10 text-sm') : ''}${v.profilePhoto ? `<img class="vehicle-profile-image hidden" data-vehicle-profile="${escapeHtml(v.id)}" alt="">` : ''}</div>
+                    <div class="vehicle-record-info"><div class="font-bold text-slate-800 text-sm">${escapeHtml(v.name)}</div><div class="text-[11px] text-slate-500">${escapeHtml(fmtDistance(v.odometer,0))} · ${escapeHtml(v.fuelType || '—')}${v.modelYear ? ` · ${escapeHtml(v.modelYear)}` : ''}</div></div>
+                    <button type="button" data-vid="${escapeHtml(v.id)}" data-app-action="selectvehicle-1" class="vehicle-select-btn">${v.id === vehicle.id ? 'Seçili' : 'Seç'}</button>
                 </div>
-            `).join('');
-        }
-
+                <div class="vehicle-record-actions"><button type="button" data-vid="${escapeHtml(v.id)}" data-app-action="vehicle-detail">Detay</button><button type="button" data-vid="${escapeHtml(v.id)}" data-app-action="event-stoppropagation-2">Düzenle</button><button type="button" data-vid="${escapeHtml(v.id)}" data-app-action="vehicle-delete">Sil</button></div>
+            </article>`).join('');
+        if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.hydrate(vehiclesListEl);
     }
 
     window.addEventListener('beforeprint', () => renderSection('reports', { forPrint: true }));

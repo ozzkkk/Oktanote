@@ -55,6 +55,7 @@
     <script src="./notify.js" defer></script>
     <script src="./budget.js" defer></script>
     <script src="./expense-tools.js" defer></script>
+    <script src="./vehicle-photos.js" defer></script>
     <script src="./csv-import.js" defer></script>
     <script src="./stations.js" defer></script>
     <script src="./gps.js" defer></script>
@@ -377,20 +378,25 @@
 
         <!-- 7. TAŞITLAR GÖRÜNÜMÜ -->
         <section id="view-vehicles" class="hidden space-y-3 pt-1">
-            <h2 class="font-bold text-slate-800 text-base px-1">Taşıtlarım</h2>
+            <h2 class="font-bold text-slate-800 text-base px-1">Araçlar</h2>
             <div id="vehicles-list" class="space-y-2.5"></div>
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+            <button type="button" data-app-action="vehicle-add-open" class="w-full bg-slate-800 text-white py-2.5 rounded-xl text-xs font-semibold">+ Yeni araç ekle</button>
+            <div id="new-vehicle-form" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
                 <div class="text-xs font-bold text-slate-700">Yeni Araç Ekle</div>
                 <div class="flex items-center gap-2.5">
                     <button type="button" id="new-vehicle-icon-btn" data-app-action="picknewvehicleicon-1" title="Simge seç" class="shrink-0 rounded-full ring-2 ring-transparent hover:ring-slate-200 transition"></button>
-                    <input type="text" id="new-vehicle-name" placeholder="Marka / Model (Örn: Clio)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="new-vehicle-name" aria-label="Araç adı (isteğe bağlı)" placeholder="Araç adı (isteğe bağlı)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 </div>
                 <button type="button" data-app-action="picknewvehicleicon-1" class="text-[10px] font-semibold text-blue-600 hover:underline">Simge ve renk seç</button>
+                <label class="vehicle-field">Marka <input type="text" id="new-vehicle-brand" maxlength="100" placeholder="Örn. Toyota"></label>
+                <label class="vehicle-field">Model <input type="text" id="new-vehicle-model" maxlength="100" placeholder="Örn. Corolla"></label>
+                <label class="vehicle-field">Model yılı <input type="number" id="new-vehicle-year" min="1886" max="2100" placeholder="Örn. 2020"></label>
+                <div class="vehicle-photo-editor"><img id="new-vehicle-photo-preview" class="hidden" alt="Araç profil fotoğrafı"><label for="new-vehicle-photo">Profil fotoğrafı ekle</label><input id="new-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif"><button type="button" id="new-vehicle-photo-remove">Fotoğrafı kaldır</button></div>
                 <!-- v10.8: 16px giriş yazısıyla dar sütunlarda ipucu metni kırpılıyordu;
                      sayaç + depo iki sütuna, yakıt türü kendi satırına alındı. -->
                 <div class="grid grid-cols-2 gap-2">
-                    <input type="number" id="new-vehicle-odo" placeholder="Güncel Km" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-                    <input type="number" id="new-vehicle-tank" placeholder="Tank (L)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                    <input type="number" id="new-vehicle-odo" aria-label="Güncel sayaç" placeholder="Güncel Km" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                    <input type="number" id="new-vehicle-tank" aria-label="Yakıt tankı kapasitesi" placeholder="Tank (L)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 </div>
                 <div>
                     <select id="new-vehicle-fuel" aria-label="Yakıt türü" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
@@ -400,7 +406,7 @@
                         <option value="Elektrik">Elektrik</option>
                     </select>
                 </div>
-                <button data-app-action="addvehicle-1" class="w-full bg-slate-800 text-white py-2 rounded-xl text-xs font-semibold">Aracı Kaydet</button>
+                <button id="new-vehicle-save" data-app-action="addvehicle-1" class="w-full bg-slate-800 text-white py-2 rounded-xl text-xs font-semibold">Aracı Kaydet</button><button type="button" data-app-action="vehicle-add-cancel" class="w-full text-xs text-slate-500 py-2">Vazgeç</button>
             </div>
         </section>
 
@@ -413,7 +419,7 @@
         </section>
 
         <section id="view-drawer-submenu" class="hidden space-y-3 pt-1"><div id="drawer-submenu-title" class="px-1 font-bold text-slate-800 text-base">Menü</div><div id="drawer-submenu-body" class="space-y-2"></div></section>
-        <section id="view-expenses" class="hidden space-y-3 pt-1"><div class="flex items-center justify-between px-1"><div><h2 class="font-bold text-slate-800 text-base">Maliyetler</h2><p class="text-[11px] text-slate-400">Yakıt dışındaki araç giderleri</p></div><button type="button" data-app-action="openexpensemodal-1" class="rounded-xl bg-slate-800 text-white px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Maliyet ekle</button></div><div id="expense-due-list"></div><div id="expenses-list-body" class="space-y-2"></div></section>
+        <section id="view-expenses" class="hidden space-y-3 pt-1"><div class="flex items-center justify-between px-1"><div><h2 class="font-bold text-slate-800 text-base">Maliyetler</h2><p class="text-[11px] text-slate-400">Yakıt dışındaki araç giderleri</p></div><button type="button" data-app-action="openexpensemodal-1" class="rounded-xl bg-slate-800 text-white px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Maliyet ekle</button></div><div id="expense-due-list"></div><div id="expense-legacy-recurring"></div><div id="expenses-list-body" class="space-y-2"></div></section>
         <section id="view-settings" class="hidden space-y-3 pt-1">
             <div class="px-1">
                 <h2 class="font-bold text-slate-800 text-base">Ayarlar</h2>
@@ -1115,18 +1121,22 @@
         <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
             <button data-app-action="document-getelementbyid-4" class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             <span class="font-bold text-slate-800 text-sm">Araç Bilgilerini Düzenle</span>
-            <button data-app-action="savevehicleedit-1" class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center"><i class="fa-solid fa-check"></i></button>
+            <button id="edit-vehicle-save" aria-label="Araç bilgilerini kaydet" data-app-action="savevehicleedit-1" class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center"><i class="fa-solid fa-check"></i></button>
         </div>
-        <div class="p-4 space-y-3">
+        <div class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 pb-8">
             <input type="hidden" id="edit-vehicle-id">
             <div class="flex flex-col items-center gap-1.5 py-1">
                 <button type="button" id="edit-vehicle-icon-btn" data-app-action="pickeditvehicleicon-1" title="Simge seç" class="rounded-full ring-2 ring-transparent hover:ring-slate-200 transition"></button>
                 <button type="button" data-app-action="pickeditvehicleicon-1" class="text-[10px] font-semibold text-blue-600 hover:underline">Simge ve renk değiştir</button>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1">Araç Marka / Model</label>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Araç adı</label>
                 <input type="text" id="edit-vehicle-name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
             </div>
+            <label class="vehicle-field">Marka <input type="text" id="edit-vehicle-brand" maxlength="100"></label>
+            <label class="vehicle-field">Model <input type="text" id="edit-vehicle-model" maxlength="100"></label>
+            <label class="vehicle-field">Model yılı <input type="number" id="edit-vehicle-year" min="1886" max="2100"></label>
+            <div class="vehicle-photo-editor"><img id="edit-vehicle-photo-preview" class="hidden" alt="Araç profil fotoğrafı"><label for="edit-vehicle-photo">Profil fotoğrafı ekle / değiştir</label><input id="edit-vehicle-photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif"><button type="button" id="edit-vehicle-photo-remove">Fotoğrafı kaldır</button></div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label id="label-edit-vehicle-odo" class="block text-xs font-medium text-slate-500 mb-1">Güncel Kilometre</label>

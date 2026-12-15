@@ -364,6 +364,8 @@ ok('drawer account information is above app exit', drawerMarkup.indexOf('id="dra
 ok('standalone map cannot change a refuel selection', indexAndApp.includes('if (stationBrowseOnly) { closeStationPicker(); return; }'));
 ok('obsolete Data drawer menu is removed', !/<span>Veri<\/span>/.test(indexHtml));
 ok('drawer categories navigate to dedicated submenu screens', /openDrawerSubmenu\('settings'\)/.test(indexHtml) && /openDrawerSubmenu\('records'\)/.test(indexHtml) && /openDrawerSubmenu\('analysis'\)/.test(indexHtml));
+
+ok('vehicles drawer opens vehicle list directly', readFileSync(join(root, 'app-actions.js'), 'utf8').includes("'opendrawersubmenu-3': function (event) { switchView('vehicles'); }"));
 ok('submenu title is reflected in the compact header', indexHtml.includes("viewName === 'drawer-submenu' && submenuTitle") && indexHtml.includes('id="drawer-submenu-title"'));
 const tripViewMarkup = indexMarkup.split('<section id="view-trips"')[1].split('</section>')[0];
 ok('trip screen offers both manual and GPS creation actions', tripViewMarkup.includes('data-app-action="toggleactionsheet-6"') && tripViewMarkup.includes('data-app-action="toggleactionsheet-7"'));

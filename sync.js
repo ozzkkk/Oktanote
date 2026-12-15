@@ -168,9 +168,11 @@
   function referencedPhotoIdsFromMap(map) {
     var ids = new Set();
     Object.keys(map || {}).forEach(function (key) {
-      if (key.indexOf('refuels/') !== 0 && key.indexOf('expenses/') !== 0) return;
+      if (key.indexOf('refuels/') !== 0 && key.indexOf('expenses/') !== 0 && key.indexOf('vehicles/') !== 0) return;
       var record = map[key];
-      (Array.isArray(record && record.photos) ? record.photos : []).forEach(function (ref) {
+      var refs = Array.isArray(record && record.photos) ? record.photos.slice() : [];
+      if (record && record.profilePhoto) refs.push(record.profilePhoto);
+      refs.forEach(function (ref) {
         if (typeof ref !== 'string' || ref.indexOf('idb:') !== 0) return;
         var id = ref.slice(4);
         if (!id || id.length > 200 || /[\\/]/.test(id) || id === '.' || id === '..') {
