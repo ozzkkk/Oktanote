@@ -856,6 +856,7 @@
             appShell.dataset.compactView = String(viewName !== 'home');
             appShell.dataset.currentView = viewName;
             if (previousView !== viewName) {
+                if (previousView === 'map' && window.OktanoteMapStations) window.OktanoteMapStations.close();
                 if (previousView === 'vehicles' && typeof resetNewVehicleForm === 'function') resetNewVehicleForm();
                 const main = appShell.querySelector('main');
                 if (main) main.scrollTop = 0;
