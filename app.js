@@ -1766,7 +1766,7 @@
     function showSelectedStationOnMap() {
         if (!stationMap) return;
         if (stationSelectedMarker) { stationMap.removeLayer(stationSelectedMarker); stationSelectedMarker = null; }
-        if (selectedStationMeta && isFiniteCoord(selectedStationMeta.lat, selectedStationMeta.lon)) {
+        if (!stationBrowseOnly && selectedStationMeta && isFiniteCoord(selectedStationMeta.lat, selectedStationMeta.lon)) {
             stationSelectedMarker = L.marker([selectedStationMeta.lat, selectedStationMeta.lon], { icon: stationIcon('selected') }).addTo(stationMap);
             stationSelectedMarker.bindPopup(document.createTextNode(selectedStationName || 'Seçili istasyon'));
         }
@@ -1806,7 +1806,7 @@
             setStationStatus('station-map-status', 'Harita karoları yüklenemedi. İnterneti kontrol edin; manuel giriş kullanılabilir.');
         });
         stationMarkersLayer = L.layerGroup().addTo(stationMap);
-        stationMap.on('click', e => setManualPoint(e.latlng));
+        stationMap.on('click', e => { if (!stationBrowseOnly) setManualPoint(e.latlng); });
         if (stationUserLocation) stationMap.setView([stationUserLocation.lat, stationUserLocation.lon], 15);
         else if (selectedStationMeta && isFiniteCoord(selectedStationMeta.lat, selectedStationMeta.lon)) stationMap.setView([selectedStationMeta.lat, selectedStationMeta.lon], 16);
         showSelectedStationOnMap();
@@ -1827,6 +1827,14 @@
         const modal = document.getElementById('station-modal');
         if (!modal) return;
         modal.classList.remove('hidden');
+        modal.dataset.browseOnly = String(stationBrowseOnly);
+        const title=document.getElementById('station-modal-title');
+        if(title) title.textContent=stationBrowseOnly?'Harita':'İstasyon / Konum Seç';
+        const carouselSection=document.getElementById('map-refuel-section');
+        if(carouselSection) carouselSection.classList.toggle('hidden',!stationBrowseOnly);
+        if(window.OktanoteMapRefuels) window.OktanoteMapRefuels.destroy();
+        if(stationMap && stationManualMarker){stationMap.removeLayer(stationManualMarker);stationManualMarker=null;}
+        if(stationBrowseOnly && stationMarkersLayer) stationMarkersLayer.clearLayers();
         stationTileErrorShown = false;
         setStationSearchMode(stationSearchMode);
         switchStationTab(mode);
@@ -1834,6 +1842,7 @@
     function closeStationPicker() {
         const modal = document.getElementById('station-modal');
         if (modal) modal.classList.add('hidden');
+        if (window.OktanoteMapRefuels) window.OktanoteMapRefuels.destroy();
         if (stationSearchAbort) stationSearchAbort.abort();
         if (stationNearbyAbort) stationNearbyAbort.abort();
         if (stationReverseAbort) stationReverseAbort.abort();
@@ -1855,7 +1864,14 @@
             if (btnMap) btnMap.className = active;
             if (btnAddr) btnAddr.className = passive;
             ensureStationMap(); invalidateStationMap();
+            if(stationBrowseOnly && window.OktanoteMapRefuels) withStationMap(map => {
+                const modal=document.getElementById('station-modal'), carousel=document.getElementById('map-refuel-carousel');
+                const pane=document.getElementById('station-map-pane'), vehicle=getActiveVehicle();
+                if(!stationBrowseOnly || !modal || modal.classList.contains('hidden') || !pane || pane.classList.contains('hidden') || !carousel || !vehicle)return;
+                window.OktanoteMapRefuels.mount({map:map,container:carousel,empty:document.getElementById('map-refuel-empty'),count:document.getElementById('map-refuel-count'),refuels:state.refuels,vehicleId:vehicle.id,icon:stationIcon});
+            });
         } else {
+            if (window.OktanoteMapRefuels) window.OktanoteMapRefuels.destroy();
             if (addrPane) addrPane.classList.remove('hidden');
             if (mapPane) mapPane.classList.add('hidden');
             if (btnAddr) btnAddr.className = active;
@@ -1926,7 +1942,7 @@
                     const a = document.createElement('div'); a.className = 'text-slate-500'; a.textContent = s.address || 'Adres bilgisi yok'; wrap.appendChild(a);
                     if (Number.isFinite(s.distance)) { const d = document.createElement('div'); d.className = 'text-blue-600 font-semibold'; d.textContent = formatStationDistance(s.distance); wrap.appendChild(d); }
                     const b = document.createElement('button'); b.type = 'button'; b.className = 'mt-1 bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold'; b.textContent = 'Bu istasyonu seç';
-                    b.addEventListener('click', () => confirmStation(s.name, s)); wrap.appendChild(b);
+                    if (!stationBrowseOnly) { b.addEventListener('click', () => confirmStation(s.name, s)); wrap.appendChild(b); }
                     marker.bindPopup(wrap);
                     stationMarkersLayer.addLayer(marker);
                 });
