@@ -10,6 +10,13 @@
   var SOON_KM = 500;
 
   var TYPES = {
+    service:    { label: 'Servis',            icon: 'gears' },
+    maintenance:{ label: 'Bakım',             icon: 'gear' },
+    fine_toll:  { label: 'Ceza / Geçiş ücreti', icon: 'coins' },
+    traffic_insurance: { label: 'Sigorta',    icon: 'shield-halved' },
+    casco:      { label: 'Kasko',             icon: 'shield-halved' },
+    mtv:        { label: 'MTV',               icon: 'coins' },
+    // Eski kayıtların türleri korunur ve yalnızca düzenlenirken seçenekte görünür.
     oil:        { label: 'Yağ / Servis',     icon: 'gears' },
     inspection: { label: 'Muayene',          icon: 'calendar-days' },
     insurance:  { label: 'Sigorta / Kasko',  icon: 'shield-halved' },
@@ -150,7 +157,7 @@
       body.innerHTML = head + '<div class="bg-white rounded-2xl border border-slate-100 p-4 text-center space-y-2">' +
         '<i class="fa-solid fa-gears text-2xl text-slate-300"></i>' +
         '<div class="text-xs font-semibold text-slate-600">Henüz bakım hatırlatıcısı yok</div>' +
-        '<div class="text-[11px] text-slate-400">Yağ, muayene, sigorta veya lastik için tarih / km hedefi ekleyin.</div></div>';
+        '<div class="text-[11px] text-slate-400">Hatırlatıcı için tarih veya km hedefi ekleyin.</div></div>';
     } else {
       body.innerHTML = head + list.map(function (x) { return itemHtml(x.r, x.st); }).join('');
     }
@@ -190,7 +197,17 @@
     var r = id ? reminders().find(function (x) { return x.id === id; }) : null;
     document.getElementById('maint-edit-id').value = r ? r.id : '';
     document.getElementById('maint-title').textContent = r ? 'Hatırlatıcıyı düzenle' : 'Yeni hatırlatıcı';
-    document.getElementById('maint-type').value = r ? r.type : 'oil';
+    var typeSelect = document.getElementById('maint-type');
+    var oldOption = typeSelect.querySelector('[data-legacy-reminder-type]');
+    if (oldOption) oldOption.remove();
+    if (r && !Array.from(typeSelect.options).some(function (option) { return option.value === r.type; })) {
+      var legacy = document.createElement('option');
+      legacy.value = r.type;
+      legacy.textContent = (TYPES[r.type] || TYPES.custom).label;
+      legacy.setAttribute('data-legacy-reminder-type', '');
+      typeSelect.appendChild(legacy);
+    }
+    typeSelect.value = r ? r.type : 'service';
     document.getElementById('maint-name').value = r ? (r.title || '') : '';
     document.getElementById('maint-due-date').value = r && r.dueDate ? r.dueDate : '';
     var v = activeVehicle();
@@ -211,7 +228,8 @@
     var v = activeVehicle(); if (!v) return;
     var id = document.getElementById('maint-edit-id').value;
     var type = document.getElementById('maint-type').value;
-    if (!TYPES[type]) type = 'custom';
+    var original = id && reminders().find(function (r) { return r.id === id; });
+    if (!TYPES[type] && (!original || original.type !== type)) type = 'custom';
     var title = document.getElementById('maint-name').value.trim();
     var dueDate = document.getElementById('maint-due-date').value || '';
     var dueKm = num(document.getElementById('maint-due-km').value);
@@ -229,14 +247,14 @@
         var existing = draft.reminders.find(function (x) { return x.id === id; });
         if (!existing) throw new Error('Düzenlenecek hatırlatıcı bulunamadı.');
         Object.assign(existing, {
-          type: type, title: title || TYPES[type].label, dueDate: dueDate,
+          type: type, title: title || (TYPES[type] || TYPES.custom).label, dueDate: dueDate,
           dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
           note: note, done: false
         });
       } else {
         draft.reminders.push({
           id: window.YakitDataSafety.createId('m', draft.reminders),
-          vehicleId: v.id, type: type, title: title || TYPES[type].label,
+          vehicleId: v.id, type: type, title: title || (TYPES[type] || TYPES.custom).label,
           dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
           note: note, done: false, createdAt: new Date().toISOString(), lastDoneDate: '', lastDoneKm: null
         });
@@ -307,14 +325,17 @@
   }
 
   // ---------- gider kaydıyla ilişkilendirme ----------
-  var CATEGORY_TYPE = { 'Bakım / Servis': 'oil', 'Sigorta / Kasko': 'insurance', 'Lastik': 'tires' };
+  var CATEGORY_TYPES = { 'Bakım / Servis': ['oil', 'service', 'maintenance'], 'Sigorta / Kasko': ['insurance', 'traffic_insurance', 'casco'], 'Lastik': ['tires'] };
   function onExpenseSaved(expense) {
     if (!expense) return;
-    var type = CATEGORY_TYPE[expense.category];
-    if (!type) return;
-    var r = reminders().find(function (x) { return x.vehicleId === expense.vehicleId && x.type === type && !x.done; });
+    var types = CATEGORY_TYPES[expense.category];
+    if (!types) return;
+    var matches = reminders().filter(function (x) { return x.vehicleId === expense.vehicleId && types.indexOf(x.type) !== -1 && !x.done; });
+    // Bir giderin birden fazla farklı türle eşleşmesi durumunda yanlış kaydı tamamlamayalım.
+    if (new Set(matches.map(function (x) { return x.type; })).size > 1) return;
+    var r = matches[0];
     if (!r) return;
-    var ok = window.confirm('"' + (r.title || TYPES[type].label) + '" hatırlatıcısını tamamlandı olarak işaretleyeyim mi?');
+    var ok = window.confirm('"' + (r.title || typeOf(r).label) + '" hatırlatıcısını tamamlandı olarak işaretleyeyim mi?');
     if (ok) complete(r.id, { date: expense.date || todayKey() });
   }
 

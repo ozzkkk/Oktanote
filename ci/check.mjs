@@ -344,6 +344,9 @@ ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw))
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
 ok('all secondary views expose a shared Home back button', /id="view-backbar"/.test(indexHtml) && /data-app-action="switchview-2"/.test(indexHtml));
 ok('back button visibility follows active view', /backBar\.classList\.toggle\('hidden', viewName === 'home'\)/.test(indexHtml));
+const reminderTypeMarkup = indexMarkup.split('<select id="maint-type"')[1].split('</select>')[0];
+const reminderTypeLabels = [...reminderTypeMarkup.matchAll(/<option value="[^"]+">([^<]+)<\/option>/g)].map(m => m[1]);
+ok('reminder editor offers requested types in order', JSON.stringify(reminderTypeLabels) === JSON.stringify(['Servis', 'Bakım', 'Ceza / Geçiş ücreti', 'Sigorta', 'Kasko', 'MTV', 'Muayene']));
 const settingsViewMarkup = (indexHtml.split('<section id="view-settings"')[1] || '').split('</section>')[0];
 const maintenanceViewMarkup = (indexHtml.split('<section id="view-maintenance"')[1] || '').split('</section>')[0];
 ok('legacy Settings and Maintenance arrows no longer open the drawer', !settingsViewMarkup.includes('toggleDrawer(true)') && !maintenanceViewMarkup.includes('toggleDrawer(true)'));

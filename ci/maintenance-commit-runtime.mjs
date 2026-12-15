@@ -150,5 +150,26 @@ export function runMaintenanceCommitChecks() {
     expenseLink.context.state.reminders[0].done === true &&
     expenseLink.context.state.reminders[0].lastDoneDate === '2026-12-14');
 
+  for (const type of ['service', 'maintenance', 'fine_toll', 'traffic_insurance', 'casco', 'mtv', 'inspection']) {
+    const added = createMaintenanceHarness();
+    added.context.fields['maint-type'].value = type;
+    added.context.fields['maint-name'].value = '';
+    added.context.window.YakitMaintenance.saveEditor();
+    const saved = JSON.parse(added.context.stateRaw()).reminders.at(-1);
+    check('new reminder type persists with its own label: ' + type,
+      saved.type === type && saved.title === added.context.window.YakitMaintenance.TYPES[type].label);
+  }
+  const legacy = createMaintenanceHarness({ editId: 'm1' });
+  legacy.context.window.YakitMaintenance.saveEditor();
+  check('editing a legacy oil reminder preserves its type', legacy.context.state.reminders[0].type === 'oil');
+  const ambiguous = createMaintenanceHarness({ state: (() => {
+    const s = stateFixture();
+    s.reminders = [{ ...s.reminders[0], type: 'traffic_insurance' }, { ...s.reminders[1], type: 'casco' }];
+    return s;
+  })() });
+  ambiguous.context.window.YakitMaintenance.onExpenseSaved({ vehicleId: 'v1', category: 'Sigorta / Kasko', date: '2026-12-14' });
+  check('ambiguous combined insurance expense does not complete the wrong reminder',
+    ambiguous.context.state.reminders.every(r => !r.done));
+
   return checks;
 }
