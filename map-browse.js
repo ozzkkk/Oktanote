@@ -1,0 +1,39 @@
+/* Ayrı harita ekranı: istasyon seçicisinden bağımsızdır. */
+(function(){
+  'use strict';
+  var map=null, cards=null, layers=[], grouping=false, style='normal', pending=null, current=null, locationMarker=null;
+  var el=function(id){return document.getElementById(id);};
+  function icon(kind){
+    var color=kind==='selected'?'#0f172a':'#059669';
+    return L.divIcon({className:'station-pin-wrap',html:'<div style="width:30px;height:38px;filter:drop-shadow(0 2px 3px #0006)"><svg viewBox="0 0 30 38" width="30" height="38" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.9 15 38 15 38s15-12.1 15-23.2C30 6.6 23.3 0 15 0z" fill="'+color+'"/><circle cx="15" cy="14" r="8" fill="white"/><path d="M11 9h7v10h-7zM18 12h2v4a1.5 1.5 0 0 0 3 0v-6l-2-2" stroke="'+color+'" stroke-width="1.6" fill="none"/></svg></div>',iconSize:[30,38],iconAnchor:[15,38]});
+  }
+  function setStyle(name){
+    style=name;layers.forEach(function(x){map.removeLayer(x);});layers=[];
+    var esri='https://server.arcgisonline.com/ArcGIS/rest/services/', attr='Tiles © Esri — Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+    var url=name==='normal'?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':esri+(name==='terrain'?'World_Topo_Map':'World_Imagery')+'/MapServer/tile/{z}/{y}/{x}';
+    var base=L.tileLayer(url,{maxZoom:19,attribution:name==='normal'?'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıda bulunanlar':attr});
+    base.on('tileerror',function(){el('browse-map-status').textContent='Harita karoları yüklenemedi. İnternet bağlantısını kontrol edin.';});
+    el('browse-map-status').textContent='';base.addTo(map);layers.push(base);
+    if(name==='hybrid'){var labels=L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Labels © Esri'}).addTo(map);layers.push(labels);}
+    document.querySelectorAll('[data-map-layer]').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.mapLayer===name));});
+  }
+  function showInfo(title,html){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('browse-map-info-title').textContent=title;el('browse-map-info-content').innerHTML=html;el('browse-map-info').classList.remove('hidden');el('browse-map-info-close').focus();}
+  function init(){
+    map=L.map('browse-map',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView([39,35],6);setStyle(style);
+    el('map-menu-toggle').addEventListener('click',function(){var menu=el('map-options');menu.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));});
+    el('map-grouping').addEventListener('click',function(){grouping=!grouping;this.setAttribute('aria-checked',String(grouping));if(cards)cards.setGrouping(grouping);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
+    document.querySelectorAll('[data-map-layer]').forEach(function(b){b.addEventListener('click',function(){setStyle(this.dataset.mapLayer);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});});
+    el('map-statistics').addEventListener('click',function(){var items=cards?cards.items:[], keys=new Set(items.filter(function(i){return i.position&&i.key;}).map(function(i){return i.key;})),known=items.filter(function(i){return !!i.position;}).length;showInfo('Konum istatistikleri','<p>Dolum sayısı: <strong>'+items.length+'</strong></p><p>Konumu bilinen dolum: <strong>'+known+'</strong></p><p>Farklı istasyon / konum: <strong>'+keys.size+'</strong></p><p>Konumu kaydedilmemiş dolum: <strong>'+(items.length-known)+'</strong></p>');});
+    el('map-privacy').addEventListener('click',function(){showInfo('Harita ve gizlilik bilgisi','<p>Normal harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap katkıda bulunanlar</a>. Uydu, arazi ve hibrit haritalar: Esri ve veri sağlayıcıları.</p><p>Harita görüntülenirken görünen alanın koordinatları seçilen harita sağlayıcısına iletilir. Konumunuz yalnızca konum düğmesine basıp izin verdiğinizde cihazınızdan alınır.</p>');});
+    el('browse-map-info-close').addEventListener('click',function(){el('browse-map-info').classList.add('hidden');el('map-menu-toggle').focus();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape' && !el('view-map').classList.contains('hidden')){if(!el('browse-map-info').classList.contains('hidden'))el('browse-map-info-close').click();else if(!el('map-options').classList.contains('hidden')){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('map-menu-toggle').focus();}}});
+    map.on('click',function(){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
+    el('browse-map-locate').addEventListener('click',function(){if(!navigator.geolocation){el('browse-map-status').textContent='Konum desteklenmiyor.';return;}el('browse-map-status').textContent='Konum alınıyor…';navigator.geolocation.getCurrentPosition(function(p){if(locationMarker)map.removeLayer(locationMarker);locationMarker=L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:7,color:'#2563eb',fillOpacity:0.8}).addTo(map);map.setView(locationMarker.getLatLng(),15);el('browse-map-status').textContent='';},function(){el('browse-map-status').textContent='Konum alınamadı. Konum iznini kontrol edin.';});});
+  }
+  function render(data){
+    current=data;
+    if(!pending)pending=window.YakitMapLoader.load().then(function(){init();}).catch(function(){pending=null;el('browse-map-status').textContent='Harita yüklenemedi.';});
+    pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon});cards.setGrouping(grouping);setTimeout(function(){map.invalidateSize();},80);});
+  }
+  window.OktanoteBrowseMap={render:render};
+})();

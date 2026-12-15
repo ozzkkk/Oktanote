@@ -843,6 +843,12 @@
 
     function switchView(viewName) {
         openTimelineMenuId = null;
+        const mapOptions = document.getElementById('map-options');
+        if (mapOptions) mapOptions.classList.add('hidden');
+        const mapInfo = document.getElementById('browse-map-info');
+        if (mapInfo) mapInfo.classList.add('hidden');
+        const mapMenuToggle = document.getElementById('map-menu-toggle');
+        if (mapMenuToggle) mapMenuToggle.setAttribute('aria-expanded', 'false');
         const appShell = document.getElementById('app');
         if (appShell) {
             const previousView = appShell.dataset.currentView || 'home';
@@ -854,10 +860,10 @@
             }
         }
         const title = document.getElementById('compact-view-title');
-        const titles = {timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Diğer Maliyetler'};
+        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Diğer Maliyetler'};
         const submenuTitle = document.getElementById('drawer-submenu-title');
         if (title) title.textContent = viewName === 'drawer-submenu' && submenuTitle ? submenuTitle.textContent : (titles[viewName] || 'Menü');
-        const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses'];
+        const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
         views.forEach(v => {
             const el = document.getElementById('view-' + v);
             if (el) el.classList.toggle('hidden', v !== viewName);

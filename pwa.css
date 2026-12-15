@@ -272,3 +272,35 @@ html[data-theme="dark"] .map-refuel-date strong,html[data-theme="dark"] .map-ref
 html[data-theme="dark"] .map-refuel-missing { color:#fdba74; }
 /* Kısa ekranlarda harita ve uzun notlar dikey kaydırılarak erişilebilir kalır. */
 #station-modal[data-browse-only="true"] #station-map-pane { overflow-y:auto; }
+/* Harita ekranı: başlığın altındaki alan tamamen haritadır; kartlar haritanın üzerindedir. */
+.map-menu-toggle { display:none; }
+#app[data-current-view="map"] .map-menu-toggle { display:block; flex:none; width:32px; font-size:25px; line-height:1; color:#17243a; }
+#app[data-current-view="map"] > main { position:relative; min-height:0; padding:0 !important; overflow:hidden; }
+#app[data-current-view="map"] #bottom-navigation { display:none !important; }
+#view-map:not(.hidden) { position:absolute; inset:0; margin:0; padding:0; overflow:hidden; }
+#browse-map { position:absolute; inset:0; z-index:0; background:#e2e8f0; }
+#browse-map-locate { position:absolute; z-index:400; right:12px; top:12px; width:42px; height:42px; background:white; color:#334155; border-radius:8px; box-shadow:0 2px 8px #0004; }
+#browse-map-status { position:absolute; z-index:400; top:62px; right:12px; max-width:75%; font-size:11px; background:#fff; color:#334155; border-radius:6px; }
+#browse-map-status:not(:empty) { padding:6px; }
+#browse-refuel-overlay { position:absolute; z-index:400; bottom:22px; left:12px; right:12px; pointer-events:none; }
+#browse-refuel-overlay > * { pointer-events:auto; }
+#browse-refuel-overlay .map-refuel-top { display:none; }
+#browse-refuel-overlay .map-refuel-carousel { max-height:min(43vh, 300px); scrollbar-width:thin; }
+#browse-refuel-overlay .map-refuel-card { box-shadow:0 4px 12px #0004; overflow-y:auto; }
+#browse-refuel-overlay .map-refuel-empty { display:inline-block; background:#fff; border-radius:10px; box-shadow:0 2px 8px #0004; }
+#browse-refuel-overlay .map-refuel-empty[hidden] { display:none; }
+#map-options:not(.hidden) { position:absolute; z-index:700; top:4px; right:8px; width:min(300px,90%); max-height:calc(100% - 8px); overflow:auto; background:#f4f0f8; color:#13213e; box-shadow:0 4px 16px #0004; border-radius:8px; }
+#map-options button { display:block; width:100%; padding:14px 16px; text-align:left; font-size:14px; font-weight:600; }
+#map-options button:hover,#map-options button:focus-visible { background:#e5e1ec; }
+#map-options [aria-checked="true"]::after { content:'✓'; float:right; }
+.map-options-divider { border-top:1px solid #dbe2ed; }
+#browse-map-info:not(.hidden) { position:absolute; inset:0; z-index:800; background:#0008; display:flex; align-items:center; justify-content:center; padding:20px; }
+#browse-map-info > div { position:relative; max-height:100%; overflow:auto; width:100%; max-width:360px; background:white; color:#17243a; padding:20px; border-radius:16px; font-size:14px; }
+#browse-map-info h2 { font-weight:700; font-size:17px; margin-bottom:12px; }
+#browse-map-info-close { float:right; font-size:24px; line-height:1; }
+#browse-map-info-content p { margin:8px 0; }
+#browse-map-info-content a { text-decoration:underline; }
+.map-cluster { border-radius:50%; display:grid; place-items:center; color:white; background:#2563eb; border:3px solid white; box-shadow:0 2px 6px #0006; font-weight:bold; }
+html[data-theme="dark"] #app[data-current-view="map"] .map-menu-toggle { color:#f1f5f9; }
+html[data-theme="dark"] #map-options:not(.hidden),html[data-theme="dark"] #browse-map-info > div { background:#1e293b; color:#f1f5f9; }
+html[data-theme="dark"] #map-options button:hover,html[data-theme="dark"] #map-options button:focus-visible { background:#334155; }
