@@ -21,6 +21,7 @@
     'toggledrawer-2': function (event) { toggleDrawer(false); },
     'toggledrawer-3': function (event) { toggleDrawer(false); if(window.YakitAuth) window.YakitAuth.open(); },
     'drawer-alarm': function () { switchView('maintenance'); },
+    'drawer-summary': function () { switchView('summary'); },
     'drawer-charts': function () { switchView('stats'); window.OktanoteStatsCharts.goTo(0); },
     'drawer-map': function () { switchView('map'); },
     'opendrawersubmenu-1': function (event) { openDrawerSubmenu('settings'); },

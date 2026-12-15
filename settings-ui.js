@@ -72,7 +72,7 @@
     var body = document.getElementById('settings-picker-body');
     if (!back || !body) return;
     var choices = [
-      ['timeline','Dolumlar'], ['calculator','Hesap Makinesi'], ['stats','İstatistikler'],
+      ['timeline','Dolumlar'], ['calculator','Hesap Makinesi'], ['stats','Grafikler'],
       ['trips','Gezi Kayıtları'], ['reports','Raporlar'], ['expenses','Maliyetler'], ['vehicles','Araçlar']
     ];
     var current = (S.get().navItems || ['timeline','calculator','stats','trips']).slice(0,4);
@@ -287,7 +287,7 @@
   }
 
   function viewLabel(v) {
-    return { home: 'Ana sayfa', timeline: 'Dolumlar', stats: 'İstatistikler',
+    return { home: 'Ana sayfa', timeline: 'Dolumlar', stats: 'Grafikler',
              vehicles: 'Taşıtlar', trips: 'Gezi kaydı', calculator: 'Hesaplayıcı',
              reports: 'Raporlar', maintenance: 'Bakım' }[v] || 'Ana sayfa';
   }
