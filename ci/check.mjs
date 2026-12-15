@@ -176,10 +176,15 @@ else process.env.TZ = previousTimezone;
 const settings = readFileSync(join(root, 'settings.js'), 'utf8');
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 
+const appFiles = ['app-refuel.js', 'app-vehicles.js', 'app-render.js', 'app.js', 'app-actions.js'];
+const appSource = appFiles.map(f => readFileSync(join(root, f), 'utf8')).join('\n');
+const indexMarkup = readFileSync(join(root, 'index.html'), 'utf8');
+const indexAndApp = indexMarkup + '\n' + appSource;
+
 const authDeletionSource = readFileSync(join(root, 'auth.js'), 'utf8');
 const syncLifecycleSource = readFileSync(join(root, 'sync.js'), 'utf8');
 const deleteFunction = readFileSync(join(root, 'supabase/functions/delete-account/index.ts'), 'utf8');
-const accountIndexSource = readFileSync(join(root, 'index.html'), 'utf8');
+const accountIndexSource = indexAndApp;
 ok('account deletion requires explicit cloud-data checkbox confirmation', authDeletionSource.includes('oktanote-delete-cloud-confirm') && authDeletionSource.includes('DELETE_MY_OKTANOTE_ACCOUNT'));
 ok('account deletion invokes authenticated server function', authDeletionSource.includes("functions.invoke('delete-account'") && authDeletionSource.includes('Authorization: \'Bearer \''));
 ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')"));
@@ -235,12 +240,12 @@ ok('cloud photo type and size limits are validated before record writes', /funct
 ok('account UI exposes explicit cloud sync controls', /YakitSync\.renderPanel\(\)/.test(readFileSync(join(root, 'auth.js'), 'utf8')) && /YakitSync\.bindPanel/.test(readFileSync(join(root, 'auth.js'), 'utf8')));
 ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
 
-const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
+const indexHtml = indexAndApp;
 ok('app blocks writes while recovery is required', indexHtml.includes('if (dataRecoveryRequired)') && indexHtml.includes('return false;'));
 ok('app offers raw local data export', /downloadDataRecoveryBackup/.test(indexHtml) && /dataRecoveryRaw/.test(indexHtml));
 ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw));
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
-ok('all secondary views expose a shared Home back button', /id="view-backbar"/.test(indexHtml) && /onclick="switchView\('home'\)"/.test(indexHtml));
+ok('all secondary views expose a shared Home back button', /id="view-backbar"/.test(indexHtml) && /data-app-action="switchview-2"/.test(indexHtml));
 ok('back button visibility follows active view', /backBar\.classList\.toggle\('hidden', viewName === 'home'\)/.test(indexHtml));
 const settingsViewMarkup = (indexHtml.split('<section id="view-settings"')[1] || '').split('</section>')[0];
 const maintenanceViewMarkup = (indexHtml.split('<section id="view-maintenance"')[1] || '').split('</section>')[0];
@@ -255,7 +260,7 @@ ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !se
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
 ok('version information drawer item opens the about group', indexHtml.includes('<span>Sürüm bilgisi</span>') && indexHtml.includes("openGroup('Uygulama hakkında')") && settingsUi.includes("group('Uygulama hakkında'"));
 ok('App About drawer item opens the matching settings group', indexHtml.includes("openGroup('Uygulama hakkında')"));
-ok('account opens the account screen directly', /onclick="toggleDrawer\(false\); if\(window\.YakitAuth\) window\.YakitAuth\.open\(\)"/.test(indexHtml));
+ok('account opens the account screen directly', /data-app-action="toggledrawer-3"/.test(indexMarkup) && indexAndApp.includes("toggleDrawer(false); if(window.YakitAuth) window.YakitAuth.open()"));
 const authSource = readFileSync(join(root, 'auth.js'), 'utf8');
 ok('account screen includes home navigation and sign-out action', /data-auth-home/.test(authSource) && /oktanote-auth-signout/.test(authSource));
 ok('vehicle management is a separate top-level drawer item', /<span>Araç Yönetimi<\/span>/.test(indexHtml) && !/Araç yönetimi<\/div>/.test(indexHtml));
@@ -799,7 +804,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
 // --- sessiz kayıt hataları + demo verisi (madde 1.6/1.7/1.8) ---
 {
   const budgetNow = readFileSync(join(root, 'budget.js'), 'utf8');
-  const appHtmlNow = readFileSync(join(root, 'index.html'), 'utf8');
+  const appHtmlNow = indexAndApp;
   const budgetSaveChecks = (budgetNow.match(/if \(!save\(\)\)/g) || []).length;
   ok('budget save failures are checked before success toasts', budgetSaveChecks >= 4, `found ${budgetSaveChecks}`);
   ok('gps stop does not clear the recording when save fails', !/save\(\); cleanup\(\)/.test(gpsSource));
@@ -815,7 +820,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
 
 // UI defaults and persistent notification regression coverage.
 {
-  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  const html = indexAndApp;
   ok('weather defaults to unspecified without inventing a temperature',
     html.includes('<option value="">Belirtilmedi</option>') &&
     html.includes("if (condEl) condEl.value = ''; ".trim()) &&
@@ -876,7 +881,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   const escapeInput = `<x a="b">&'</x>`;
   const escapedExpected = '&lt;x a=&quot;b&quot;&gt;&amp;&#39;&lt;/x&gt;';
   ok('shared HTML escape preserves text while preventing markup injection', sharedEscape(escapeInput) === escapedExpected && sharedEscape(null) === '' && sharedEscape(0) === '0');
-  for (const [file, name] of [['auth.js', 'esc'], ['budget.js', 'esc'], ['stations.js', 'esc'], ['csv-import.js', 'esc'], ['maintenance.js', 'esc'], ['charts.js', 'esc'], ['browse.js', 'esc'], ['contact.js', 'esc'], ['legal.js', 'esc'], ['settings-ui.js', 'esc'], ['oktanote-ui.js', 'esc'], ['sync.js', 'escapeHtml'], ['ocr.js', 'escapeHtml'], ['index.html', 'escapeHtml']]) {
+  for (const [file, name] of [['auth.js', 'esc'], ['budget.js', 'esc'], ['stations.js', 'esc'], ['csv-import.js', 'esc'], ['maintenance.js', 'esc'], ['charts.js', 'esc'], ['browse.js', 'esc'], ['contact.js', 'esc'], ['legal.js', 'esc'], ['settings-ui.js', 'esc'], ['oktanote-ui.js', 'esc'], ['sync.js', 'escapeHtml'], ['ocr.js', 'escapeHtml'], ['app.js', 'escapeHtml']]) {
     const source = readFileSync(join(root, file), 'utf8');
     const pattern = new RegExp('function ' + name + String.raw`\((\w+)\) \{ return window\.OktanoteEscape\(\1\); \}`);
     const match = source.match(pattern);
@@ -968,7 +973,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
 
 
 // Resetting on multiple devices must create the same empty vehicle identity.
-const appHtml = readFileSync(join(root, 'index.html'), 'utf8');
+const appHtml = indexAndApp;
 ok('reset uses stable shared empty vehicle ID', appHtml.includes("const emptyVehicleId = 'v-oktanote-empty-default'") && /activeVehicleId: emptyVehicleId/.test(appHtml) && /id: emptyVehicleId/.test(appHtml));
 ok('reset preserves cloud sync baselines for remote deletion propagation', appHtml.includes('Bulut senkronizasyon baseline') && appHtml.includes('eski bulut') && appHtml.includes('silinmesini diğer cihaza'));
 
@@ -1067,10 +1072,47 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   failSettingsWrite = false;
 }
 {
-  const source = readFileSync(join(root, 'index.html'), 'utf8');
+  const source = indexAndApp;
   const stationsSource = readFileSync(join(root, 'stations.js'), 'utf8');
   ok('stats tabs expose linked ARIA semantics and keyboard handling', /role="tablist"/.test(source) && /onkeydown="statsTabKeydown\(event\)"/.test(source) && /aria-labelledby="stats-tab-refuels"/.test(source));
   ok('navigation exposes current page and station headers have column scope', source.includes("setAttribute('aria-current', 'page')") && /<th scope="col"/.test(stationsSource));
+}
+
+{
+  const actionsSource = readFileSync(join(root, 'app-actions.js'), 'utf8');
+  const defined = new Set([...actionsSource.matchAll(/^\s*'([^']+)': function/gm)].map(m => m[1]));
+  const used = new Set([...indexAndApp.matchAll(/data-app-action="([^"]+)"/g)].map(m => m[1]));
+  ok('application click actions are explicit and all markup actions are registered', [...used].every(action => defined.has(action)) && !/\beval\s*\(|new Function\s*\(/.test(actionsSource));
+  ok('main application markup and generated views contain no inline click handlers', !/\sonclick\s*=/.test(indexMarkup + appSource) && !/setAttribute\(['"]onclick/.test(appSource));
+  ok('all split application scripts are loaded in order and included in the offline shell',
+    appFiles.every(f => indexMarkup.includes(`src="./${f}"`) && sw.includes(`'./${f}'`)) &&
+    appFiles.every((f, i) => i === 0 || indexMarkup.indexOf(`src="./${appFiles[i-1]}"`) < indexMarkup.indexOf(`src="./${f}"`)));
+}
+
+// Run the actual delegated handler, including nested actions and propagation.
+{
+  let listener, viewerListener, active = '', selected = '', edited = '', closed = 0;
+  const rootEl = { contains: () => false, addEventListener: (type, fn) => { if (type === 'click') listener = fn; } };
+  const viewer = { addEventListener: (type, fn) => { if (type === 'click') viewerListener = fn; } };
+  const context = { document: { getElementById: id => id === 'app' ? rootEl : viewer },
+    switchView: name => { active = name; }, selectVehicle: id => { selected = id; },
+    closeRefuelPhotoViewer: () => { closed++; }, openEditVehicleModal: id => { edited = id; } };
+  runInNewContext(readFileSync(join(root, 'app-actions.js'), 'utf8'), context);
+  function element(action, dataset = {}) { return { dataset, getAttribute: name => name === 'data-app-action' ? action : null }; }
+  function fire(path) {
+    const event = { cancelBubble: false, composedPath: () => [...path, rootEl], stopPropagation() { this.cancelBubble = true; } };
+    listener(event);
+  }
+  fire([element('nav-dynamic', { navView: 'stats' })]);
+  ok('delegated navigation uses the current dynamic nav target', active === 'stats');
+  fire([element('event-stoppropagation-2', { vid: 'v2' }), element('selectvehicle-1', { vid: 'v2' })]);
+  ok('nested vehicle edit stops parent selection', edited === 'v2' && selected === '');
+  fire([element('selectvehicle-1', { vid: 'v3' })]);
+  ok('delegated vehicle selection receives its data attribute', selected === 'v3');
+  fire([element('constructor')]);
+  ok('delegation ignores unknown and inherited action names', active === 'stats' && selected === 'v3');
+  viewerListener({ cancelBubble: false, composedPath: () => [element('closerefuelphotoviewer-1'), viewer] });
+  ok('delegated photo viewer close works after moving viewer outside app root', closed === 1);
 }
 
 process.exit(fail ? 1 : 0);

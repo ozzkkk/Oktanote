@@ -5,7 +5,7 @@
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.28-ocrstop1';
+const CACHE_VERSION = '12.9.28-split1';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -29,6 +29,11 @@ const APP_SHELL = [
   './leaflet.js',
   './pwa.js',
   './ocr.js',
+  './app-refuel.js',
+  './app-vehicles.js',
+  './app-render.js',
+  './app.js',
+  './app-actions.js',
   './oktanote-date.js',
   './oktanote-escape.js',
   './guards.js',

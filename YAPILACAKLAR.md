@@ -81,7 +81,7 @@
 ## 8. 🛠️ Kod kalitesi / teknik borç (orta–uzun vade)
 
 - [x] **8.1 Tek tarih yardımcısı modülü.** `today` 5, `esc` 11, `num` 6, `pad` 3 dosyada kopyalanmış; `budget` yanlış, `maintenance`/`notify` doğru. `OktanoteDate` (`toDateKey/parseDateKey/addMonths/todayKey/daysBetween`) + `esc` tek kaynak; Tarih ve HTML kaçışı için ortak yardımcılar eklendi; tarih sınırları, saat dilimleri ve birinci taraf dosyalarda UTC tarih-kesme yasağı CI ile doğrulanıyor.
-- [ ] **8.2 `index.html` satır içi script 2956 satır / ~164 KB** → `app.js`'e böl (en azından state/render/refuel/vehicle grupları); SW `APP_SHELL`'e ekle. 107 satır içi `onclick` → `data-action` delegation.
+- [x] **8.2 Ana uygulama kodunun bölünmesi ve tıklama olayları.** Durum/başlatma, dolum, araç, çizim ve eylemler ayrı scriptlere taşındı; ana sayfa ve dinamik çizimler izinli `data-app-action` delegasyonu kullanıyor. Dosyalar çevrimdışı kabuğa eklendi. Diğer modüllerdeki ve tıklama dışındaki satır içi olaylar CSP maddesi 4.1 kapsamında açık kalır.
 - [ ] **8.3 `renderAll()` her kayıtta tüm 13 ekranı yeniden çiziyor** → hedefli `renderSection()`; görünür ekranı çiz.
 - [x] **8.4 `theme.js:11,31` ham `localStorage`** yazıyor, diğer her şey `settings.js` üzerinden → tema ayarı da `YakitSettings.set`'e delege edilsin (çift yazma yolu riski). → **Yapıldı:** Tema yazımı yalnız ayarlar modülünden yapılır; erken açılış okuması korunur ve başarısız kayıt görünümü değiştirmez.
 - [ ] **8.5 `sync.js` (623 satır) saf fonksiyonlara ayrılsın** (`planSync`, `detectConflicts`) → birim testi yazılabilsin; bugünkü testlerin çoğu kaynak-metin grep'i (203 `ok()`'un ~%48'i) — davranış testine çevir.
