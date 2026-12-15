@@ -346,8 +346,11 @@ ok('pre-restore safety snapshot is read back and SHA-256 verified', readFileSync
 ok('app offers raw local data export', /downloadDataRecoveryBackup/.test(indexHtml) && /dataRecoveryRaw/.test(indexHtml));
 ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw));
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
-ok('all secondary views expose a shared Home back button', /id="view-backbar"/.test(indexHtml) && /data-app-action="switchview-2"/.test(indexHtml));
-ok('back button visibility follows active view', /backBar\.classList\.toggle\('hidden', viewName === 'home'\)/.test(indexHtml));
+ok('home is accessible from the drawer without a secondary back bar', !/id="view-backbar"/.test(indexHtml) && /data-app-action="switchview-2"/.test(indexHtml));
+ok('compact header follows active view and offers vehicle selection', indexHtml.includes("appShell.dataset.compactView = String(viewName !== 'home')") && indexHtml.includes('id="compact-vehicle-select"'));
+ok('compact vehicle selector uses safe text and restores selection after failure', indexHtml.includes("compactSelector.replaceChildren(...state.vehicles.map") && indexHtml.includes('option.textContent = v.name') && readFileSync(join(root, 'app-actions.js'), 'utf8').includes("event.currentTarget.value = getActiveVehicle().id"));
+ok('secondary home shortcut is hidden and drawer remains available', readFileSync(join(root, 'pwa.css'), 'utf8').includes('#app[data-compact-view="true"] #nav-home') && drawerHomeExists());
+function drawerHomeExists(){ return indexMarkup.split('<aside id="nav-drawer"')[1].split('</aside>')[0].includes('data-app-action="switchview-2"'); }
 const reminderTypeMarkup = indexMarkup.split('<select id="maint-type"')[1].split('</select>')[0];
 const reminderTypeLabels = [...reminderTypeMarkup.matchAll(/<option value="[^"]+">([^<]+)<\/option>/g)].map(m => m[1]);
 ok('reminder editor offers requested types in order', JSON.stringify(reminderTypeLabels) === JSON.stringify(['Servis', 'Bakım', 'Ceza / Geçiş ücreti', 'Sigorta', 'Kasko', 'MTV', 'Muayene']));
@@ -361,7 +364,7 @@ ok('drawer account information is above app exit', drawerMarkup.indexOf('id="dra
 ok('standalone map cannot change a refuel selection', indexAndApp.includes('if (stationBrowseOnly) { closeStationPicker(); return; }'));
 ok('obsolete Data drawer menu is removed', !/<span>Veri<\/span>/.test(indexHtml));
 ok('drawer categories navigate to dedicated submenu screens', /openDrawerSubmenu\('settings'\)/.test(indexHtml) && /openDrawerSubmenu\('records'\)/.test(indexHtml) && /openDrawerSubmenu\('analysis'\)/.test(indexHtml));
-ok('submenu uses one shared back bar', indexHtml.includes('id="view-backbar"') && !indexHtml.includes('id="drawer-submenu-title" class="font-bold'));
+ok('submenu title is reflected in the compact header', indexHtml.includes("viewName === 'drawer-submenu' && submenuTitle") && indexHtml.includes('id="drawer-submenu-title"'));
 const tripViewMarkup = indexMarkup.split('<section id="view-trips"')[1].split('</section>')[0];
 ok('trip screen offers both manual and GPS creation actions', tripViewMarkup.includes('data-app-action="toggleactionsheet-6"') && tripViewMarkup.includes('data-app-action="toggleactionsheet-7"'));
 ok('GPS cannot restart and erase an active trip', /if \(watchId != null\) \{ toast\('GPS gezisi zaten sürüyor'\); renderPanel\(\); return; \}/.test(gpsSource));
@@ -384,7 +387,7 @@ ok('settings rows dispatch their declared actions', /data-action="' \+ esc\(opts
 ok('update row invokes PWA update check', /case 'pwa-check-updates':[\s\S]*?YakitPWA\.checkForUpdates/.test(settingsUi));
 ok('PWA controls remain delegated', /target\.id === 'pwa-install-btn'/.test(pwaJs) && /target\.id === 'ocr-precache-btn'/.test(pwaJs));
 
-ok('bottom navigation keeps Home plus four configurable slots', /id="nav-home"/.test(indexHtml) && ['nav-slot-1','nav-slot-2','nav-slot-3','nav-slot-4'].every(id => indexHtml.includes('id="' + id + '"')));
+ok('bottom navigation retains Home on the main view plus four configurable slots', /id="nav-home"/.test(indexHtml) && ['nav-slot-1','nav-slot-2','nav-slot-3','nav-slot-4'].every(id => indexHtml.includes('id="' + id + '"')));
 ok('bottom navigation preferences are persisted and limited to four items', settingsSource.includes("navItems: ['timeline', 'calculator', 'stats', 'trips']") && settingsSource.includes("slice(0, 4)"));
 ok('settings include bottom navigation editor', /title: 'Alt menüyü düzenle'/.test(settingsUi) && /case 'nav-items':/.test(settingsUi));
 ok('home header shows clock and selected-city weather', indexHtml.includes("function updateHomeClockBadge") && indexHtml.includes("updateHomeClockBadge(res)"));

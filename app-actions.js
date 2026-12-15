@@ -128,6 +128,7 @@
       if (element) element.addEventListener(type, handler);
     });
   }
+  bind(['compact-vehicle-select'], 'change', event => { selectVehicle(event.currentTarget.value); event.currentTarget.value = getActiveVehicle().id; });
   bind(['calc-distance', 'calc-price', 'calc-consumption'], 'input', () => calculateTrip());
   ['liters', 'price', 'total'].forEach(field => bind(['refuel-' + field], 'input', () => autoCalcRefuel(field)));
   bind(['trip-start-odo', 'trip-end-odo'], 'input', () => updateTripDistancePreview());
