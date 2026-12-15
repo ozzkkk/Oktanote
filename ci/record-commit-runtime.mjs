@@ -34,6 +34,7 @@ function createRecordHarness(options = {}) {
         return values[id] || null;
       }
     },
+    editingTripId: options.editingTripId || null,
     state: options.state || {
       activeVehicleId: 'v1',
       vehicles: [{ id: 'v1', name: 'Test araç', odometer: 1000, tankCapacity: 50 }],
@@ -72,7 +73,7 @@ export function runRecordCommitChecks() {
   const check = (name, passed) => checks.push({ name, passed: !!passed });
   const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
-  const expenseSource = extractFunction(html, '    function saveExpense() {', '    function openTripModal() {');
+  const expenseSource = extractFunction(html, '    function saveExpense() {', '    let editingTripId = null;');
   const expense = createRecordHarness();
   runInNewContext(expenseSource, expense.context, { timeout: 3000 });
   expense.context.saveExpense();
@@ -128,5 +129,12 @@ export function runRecordCommitChecks() {
     failedTrip.events.tripModalClosed === 0 &&
     !failedTrip.events.toasts.includes('Gezi kaydedildi'));
 
+  const editState = { activeVehicleId: 'v1', vehicles: [{ id:'v1', name:'Araç', odometer:1250 }], refuels:[], expenses:[], reminders:[], recurring:[], budgets:{}, trips:[{ id:'t1', vehicleId:'v1', title:'Eski', route:[[41,26],[41.1,26.1]], note:'GPS notu', distance:10 }] };
+  const edited = createRecordHarness({ state: editState, editingTripId:'t1' });
+  runInNewContext(tripSource, edited.context, { timeout: 3000 }); edited.context.saveTrip();
+  check('editing a trip preserves GPS route and other metadata', edited.context.state.trips.length === 1 && edited.context.state.trips[0].route.length === 2 && edited.context.state.trips[0].note === 'GPS notu' && edited.events.toasts.includes('Gezi güncellendi'));
+  const failedEdit = createRecordHarness({ state: JSON.parse(JSON.stringify(editState)), editingTripId:'t1', failWrite:true });
+  const editBefore = failedEdit.context.stateRaw(); runInNewContext(tripSource, failedEdit.context, { timeout:3000 }); failedEdit.context.saveTrip();
+  check('failed trip edit preserves original trip and route', failedEdit.context.stateRaw() === editBefore && failedEdit.context.state.trips[0].title === 'Eski');
   return checks;
 }

@@ -71,6 +71,16 @@
     watchId = null; if (timer) clearInterval(timer); timer = null;
   }
   function cancel() { cleanup(); points = []; distance = 0; startedAt = null; renderPanel(); }
+  // Rota kayıtlarının depolama ve eşitleme boyutunu sınırla; ilk ve son noktayı koru.
+  function routeSnapshot(source) {
+    var valid = source.filter(function (p) { return Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180; });
+    var limit = 1500, count = Math.min(valid.length, limit), result = [];
+    for (var i = 0; i < count; i++) {
+      var p = valid[count === 1 ? 0 : Math.round(i * (valid.length - 1) / (count - 1))];
+      result.push([+p.lat.toFixed(5), +p.lon.toFixed(5)]);
+    }
+    return result;
+  }
   function stop() {
     var s = st(); if (!s) return;
     var start = points[0], end = points[points.length - 1];
@@ -84,7 +94,8 @@
       endDate: localKey(now),
       endTime: now.toTimeString().slice(0, 5),
       category: 'Diğer',
-      note: 'GPS ile ölçüldü · ' + points.length + ' nokta'
+      note: 'GPS ile ölçüldü · ' + points.length + ' nokta',
+      route: routeSnapshot(points)
     };
     var result = window.YakitApp.commitState(function (draft) {
       var vehicle = draft.vehicles.find(function (x) { return x.id === draft.activeVehicleId; }) || draft.vehicles[0];
@@ -120,5 +131,5 @@
     }
   }
   document.addEventListener('DOMContentLoaded', renderPanel);
-  window.YakitGPS = { supported: supported, start: start, stop: stop, cancel: cancel, renderPanel: renderPanel, haversine: haversine, state: function () { return { active: watchId != null, distance: distance, points: points.length }; }, tripMetrics: tripMetrics };
+  window.YakitGPS = { supported: supported, start: start, stop: stop, cancel: cancel, renderPanel: renderPanel, haversine: haversine, state: function () { return { active: watchId != null, distance: distance, points: points.length }; }, tripMetrics: tripMetrics, routeSnapshot: routeSnapshot };
 })();

@@ -2032,24 +2032,85 @@
         if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(savedExpense);
     }
 
-    function openTripModal() {
+    let editingTripId = null;
+    let tripDetailsMap = null;
+    let tripDetailsRequest = 0;
+    function openTripModal(id) {
         const modal = document.getElementById('trip-modal');
         if (!modal) return;
         const vehicle = getActiveVehicle();
-        document.getElementById('trip-title').value = '';
-        document.getElementById('trip-start').value = 'Ev / İstanbul';
-        document.getElementById('trip-end').value = 'Ofis / Ankara';
-        const now = new Date();
-        const dateStr = todayKey();
-        const timeStr = now.toTimeString().slice(0, 5);
-        document.getElementById('trip-start-date').value = dateStr;
-        document.getElementById('trip-start-time').value = timeStr;
-        document.getElementById('trip-end-date').value = dateStr;
-        document.getElementById('trip-end-time').value = timeStr;
-        document.getElementById('trip-start-odo').value = vehicle.odometer;
-        document.getElementById('trip-end-odo').value = vehicle.odometer + 100;
+        const trip = typeof id === 'string' ? state.trips.find(t => t.id === id && t.vehicleId === vehicle.id) : null;
+        if (typeof id === 'string' && !trip) { showToast('Gezi kaydı bulunamadı'); return; }
+        editingTripId = trip ? trip.id : null;
+        document.getElementById('trip-modal-title').textContent = trip ? 'Geziyi düzenle' : 'Gezi Ekle';
+        document.getElementById('trip-title').value = trip ? (trip.title || '') : '';
+        document.getElementById('trip-start').value = trip ? (trip.start || '') : 'Ev / İstanbul';
+        document.getElementById('trip-end').value = trip ? (trip.end || '') : 'Ofis / Ankara';
+        const category = document.getElementById('trip-category');
+        const previous = category.querySelector('[data-trip-legacy-category]');
+        if (previous) previous.remove();
+        if (trip && trip.category && !Array.from(category.options).some(o => o.value === trip.category)) {
+            const option = document.createElement('option'); option.value = trip.category; option.textContent = trip.category;
+            option.setAttribute('data-trip-legacy-category', ''); category.appendChild(option);
+        }
+        category.value = trip && trip.category ? trip.category : 'Kişisel';
+        const now = new Date(), dateStr = todayKey(), timeStr = now.toTimeString().slice(0, 5);
+        document.getElementById('trip-start-date').value = trip ? (trip.startDate || trip.date || '') : dateStr;
+        document.getElementById('trip-start-time').value = trip ? (trip.startTime || '') : timeStr;
+        document.getElementById('trip-end-date').value = trip ? (trip.endDate || trip.startDate || trip.date || '') : dateStr;
+        document.getElementById('trip-end-time').value = trip ? (trip.endTime || '') : timeStr;
+        writeDistInput('trip-start-odo', trip ? trip.startOdo : vehicle.odometer, 2);
+        writeDistInput('trip-end-odo', trip ? trip.endOdo : vehicle.odometer + 100, 2);
         updateTripDistancePreview();
         modal.classList.remove('hidden');
+    }
+    function deleteTripRecord(id) {
+        const vehicle = getActiveVehicle();
+        if (!state.trips.some(t => t.id === id && t.vehicleId === vehicle.id)) return;
+        if (!confirm('Bu gezi kaydı ve varsa kayıtlı rotası silinecek. Emin misiniz?')) return;
+        const result = stateCommit.commit(draft => {
+            const index = draft.trips.findIndex(t => t.id === id && t.vehicleId === vehicle.id);
+            if (index < 0) throw new Error('Gezi kaydı bulunamadı.');
+            draft.trips.splice(index, 1);
+        }, { afterCommit: () => { renderAll(); showToast('Gezi silindi'); } });
+        if (!result.ok) showToast(result.rollbackOk === false ? 'Gezi silinemedi. Veri güvenliği kilidi etkinleştirildi.' : 'Gezi silinemedi: ' + (result.error && result.error.message || 'kayıt hatası'));
+    }
+    function showTripDetails(id) {
+        const vehicle = getActiveVehicle();
+        const trip = state.trips.find(t => t.id === id && t.vehicleId === vehicle.id);
+        if (!trip || !window.OktanoteUI) return;
+        const route = Array.isArray(trip.route) ? trip.route.filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180).slice(0, 1500) : [];
+        if (tripDetailsMap) { tripDetailsMap.remove(); tripDetailsMap = null; }
+        const row = (label, value) => '<div class="trip-detail-row"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(value || '—') + '</strong></div>';
+        const html = '<div class="trip-details-content">' +
+            row('Başlık', trip.title) + row('Kategori', trip.category) + row('Başlangıç', trip.start) + row('Bitiş', trip.end) +
+            row('Başlangıç tarihi', [fmtDate(trip.startDate || trip.date || ''), trip.startTime || ''].filter(Boolean).join(' ')) +
+            row('Bitiş tarihi', [fmtDate(trip.endDate || ''), trip.endTime || ''].filter(Boolean).join(' ')) +
+            row('Mesafe', fmtDistance(trip.distance, 2)) + (trip.note ? row('Not', trip.note) : '') +
+            '<h4 class="trip-route-heading">Gezi rotası</h4>' +
+            (route.length ? '<div id="trip-detail-map" class="trip-detail-map" role="region" aria-label="Kayıtlı GPS rotası"></div><p class="trip-map-note">Harita internet gerektirir. Harita görüntülenirken konum alanına ait harita istekleri OpenStreetMap sunucularına gönderilir.</p>' : '<p class="trip-map-note">Bu gezi için kayıtlı GPS rotası yok. Önceki GPS kayıtlarında rota verisi saklanmamış olabilir.</p>') + '</div>';
+        OktanoteUI.open('trip-details-modal', 'Gezi ayrıntıları', html);
+        const request = ++tripDetailsRequest;
+        if (route.length) {
+            const load = window.YakitMapLoader ? window.YakitMapLoader.load() : (window.L ? Promise.resolve(window.L) : Promise.reject(new Error('Harita yüklenemedi')));
+            load.then(() => {
+                const host = document.getElementById('trip-detail-map');
+                const modal = document.getElementById('trip-details-modal');
+                if (request !== tripDetailsRequest || !host || !modal || modal.classList.contains('hidden')) return;
+                const map = L.map(host, { scrollWheelZoom: false });
+                tripDetailsMap = map;
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+                const line = L.polyline(route, { color: '#2563eb', weight: 5 }).addTo(map);
+                if (route.length > 1) map.fitBounds(line.getBounds(), { padding: [25, 25], maxZoom: 15 });
+                else map.setView(route[0], 15);
+                L.circleMarker(route[0], { radius: 6, color: '#059669', fillOpacity: 1 }).addTo(map);
+                if (route.length > 1) L.circleMarker(route[route.length - 1], { radius: 6, color: '#dc2626', fillOpacity: 1 }).addTo(map);
+                setTimeout(() => { if (tripDetailsMap === map) map.invalidateSize(); }, 50);
+            }).catch(() => {
+                const host = document.getElementById('trip-detail-map');
+                if (request === tripDetailsRequest && host) host.textContent = 'Harita yüklenemedi.';
+            });
+        }
     }
 
     function updateTripDistancePreview() {
@@ -2081,10 +2142,15 @@
             distance: dist
         };
 
+        const editId = editingTripId;
         const result = stateCommit.commit(draft => {
             const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
             if (!vehicle) throw new Error('Aktif araç bulunamadı.');
-            draft.trips.push({
+            if (editId) {
+                const existing = draft.trips.find(t => t.id === editId && t.vehicleId === vehicle.id);
+                if (!existing) throw new Error('Gezi kaydı bulunamadı.');
+                Object.assign(existing, tripData);
+            } else draft.trips.push({
                 id: window.YakitDataSafety.createId('t', draft.trips),
                 vehicleId: vehicle.id,
                 ...tripData
@@ -2094,8 +2160,9 @@
             afterCommit: () => {
                 try {
                     document.getElementById('trip-modal').classList.add('hidden');
+                    editingTripId = null;
                     renderAll();
-                    showToast('Gezi kaydedildi');
+                    showToast(editId ? 'Gezi güncellendi' : 'Gezi kaydedildi');
                 } catch (error) {
                     console.error('Gezi kaydedildi ancak ekran güncellenemedi:', error);
                     showToast('Gezi kaydedildi; ekran yenilenirken bir sorun oluştu.');

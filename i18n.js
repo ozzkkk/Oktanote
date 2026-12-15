@@ -30,6 +30,13 @@
     'Sigorta': 'Insurance', 'Kasko': 'Comprehensive insurance', 'MTV': 'Vehicle tax',
     'Hatırlatıcı için tarih veya km hedefi ekleyin.': 'Add a date or distance target for the reminder.',
     'GPS ile kayıt oluştur': 'Create GPS trip', 'GPS gezisi zaten sürüyor': 'A GPS trip is already in progress',
+    'Gezi işlemleri': 'Trip actions', 'Geziyi düzenle': 'Edit trip', 'Gezi ayrıntıları': 'Trip details',
+    'Gezi rotası': 'Trip route', 'Kayıtlı GPS rotası': 'Saved GPS route', 'Gezi güncellendi': 'Trip updated',
+    'Gezi silindi': 'Trip deleted', 'Gezi kaydı bulunamadı': 'Trip not found', 'Başlangıç tarihi': 'Start date', 'Bitiş tarihi': 'End date',
+    'GPS gezilerinin rotası kayıtla birlikte saklanır; bulut eşitleme açıksa hesabınıza da aktarılır.': 'GPS routes are saved with the trip and synced to your account if cloud sync is enabled.',
+    'Bu gezi için kayıtlı GPS rotası yok. Önceki GPS kayıtlarında rota verisi saklanmamış olabilir.': 'There is no saved GPS route for this trip. Older GPS trips may not have route data.',
+    'Harita internet gerektirir. Harita görüntülenirken konum alanına ait harita istekleri OpenStreetMap sunucularına gönderilir.': 'The map requires internet. Viewing it sends map area requests to OpenStreetMap servers.',
+    'Bu gezi kaydı ve varsa kayıtlı rotası silinecek. Emin misiniz?': 'This trip and any saved route will be deleted. Are you sure?',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',
