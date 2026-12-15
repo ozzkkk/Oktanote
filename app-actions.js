@@ -101,6 +101,8 @@
     'downloaddatarecoverybackup-1': function (event) { downloadDataRecoveryBackup(); },
     'closedatarecoverynotice-1': function (event) { closeDataRecoveryNotice(); },
     'cancelexit-1': function (event) { cancelExit(); },
+    'refuel-details': function () { showRefuelDetails(this.dataset.rid); },
+    'refuel-stored-photo': function () { openStoredRefuelPhoto(this.dataset.rid, Number(this.dataset.photoIndex)); },
     'toggletimelinemenu-1': function (event) { toggleTimelineMenu(event, this.dataset.rid); },
     'openeditrefuelmodal-1': function (event) { openEditRefuelModal(this.dataset.rid); },
     'deleterefuelrecord-1': function (event) { deleteRefuelRecord(this.dataset.rid); },

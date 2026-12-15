@@ -14,7 +14,7 @@
     volumeUnit: 'L',           // 'L' | 'galUS' | 'galUK'
     consumptionUnit: 'L/100km', // 'L/100km' | 'km/L' | 'MPG-US' | 'MPG-UK'
     currency: 'TRY',
-    dateFormat: 'YYYY-MM-DD',
+    dateFormat: 'DD/MM/YYYY',
     defaultView: 'home',
     navItems: ['timeline', 'calculator', 'stats', 'trips'], // Ana sayfa sabit; en fazla dört ek kısayol
     weekStart: 1,              // 1=Pazartesi, 0=Pazar
@@ -43,9 +43,7 @@
     AZN: { symbol: '₼', name: 'Azerbaycan Manatı', locale: 'az-AZ' }
   };
 
-  var DATE_FORMATS = ['YYYY-MM-DD', 'DD.MM.YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'D MMM YYYY'];
-  var TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-  var EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DATE_FORMATS = ['DD/MM/YYYY'];
 
   var VEHICLE_ICONS = [
     { id: 'car', label: 'Otomobil' },
@@ -101,7 +99,7 @@
     if (['L', 'galUS', 'galUK'].indexOf(settings.volumeUnit) < 0) settings.volumeUnit = 'L';
     if (['L/100km', 'km/L', 'MPG-US', 'MPG-UK'].indexOf(settings.consumptionUnit) < 0) settings.consumptionUnit = 'L/100km';
     if (!CURRENCIES[settings.currency]) settings.currency = 'TRY';
-    if (DATE_FORMATS.indexOf(settings.dateFormat) < 0) settings.dateFormat = 'YYYY-MM-DD';
+    if (DATE_FORMATS.indexOf(settings.dateFormat) < 0) settings.dateFormat = 'DD/MM/YYYY';
     settings.weekStart = Number(settings.weekStart) === 0 ? 0 : 1;
     var navAllowed = ['timeline', 'calculator', 'stats', 'trips', 'reports', 'expenses', 'vehicles'];
     var navInput = Array.isArray(settings.navItems) ? settings.navItems : ['timeline', 'calculator', 'stats', 'trips'];
@@ -280,14 +278,7 @@
     var s = String(iso || '');
     var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m) return s;
-    var y = m[1], mo = m[2], d = m[3];
-    switch (settings.dateFormat) {
-      case 'DD.MM.YYYY': return d + '.' + mo + '.' + y;
-      case 'DD/MM/YYYY': return d + '/' + mo + '/' + y;
-      case 'MM/DD/YYYY': return mo + '/' + d + '/' + y;
-      case 'D MMM YYYY': return parseInt(d, 10) + ' ' + (settings.language === 'en' ? EN_MONTHS : TR_MONTHS)[parseInt(mo, 10) - 1] + ' ' + y;
-      default: return y + '-' + mo + '-' + d;
-    }
+    return m[3] + '/' + m[2] + '/' + m[1];
   }
 
   // ---------- araç simgesi ----------

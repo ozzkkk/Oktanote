@@ -20,11 +20,9 @@
     if (l === 'tr' || l === 'en') return l;
     return (window.YakitI18n && window.YakitI18n.getLang && window.YakitI18n.getLang() === 'en') ? 'en' : 'tr';
   }
-  function trDate(iso) { var p = String(iso).split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
-  function enDate(iso) {
-    var M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    var p = String(iso).split('-'); return M[Number(p[1]) - 1] + ' ' + Number(p[2]) + ', ' + p[0];
-  }
+  function trDate(iso) { var p = String(iso).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function enDate(iso) { return trDate(iso); }
+
   function appVersion() {
     return (window.YakitSettings && window.YakitSettings.APP_VERSION) || '12.9.39';
   }
@@ -731,7 +729,7 @@
   }
   function docPlain(list, l) {
     var head = l === 'en'
-      ? 'Version ' + DOC_VERSION + ' · Effective ' + EFFECTIVE
+      ? 'Version ' + DOC_VERSION + ' · Effective ' + enDate(EFFECTIVE)
       : 'Sürüm ' + DOC_VERSION + ' · Yürürlük tarihi ' + trDate(EFFECTIVE);
     var out = [head, ''];
     list.forEach(function (s, i) {
@@ -757,7 +755,7 @@
   function changelogPlain(l) {
     var out = [];
     CHANGELOG.forEach(function (c) {
-      out.push(c.v + ' — ' + c.date);
+      out.push(c.v + ' — ' + trDate(c.date));
       (l === 'en' ? c.en : c.tr).forEach(function (t) { out.push('  • ' + t); });
       out.push('');
     });

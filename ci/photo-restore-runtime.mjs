@@ -137,6 +137,7 @@ export async function runPhotoRestoreRuntimeChecks() {
     extractFunction(source, 'async function idbReplaceAllPhotos('),
     extractFunction(source, 'async function resolvePhotoUrl('),
     extractFunction(source, 'async function openRefuelPhoto('),
+    extractFunction(source, 'async function showRefuelPhotoReference('),
     extractFunction(source, 'function closeRefuelPhotoViewer('),
     extractMethod(source, 'replaceAllPhotos: async (records) => {')
   ];

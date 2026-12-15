@@ -6,6 +6,46 @@
         renderSection('timeline');
     }
 
+    // Kayıt fotoğraflarını yalnızca yerel data/blob URL ile göster; geciken yükleme
+    // başka bir render ya da silinmiş kaydın öğesini güncelleyemez.
+    function loadRefuelImages(root) {
+        if (!root) return;
+        root.querySelectorAll('img[data-refuel-image]').forEach(async img => {
+            const record = state.refuels.find(r => r.id === img.dataset.refuelImage);
+            const index = Number(img.dataset.photoIndex);
+            const ref = record && Array.isArray(record.photos) && record.photos[index];
+            if (!ref) return;
+            try {
+                const url = await resolvePhotoUrl(ref);
+                const current = state.refuels.find(r => r.id === img.dataset.refuelImage);
+                if (!img.isConnected || !current || !Array.isArray(current.photos) || current.photos[index] !== ref) return;
+                if (typeof url !== 'string' || !/^(blob:|data:image\/)/i.test(url)) return;
+                img.onload = () => { if (img.isConnected) img.classList.add('is-loaded'); };
+                img.src = url;
+            } catch (e) { console.warn('Dolum fotoğrafı yüklenemedi:', e); }
+        });
+    }
+    function showRefuelDetails(id) {
+        const vehicle = getActiveVehicle();
+        const r = state.refuels.find(item => item.id === id && vehicle && item.vehicleId === vehicle.id);
+        if (!r || !window.OktanoteUI) return;
+        openTimelineMenuId = null;
+        renderSection('timeline');
+        const S = window.YakitSettings;
+        const price = Number(r.pricePerLiter) > 0 ? (S ? S.pricePerVolume(r.pricePerLiter) : formatCurrency(r.pricePerLiter)) + ' / ' + volLabel() : '—';
+        const row = (label, value) => '<div class="refuel-detail-row"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(value || '—') + '</strong></div>';
+        const photos = Array.isArray(r.photos) ? r.photos.map((_, index) => '<button type="button" class="refuel-thumbnail" data-app-action="refuel-stored-photo" data-rid="' + escapeHtml(r.id) + '" data-photo-index="' + index + '" aria-label="Dolum fotoğrafını büyüt"><img data-refuel-image="' + escapeHtml(r.id) + '" data-photo-index="' + index + '" alt="Dolum fotoğrafı"><span class="refuel-thumbnail-fallback">Fotoğraf</span></button>').join('') : '';
+        const html = '<div class="refuel-details">' + row('Tarih', fmtDate(r.date)) + row('Saat', r.time) + row('Sayaç', fmtDistance(r.odometer, 0)) + row('Yakıt miktarı', fmtVolume(r.liters, 2)) + row('Litre fiyatı', price) + row('Toplam maliyet', formatCurrency(r.totalCost)) + row('Yakıt türü', r.fuelType) + row('Depo', r.fullTank === false ? 'Kısmi dolum' : 'Tam dolum') + row('İstasyon', r.station) + row('Hava durumu', r.weather) + (r.note ? row('Not', r.note) : '') + (photos ? '<div class="refuel-detail-photos">' + photos + '</div>' : '') + '</div>';
+        const modal = OktanoteUI.open('refuel-details-modal', 'Dolum ayrıntıları', html);
+        loadRefuelImages(modal);
+    }
+    async function openStoredRefuelPhoto(id, index) {
+        const vehicle = getActiveVehicle();
+        const record = state.refuels.find(r => r.id === id && vehicle && r.vehicleId === vehicle.id);
+        const ref = record && Array.isArray(record.photos) ? record.photos[index] : null;
+        if (ref) await showRefuelPhotoReference(ref);
+    }
+
     function deleteRefuelRecord(id) {
         if (!confirm('Bu dolum kaydı silinecek. Emin misiniz?')) return;
         openTimelineMenuId = null;
@@ -233,10 +273,13 @@
 
     async function openRefuelPhoto(idx) {
         const ref = currentRefuelPhotos[idx];
-        if (!ref) return;
+        if (ref) await showRefuelPhotoReference(ref);
+    }
+
+    async function showRefuelPhotoReference(ref) {
         try {
             const url = await resolvePhotoUrl(ref);
-            if (!url) { showToast('Fotoğraf açılamadı'); return; }
+            if (typeof url !== 'string' || !/^(blob:|data:image\/)/i.test(url)) { showToast('Fotoğraf açılamadı'); return; }
             const viewer = document.getElementById('refuel-photo-viewer');
             const image = document.getElementById('refuel-photo-viewer-image');
             if (!viewer || !image) return;

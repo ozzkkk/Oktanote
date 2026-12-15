@@ -98,7 +98,7 @@
       '<div class="space-y-2">' + (rows.length ? rows.map(function (r) {
         return '<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">' +
           '<div><div class="text-sm font-semibold text-slate-800">' + esc(r.category) + ' · ' + money(r.amount) + '</div>' +
-          '<div class="text-[11px] text-slate-500">Her ' + r.intervalMonths + ' ayda bir · sonraki: ' + esc(r.nextDate) + '</div></div>' +
+          '<div class="text-[11px] text-slate-500">Her ' + r.intervalMonths + ' ayda bir · sonraki: ' + esc(S() ? S().formatDate(r.nextDate) : r.nextDate) + '</div></div>' +
           '<button type="button" data-rec-del="' + esc(r.id) + '" class="no-print text-rose-500 text-xs font-semibold">Sil</button></div>';
       }).join('') : '<div class="text-xs text-slate-400">Tekrarlayan gider yok.</div>') + '</div>' +
       '<div class="bg-slate-50 rounded-xl p-3 space-y-2 border border-slate-200">' +
