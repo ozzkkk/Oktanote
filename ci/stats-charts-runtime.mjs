@@ -34,6 +34,9 @@ export function runStatsChartsChecks(){
   const short=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,500);
   const tall=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,1000);
   check('chart height grows with available screen height and is capped',short.includes('height="250"')&&tall.includes('height="370"')&&coordsOf(tall)[0][1]>coordsOf(short)[0][1]);
+  const fitting=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,640,509);
+  const fittingCustom=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,560,365,60);
+  check('chart adapts to usable content height including expanded date filters',fitting.includes('height="199"')&&fittingCustom.includes('height="90"'));
   const close=lineMarkup([{date:'2026-01-01',value:5.641},{date:'2026-02-01',value:5.642}],'consumption');
   const ticks=[...close.matchAll(/class="stats-axis-label">([^<]+)/g)].map(m=>m[1]);
   check('axis labels use enough precision for close values',new Set(ticks).size===4);

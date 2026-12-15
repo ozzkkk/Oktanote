@@ -80,14 +80,14 @@
     if(type==='cost-km'&&s&&s.displayToKm)return value*s.displayToKm(1);
     return value;
   }
-  function lineMarkup(points,type,style,zoom,viewport,screenHeight){
+  function lineMarkup(points,type,style,zoom,viewport,screenHeight,availableHeight,minHeight){
     style=style||'points'; zoom=zoom||1;
     var vals=points.map(function(p){return displayValue(p.value,type);});
     var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),spread=max-min;
     var padValue=spread?spread*.15:Math.max(Math.abs(max)*.05,.1);
     var lower=Math.max(0,min-padValue),upper=max+padValue,span=upper-lower;
     // Use the available screen height while retaining scrolling on small displays.
-    var plotHeight=Math.max(220,Math.min(340,Math.round((Number(screenHeight)||735)*0.34)));
+    var plotHeight=Number(availableHeight)>0 ? Math.max(Number(minHeight)||110,Math.min(340,Math.round(Number(availableHeight)-340))) : Math.max(220,Math.min(340,Math.round((Number(screenHeight)||735)*0.34)));
     var top=16,bottom=top+plotHeight,svgHeight=bottom+14;
     function numericLabel(v,digits){return window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,digits):v.toFixed(digits);}
     var ticks=[upper,upper-span/3,upper-span*2/3,lower],digits=2,labels;
@@ -122,8 +122,12 @@
     if(!rg){graph.innerHTML='';status.textContent='Geçerli başlangıç ve bitiş tarihlerini seçin.';return;}
     var points=build(data,rg,type);status.textContent=points.length?points.length+' veri noktası':'Seçili dönemde grafik için yeterli veri yok.';
     if(!points.length){graph.innerHTML='';return;}
-    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth,window.innerHeight);return;}
+    var main=document.querySelector('#app > main'), available=main ? main.clientHeight : 0;
+    if (available && !dates.hidden) available-=dates.offsetHeight+10;
+    var minHeight=dates.hidden?110:60;
+    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth,window.innerHeight,available,minHeight);return;}
     graph.style.setProperty('--stats-zoom',card.dataset.zoom||'1');
+    graph.style.setProperty('--stats-height',(available>0 ? Math.max(minHeight,Math.min(340,available-340)) : 220)+'px');
     var max=Math.max.apply(null,points.map(function(p){return p.value;}))||1;
     graph.innerHTML=points.map(function(p){var label=p.date.length===7?p.date:(window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date);var value=format(p.value,type);return '<div class="stats-bar-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><span class="stats-bar-value">'+esc(value)+'</span><div class="stats-bar-track"><span class="stats-bar-fill" style="height:'+Math.max(2,p.value/max*100).toFixed(2)+'%"></span></div><span class="stats-bar-label">'+esc(label)+'</span></div>';}).join('');
   }
@@ -140,7 +144,7 @@
   function mount(){
     var carousel=document.getElementById('stats-carousel'),tabs=document.getElementById('stats-tabs');if(!carousel||!tabs||mounted)return;
     tabs.innerHTML=definitions.map(function(d,i){return '<button type="button" id="stats-tab-'+d.id+'" role="tab" aria-controls="stats-panel-'+d.id+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" data-index="'+i+'">'+esc(d.title)+'</button>';}).join('');
-    carousel.innerHTML=definitions.map(function(d){return '<article id="stats-panel-'+d.id+'" role="tabpanel" aria-labelledby="stats-tab-'+d.id+'" class="stats-card" data-chart="'+d.id+'" data-style="points" data-zoom="1"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p><div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' grafiği"></div><p class="stats-note">'+esc(d.note)+'</p><p class="stats-note">'+(isBar(d.id)?'':'Noktalar kayıt sırasına göre eşit aralıklarla gösterilir. Kesik çizgi verilerin aritmetik ortalamasıdır.')+'</p>'+toolbar(d)+'</article>';}).join('');
+    carousel.innerHTML=definitions.map(function(d){return '<article id="stats-panel-'+d.id+'" role="tabpanel" aria-labelledby="stats-tab-'+d.id+'" class="stats-card" data-chart="'+d.id+'" data-style="points" data-zoom="1"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p><div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' grafiği"></div><details class="stats-details"><summary>Grafik bilgisi</summary><p class="stats-note">'+esc(d.note)+'</p>'+(isBar(d.id)?'':'<p class="stats-note">Noktalar kayıt sırasına göre eşit aralıklarla gösterilir. Kesik çizgi verilerin aritmetik ortalamasıdır.</p>')+'</details>'+toolbar(d)+'</article>';}).join('');
     tabs.addEventListener('click',function(e){var t=e.target.closest('[role="tab"]');if(t)goTo(Number(t.dataset.index));});
     tabs.addEventListener('keydown',function(e){if(!e.target.matches('[role="tab"]'))return;var n=Number(e.target.dataset.index);if(e.key==='ArrowRight')n=Math.min(n+1,definitions.length-1);else if(e.key==='ArrowLeft')n=Math.max(n-1,0);else if(e.key==='Home')n=0;else if(e.key==='End')n=definitions.length-1;else return;e.preventDefault();goTo(n);tabs.children[n].focus();});
     carousel.addEventListener('change',function(e){var card=e.target.closest('.stats-card');if(card)draw(card);});
