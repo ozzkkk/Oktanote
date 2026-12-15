@@ -42,6 +42,8 @@
     'Ortalama tüketim için en az iki geçerli tam depo dolumu gerekir. Tüketimi elle girebilirsiniz.': 'Average consumption requires at least two valid full-tank fill-ups. You can enter consumption manually.',
     'Kayıtlı yakıt fiyatı yok. Fiyatı elle girebilirsiniz.': 'No fuel price is recorded. You can enter one manually.',
     'Yakıt fiyatı girin': 'Enter fuel price', 'Tüketim girin': 'Enter consumption',
+    'Dolum işlemleri': 'Fill-up actions', 'Dolum ayrıntıları': 'Fill-up details', 'Dolum fotoğrafını büyüt': 'Enlarge fill-up photo',
+    'Dolum fotoğrafı': 'Fill-up photo', 'Litre fiyatı': 'Price per litre', 'Yakıt miktarı': 'Fuel amount', 'Sayaç': 'Odometer', 'Depo': 'Tank',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',

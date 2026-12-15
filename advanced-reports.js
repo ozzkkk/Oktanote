@@ -23,6 +23,7 @@
     var end=addDays(r.start,-1);return {start:addDays(end,-days+1),end:end};
   }
   function sum(a,fn){return a.reduce(function(s,x){return s+(Number(fn(x))||0);},0);}
+  function displayDate(v){return window.YakitSettings ? window.YakitSettings.formatDate(v) : String(v || '');}
   function money(v){var s=window.YakitSettings;return s&&s.money?s.money(v):new Intl.NumberFormat('tr-TR',{style:'currency',currency:(s&&s.get?s.get().currency:'TRY')}).format(v);}
   function setMode(mode){
     var m=document.getElementById('report-period-mode');if(m)m.value=mode;
@@ -46,13 +47,13 @@
     var fuelTotal=sum(fuel,function(x){return x.totalCost;}),otherTotal=sum(other,function(x){return x.amount;}),total=fuelTotal+otherTotal;
     var prevTotal=sum(pf,function(x){return x.totalCost;})+sum(po,function(x){return x.amount;});
     var liters=sum(fuel,function(x){return x.liters;}),diff=total-prevTotal,pct=prevTotal>0?diff/prevTotal*100:null;
-    document.getElementById('report-period-label').textContent=r.start+' – '+r.end+' · '+((latest.vehicle&&latest.vehicle.name)||'Seçili araç');
-    var printPeriod=document.getElementById('report-print-period');if(printPeriod)printPeriod.textContent=((latest.vehicle&&latest.vehicle.name)||'Seçili araç')+' · '+r.start+' – '+r.end;
+    document.getElementById('report-period-label').textContent=displayDate(r.start)+' – '+displayDate(r.end)+' · '+((latest.vehicle&&latest.vehicle.name)||'Seçili araç');
+    var printPeriod=document.getElementById('report-print-period');if(printPeriod)printPeriod.textContent=((latest.vehicle&&latest.vehicle.name)||'Seçili araç')+' · '+displayDate(r.start)+' – '+displayDate(r.end);
     function tile(title,value,sub){return '<div class="rounded-xl border border-slate-100 bg-white p-3"><div class="text-[10px] font-semibold text-slate-400">'+title+'</div><div class="mt-1 text-base font-bold text-slate-800">'+value+'</div><div class="mt-0.5 text-[10px] text-slate-500">'+sub+'</div></div>';}
     var volume=liters.toFixed(2).replace('.',',')+' L';
-    document.getElementById('report-period-summary').innerHTML=tile('Yakıt gideri',money(fuelTotal),fuel.length+' dolum · '+volume)+tile('Diğer giderler',money(otherTotal),other.length+' kayıt')+tile('Toplam harcama',money(total),'Seçili dönem')+tile('Önceki dönem',money(prevTotal),prev.start+' – '+prev.end);
+    document.getElementById('report-period-summary').innerHTML=tile('Yakıt gideri',money(fuelTotal),fuel.length+' dolum · '+volume)+tile('Diğer giderler',money(otherTotal),other.length+' kayıt')+tile('Toplam harcama',money(total),'Seçili dönem')+tile('Önceki dönem',money(prevTotal),displayDate(prev.start)+' – '+displayDate(prev.end));
     var trend=prevTotal>0?(diff>0?'artış':diff<0?'azalış':'değişim yok'):(total>0?'önceki dönemde kayıt yok':'harcama yok');
-    document.getElementById('report-period-comparison').innerHTML='<div class="font-semibold text-slate-700">Önceki eşdeğer dönem karşılaştırması</div><div class="flex items-center justify-between gap-2"><span>Harcama farkı</span><strong>'+money(Math.abs(diff))+' '+(diff>0?'artış':diff<0?'azalış':'')+'</strong></div><div class="flex items-center justify-between gap-2"><span>Değişim</span><strong>'+(pct===null?trend:((pct>0?'+':'')+pct.toFixed(1).replace('.',',')+'% · '+trend))+'</strong></div><div class="text-[10px] text-slate-400">Karşılaştırma aralığı: '+prev.start+' – '+prev.end+'</div>';
+    document.getElementById('report-period-comparison').innerHTML='<div class="font-semibold text-slate-700">Önceki eşdeğer dönem karşılaştırması</div><div class="flex items-center justify-between gap-2"><span>Harcama farkı</span><strong>'+money(Math.abs(diff))+' '+(diff>0?'artış':diff<0?'azalış':'')+'</strong></div><div class="flex items-center justify-between gap-2"><span>Değişim</span><strong>'+(pct===null?trend:((pct>0?'+':'')+pct.toFixed(1).replace('.',',')+'% · '+trend))+'</strong></div><div class="text-[10px] text-slate-400">Karşılaştırma aralığı: '+displayDate(prev.start)+' – '+displayDate(prev.end)+'</div>';
     latest.filtered={refuels:fuel,expenses:other,range:r,previous:prev,totals:{fuel:fuelTotal,other:otherTotal,total:total,previous:prevTotal}};
     renderCharts(fuel,other,r,mode.value);
   }

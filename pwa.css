@@ -80,3 +80,31 @@ html[data-theme="dark"] .trip-menu-options { background:#1e293b; border-color:#4
 html[data-theme="dark"] .trip-menu-options button, html[data-theme="dark"] .trip-detail-row strong, html[data-theme="dark"] .trip-route-heading { color:#f1f5f9; }
 html[data-theme="dark"] .trip-menu-options button:hover, html[data-theme="dark"] .trip-menu summary:hover { background:#334155; }
 html[data-theme="dark"] .trip-detail-row, html[data-theme="dark"] .trip-map-note, html[data-theme="dark"] .trip-gps-notice { color:#cbd5e1; }
+
+.refuel-card { position:relative; padding:15px; border:1px solid #e2e8f0; border-radius:18px; background:#fff; box-shadow:0 2px 7px #0f172a0b; display:grid; gap:8px; }
+.refuel-card-head { display:flex; align-items:center; gap:6px; }
+.refuel-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:baseline; color:#334155; font-size:13px; }
+.refuel-grid > :last-child { text-align:right; overflow-wrap:anywhere; }
+.refuel-grid > :first-child { min-width:0; overflow-wrap:anywhere; }
+.refuel-grid-head { flex:1; font-size:14px; color:#0f172a; }
+.refuel-metrics { border-top:1px solid #e2e8f0; padding-top:10px; font-weight:700; color:#047857; }
+.refuel-station { color:#64748b; font-size:12px; }
+.refuel-menu-wrap { position:relative; flex:none; }
+.refuel-menu-trigger { display:flex; align-items:center; justify-content:center; width:32px; height:32px; color:#64748b; border-radius:50%; }
+.refuel-menu-trigger:hover { background:#f1f5f9; }
+.refuel-menu-options { position:absolute; right:0; top:34px; z-index:30; width:130px; background:white; border:1px solid #cbd5e1; border-radius:12px; padding:4px; box-shadow:0 8px 20px #0f172a22; }
+.refuel-menu-options button { display:block; width:100%; padding:9px 10px; text-align:left; border-radius:8px; color:#334155; font-size:12px; }
+.refuel-menu-options button:hover { background:#f1f5f9; }
+.refuel-thumbnail { position:relative; width:56px; height:56px; border-radius:10px; background:#f1f5f9; border:1px solid #cbd5e1; overflow:hidden; flex:none; }
+.refuel-thumbnail img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; }
+.refuel-thumbnail img.is-loaded { opacity:1; }
+.refuel-thumbnail-fallback { font-size:9px; color:#64748b; }
+.refuel-details { display:grid; gap:10px; }
+.refuel-detail-row { display:flex; justify-content:space-between; align-items:baseline; gap:14px; color:#64748b; font-size:12px; }
+.refuel-detail-row strong { color:#1e293b; text-align:right; overflow-wrap:anywhere; }
+.refuel-detail-photos { display:flex; flex-wrap:wrap; gap:8px; padding-top:8px; }
+html[data-theme="dark"] .refuel-card, html[data-theme="dark"] .refuel-menu-options { background:#1e293b; border-color:#475569; }
+html[data-theme="dark"] .refuel-grid, html[data-theme="dark"] .refuel-grid-head, html[data-theme="dark"] .refuel-menu-options button, html[data-theme="dark"] .refuel-detail-row strong { color:#f1f5f9; }
+html[data-theme="dark"] .refuel-metrics { border-color:#475569; color:#6ee7b7; }
+html[data-theme="dark"] .refuel-menu-options button:hover, html[data-theme="dark"] .refuel-menu-trigger:hover { background:#334155; }
+html[data-theme="dark"] .refuel-detail-row, html[data-theme="dark"] .refuel-station { color:#cbd5e1; }

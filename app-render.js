@@ -114,7 +114,6 @@
         // v11.1: arama / filtre / sıralama / sayfalama
         const sortedAllTimeline = [...vRefuels].sort(compareRefuelsDesc);
         const prevMapTimeline = new Map(sortedAllTimeline.map((r, i) => [r.id, sortedAllTimeline[i + 1]]));
-        const seqMapTimeline = new Map(sortedAllTimeline.map((r, i) => [r.id, sortedAllTimeline.length - i]));
         const tlBrowse = window.YakitBrowse
             ? window.YakitBrowse.applyRefuels(sortedAllTimeline)
             : { items: sortedAllTimeline, shown: sortedAllTimeline.length, filtered: sortedAllTimeline.length, total: sortedAllTimeline.length, hasMore: false, active: false };
@@ -125,74 +124,41 @@
         }
         if (timelineListEl) {
             const sortedRefuelsTimeline = tlBrowse.items;
-            timelineListEl.innerHTML = sortedRefuelsTimeline.map((r, i) => {
+            timelineListEl.innerHTML = sortedRefuelsTimeline.map(r => {
                 const prev = prevMapTimeline.get(r.id);
-                const isFull = r.fullTank !== false;
                 const iv = consByEndId.get(r.id);
-                let consText;
-                if (!isFull) {
-                    consText = '<span class="text-[11px] font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md shrink-0">Kısmi dolum</span>';
-                } else if (iv) {
-                    consText = `<span class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md shrink-0">${fmtConsumption(iv.l100, 1)}</span>`;
-                } else if (r.id === consumptionAnalysis.firstFullId) {
-                    consText = '<span class="text-[11px] font-medium text-slate-400">İlk tam dolum</span>';
-                } else {
-                    consText = '<span class="text-[11px] font-medium text-slate-400">Tam dolum</span>';
-                }
-                let kmDiffText = '';
-                if (prev && r.odometer > prev.odometer) {
-                    kmDiffText = ` (+${fmtDistance(r.odometer - prev.odometer, 0)})`;
-                }
+                const diff = prev && Number(r.odometer) > Number(prev.odometer) ? Number(r.odometer) - Number(prev.odometer) : null;
+                const temp = String(r.weather || '').match(/[-+]?\d+(?:[.,]\d+)?\s*°\s*[CF]/i);
+                const S = window.YakitSettings;
+                const price = Number(r.pricePerLiter) > 0 ? (S ? S.pricePerVolume(r.pricePerLiter) : formatCurrency(r.pricePerLiter)) + ' / ' + volLabel() : '—';
+                const costDistance = iv && Number.isFinite(iv.costPerKm) ? formatCurrency(iv.costPerKm * (S ? S.displayToKm(1) : 1)) + ' / ' + distLabel() : '—';
+                const consumption = iv && Number.isFinite(iv.l100) ? fmtConsumption(iv.l100, 1) : '—';
+                const safeId = escapeHtml(r.id);
                 const isMenuOpen = openTimelineMenuId === r.id;
-                const safeId = escapeHtml(r.id); // data-* özniteliğinde kullanılır
                 return `
-                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5 relative">
-                        <div class="flex justify-between items-start gap-2">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                                    #${seqMapTimeline.get(r.id)}
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="font-bold text-slate-800 text-sm truncate">Dolum · ${Number(r.liters || 0).toFixed(2).replace('.', ',')} L</div>
-                                    <div class="text-[11px] text-slate-400 truncate">${escapeHtml(fmtDate(r.date))} ${escapeHtml(r.time || '')} · ${fmtDistance(r.odometer, 0)}<span class="text-emerald-600 font-semibold">${kmDiffText}</span></div>
-                                </div>
-                            </div>
-                            <div class="flex items-start gap-1.5 shrink-0">
-                                <div class="text-right">
-                                    <div class="font-bold text-slate-800 text-sm">${formatCurrency(r.totalCost)}</div>
-                                    <div class="text-[11px] text-slate-400">${formatCurrency(r.pricePerLiter)}/L</div>
-                                </div>
-                                <div class="relative">
-                                    <button type="button" data-rid="${safeId}" data-app-action="toggletimelinemenu-1" class="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition -mr-1">
-                                        <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
-                                    </button>
-                                    ${isMenuOpen ? `
-                                        <div data-app-action="event-stoppropagation-1" class="absolute right-0 top-8 w-32 bg-white rounded-xl shadow-lg border border-slate-200/80 py-1 z-30 text-xs overflow-hidden">
-                                            <button type="button" data-rid="${safeId}" data-app-action="openeditrefuelmodal-1" class="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 font-medium transition">
-                                                <i class="fa-solid fa-pen text-[11px] text-slate-500 w-3.5"></i>
-                                                <span>Düzenle</span>
-                                            </button>
-                                            <button type="button" data-rid="${safeId}" data-app-action="deleterefuelrecord-1" class="w-full px-3.5 py-2 text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-medium transition">
-                                                <i class="fa-solid fa-trash text-[11px] w-3.5"></i>
-                                                <span>Sil</span>
-                                            </button>
-                                        </div>
-                                    ` : ''}
-                                </div>
+                    <article class="refuel-card">
+                        <div class="refuel-card-head">
+                            <div class="refuel-grid refuel-grid-head"><strong>${escapeHtml(fmtDate(r.date) || '—')}</strong><strong>${escapeHtml(fmtDistance(r.odometer, 0))}</strong></div>
+                            <div class="refuel-menu-wrap">
+                                <button type="button" data-rid="${safeId}" data-app-action="toggletimelinemenu-1" class="refuel-menu-trigger" aria-label="Dolum işlemleri" aria-expanded="${isMenuOpen}"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>
+                                ${isMenuOpen ? `<div data-app-action="event-stoppropagation-1" class="refuel-menu-options">
+                                    <button type="button" data-rid="${safeId}" data-app-action="refuel-details">Ayrıntılar</button>
+                                    <button type="button" data-rid="${safeId}" data-app-action="openeditrefuelmodal-1">Düzenle</button>
+                                    <button type="button" data-rid="${safeId}" data-app-action="deleterefuelrecord-1">Sil</button>
+                                </div>` : ''}
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                            <span class="truncate max-w-[140px]"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHtml(r.station || 'Belirtilmedi')}</span>
-                            <div class="flex items-center gap-2 ml-auto">
-                                ${r.weather ? `<span class="bg-slate-100 px-2 py-0.5 rounded-md">${escapeHtml(r.weather)}</span>` : ''}
-                                ${consText}
-                            </div>
-                        </div>
-                    </div>
-                `;
+                        <div class="refuel-grid"><span>${escapeHtml(fmtVolume(r.liters, 2))}</span><span>${escapeHtml(price)}</span></div>
+                        <div class="refuel-grid"><span>${escapeHtml(formatCurrency(r.totalCost))}</span><span>${diff === null ? '—' : '+' + escapeHtml(fmtDistance(diff, 0))}</span></div>
+                        <div class="refuel-grid refuel-metrics"><span>${escapeHtml(consumption)}</span><span>${escapeHtml(costDistance)}</span></div>
+                        <div class="refuel-grid refuel-station"><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(r.station || 'Belirtilmedi')}</span><span>${temp ? escapeHtml(temp[0]) : '—'}</span></div>
+                        ${Array.isArray(r.photos) && r.photos.length ? `<button type="button" class="refuel-thumbnail" data-app-action="refuel-stored-photo" data-rid="${safeId}" data-photo-index="0" aria-label="Dolum fotoğrafını büyüt"><img data-refuel-image="${safeId}" data-photo-index="0" alt="Dolum fotoğrafı"><span class="refuel-thumbnail-fallback">Fotoğraf</span></button>` : ''}
+                    </article>`;
             }).join('') || (tlBrowse.active
                 ? '<div class="text-center text-xs text-slate-400 py-8">Filtreye uyan kayıt yok. Filtreleri temizleyebilirsiniz.</div>'
                 : '<div class="text-center text-xs text-slate-400 py-8">Henüz kayıt bulunmuyor.</div>');
+            loadRefuelImages(timelineListEl);
+
         }
 
     }
@@ -455,7 +421,7 @@
                             </div>
                         </div>
                         <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                            <span>${escapeHtml(t.startDate || t.date || '')} ${escapeHtml(t.startTime || '')} → ${escapeHtml(t.endTime || '')}</span>
+                            <span>${escapeHtml(fmtDate(t.startDate || t.date || ''))} ${escapeHtml(t.startTime || '')} → ${escapeHtml(t.endTime || '')}</span>
                             ${t.startOdo !== undefined && t.endOdo !== undefined ? `<span>${fmtDistance(t.startOdo, 0)} - ${fmtDistance(t.endOdo, 0)}</span>` : ''}
                         </div>
                     </div>

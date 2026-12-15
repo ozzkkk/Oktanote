@@ -15,9 +15,13 @@
     if (successMessage) toast(successMessage);
     return true;
   }
-  function loc() { return (S && S.get().language === 'en') ? 'en-GB' : 'tr-TR'; }
 
   // ---------- yeniden kullanılabilir satırlar ----------
+  function formatLocalDateTime(value) {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    return S.formatDate(window.OktanoteDate.toDateKey(d)) + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  }
   function row(opts) {
     var iconBg = opts.iconBg || '#eef2ff';
     var iconFg = opts.iconFg || '#4f46e5';
@@ -105,7 +109,7 @@
     var cur = S.CURRENCIES[s.currency] || S.CURRENCIES.TRY;
 
     var lastBackup = s.lastBackupAt
-      ? new Date(s.lastBackupAt).toLocaleString(loc(), { dateStyle: 'medium', timeStyle: 'short' })
+      ? formatLocalDateTime(s.lastBackupAt)
       : 'Henüz yedek alınmadı';
 
     var html = '';
@@ -128,7 +132,7 @@
       row({ icon: 'coins', iconBg: '#dcfce7', iconFg: '#059669', title: 'Para birimi',
             desc: cur.name, badge: cur.symbol, action: 'currency' }),
       row({ icon: 'calendar-days', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Tarih biçimi',
-            desc: S.formatDate('2026-04-18'), badge: s.dateFormat, action: 'dateformat' }),
+            desc: S.formatDate('2026-04-18'), badge: 'DD/MM/YYYY' }),
       row({ icon: 'house', iconBg: '#fef3c7', iconFg: '#d97706', title: 'Varsayılan sayfa',
             desc: 'Uygulama açılınca gösterilecek ekran', badge: viewLabel(s.defaultView), action: 'defaultview' }),
       row({ icon: 'sliders', iconBg: '#e0e7ff', iconFg: '#4f46e5', title: 'Alt menüyü düzenle',
@@ -249,7 +253,7 @@
     if (!S || !S.getAutoBackupStatus) return '';
     var st = S.getAutoBackupStatus();
     if (!st || st.ok !== false || !S.get().autoLocalBackup) return '';
-    var when = st.at ? new Date(st.at).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' }) : '';
+    var when = st.at ? formatLocalDateTime(st.at) : '';
     return '<div class="mb-2 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-[11px] text-rose-800">' +
       '<div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Otomatik yedek alınamadı</div>' +
       '<div class="mt-0.5 text-rose-700">' + esc(st.error || 'Bilinmeyen hata') + (when ? ' · ' + esc(when) : '') + '</div>' +
@@ -269,7 +273,7 @@
       }
       box.innerHTML = errHtml + '<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-2">Son yedekler (' + list.length + ')</div>' +
         list.map(function (m) {
-          var when = new Date(m.createdAt).toLocaleString(loc(), { dateStyle: 'medium', timeStyle: 'short' });
+          var when = formatLocalDateTime(m.createdAt);
           var sum = m.summary || {};
           return '<div class="flex items-center gap-2 py-2 border-t border-slate-100">' +
             '<span class="flex-1 min-w-0">' +
@@ -512,13 +516,6 @@
           return { value: k, label: S.CURRENCIES[k].symbol + '  ' + S.CURRENCIES[k].name, desc: k };
         }), s.currency, function (v) { saveSetting('currency', v, 'Para birimi güncellendi', applyUnits); });
         break;
-      case 'dateformat':
-        openPicker('Tarih biçimi', S.DATE_FORMATS.map(function (f) {
-          var save = S.get().dateFormat; S.set('dateFormat', f);
-          var ex = S.formatDate('2026-04-18'); S.set('dateFormat', save);
-          return { value: f, label: f, desc: 'Örnek: ' + ex };
-        }), s.dateFormat, function (v) { saveSetting('dateFormat', v, 'Tarih biçimi güncellendi', applyUnits); });
-        break;
       case 'defaultview':
         openPicker('Varsayılan sayfa', ['home', 'timeline', 'stats', 'vehicles', 'trips', 'calculator', 'reports']
           .map(function (v) { return { value: v, label: viewLabel(v) }; }), s.defaultView,
@@ -654,7 +651,7 @@
   // Dosya ve uygulama içi yedek aynı özet/onay akışını kullanır
   function showRestoreSummary(obj) {
     var sum = S.summarizeBackup(obj);
-    var when = sum.createdAt ? new Date(sum.createdAt).toLocaleString('tr-TR') : 'bilinmiyor';
+    var when = sum.createdAt ? formatLocalDateTime(sum.createdAt) : 'bilinmiyor';
     document.getElementById('settings-restore-summary').innerHTML =
       '<div class="text-[11px] text-slate-500 mb-2">Yedek tarihi: <b>' + esc(when) + '</b></div>' +
       '<div class="grid grid-cols-2 gap-2 text-[11px]">' +

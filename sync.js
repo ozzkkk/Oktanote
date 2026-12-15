@@ -586,7 +586,7 @@
       if (!value) return 'Henüz senkronizasyon yapılmadı.';
       var date = new Date(value);
       if (!isFinite(date.getTime())) return 'Son senkronizasyon zamanı bilinmiyor.';
-      return 'Son senkronizasyon: ' + date.toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+      return 'Son senkronizasyon: ' + (window.YakitSettings ? window.YakitSettings.formatDate(window.OktanoteDate.toDateKey(date)) : window.OktanoteDate.toDateKey(date)) + ' ' + date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     } catch (_) { return 'Son senkronizasyon bilgisi alınamadı.'; }
   }
   async function autoSync(reason) {
