@@ -19,6 +19,9 @@
   // Sözlük: tam eşleşen arayüz dizgeleri (TR -> EN)
   // ------------------------------------------------------------------
   var DICT = {
+    'Ortalama yakıt tüketimi': 'Average fuel consumption', 'Son yakıt tüketimi': 'Last fuel consumption',
+    'Son yakıt fiyatı': 'Last fuel price', 'Henüz yakıt dolumu yok': 'No fill-ups yet',
+    'Bu ay': 'This month', 'Geçen ay': 'Last month', 'Bugün': 'Today', 'Dün': 'Yesterday',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',
@@ -404,6 +407,7 @@
   // Birleşik (sayı içeren) metinler için desenler
   // ------------------------------------------------------------------
   var PATTERNS = [
+    [/^(\d+) gün önce$/, '$1 days ago'],
     // v11.1 desenleri
     [/^(\d+) \/ (\d+) kayıt$/, '$1 / $2 records'],
     [/^(\d+) kayıttan (\d+) tanesi gösteriliyor$/, 'Showing $2 of $1 records'],
