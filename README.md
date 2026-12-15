@@ -36,7 +36,7 @@ Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İz
 
 - Uygulama: https://ozzkkk.github.io/Oktanote/ · Depo: https://github.com/ozzkkk/Oktanote
 - Kayıtlar ve fotoğraflar cihazda tutulur. Supabase hesabı ve bulut senkronizasyonu isteğe bağlıdır; senkronizasyon varsayılan olarak kapalıdır. Eşitleme planlaması ve çakışma kararları `sync-plan.js` içinde saf olarak hesaplanır; otomatik testlerde sahte bulut kullanılır, bu testler canlı Supabase dağıtımının doğrulaması değildir.
-- Yedek alıp geri yüklemek için Ayarlar → Yedekler bölümünü kullanın. Dışa aktarılan yedekler şifreli değildir; güvenli bir yerde saklayın.
+- Yedek alıp geri yüklemek için Ana menü → Yedekleme bölümünü kullanın. Dışa aktarılan yedekler şifreli değildir; güvenli bir yerde saklayın.
 - Ayarlar’daki tüm verileri sıfırlama işlemi yerel kayıtları, fotoğrafları ve uygulama içi yedekleri siler; boş bir araç bırakır. Önce yedek alın.
 - Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir. Fiş okurken **İptal et** mevcut taramayı bırakır; **Bu okuma yeterli** devam eden okuma ve alan doğrulamaları tamamlanınca erken sonuç gösterir. Erken sonuçlar dahil tüm alanlar kaydetmeden önce kontrol edilmelidir. Motor ilk kez hazırlanırken iptal, arayüzü hemen serbest bırakır; başlamış motor hazırlığı arka planda tamamlanıp başka tarama kullanmıyorsa temizlenir.
 

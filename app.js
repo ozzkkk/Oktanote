@@ -941,11 +941,9 @@
         settings: { title: 'Ayarlar', items: [
             ['Genel tercihler','sliders',function(){switchView('settings');YakitSettingsUI.openGroup('Genel tercihler');}],
             ['Hava durumu','cloud-sun',function(){switchView('settings');YakitSettingsUI.openGroup('Hava durumu');}],
-            ['Yedekler','database',function(){switchView('settings');YakitSettingsUI.openGroup('Yedekler');}],
             ['Fiş okuma (OCR)','receipt',function(){switchView('settings');YakitSettingsUI.openGroup('Fiş okuma (OCR)');}],
             ['Güncellemeleri denetle','rotate-left',function(){switchView('settings');YakitSettingsUI.openGroup('Güncellemeler');}],
             ['Uygulama hakkında','circle-info',function(){switchView('settings');YakitSettingsUI.openGroup('Uygulama hakkında');}],
-            ['İletişim','envelope',function(){openContactModal();}],
 
         ]},
         records: { title: 'Kayıtlar', items: [

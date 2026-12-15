@@ -55,20 +55,16 @@
   var SETTINGS_GROUPS = ['Genel tercihler', 'Hava durumu', 'Yedekler', 'Fiş okuma (OCR)', 'Güncellemeler', 'Uygulama hakkında'];
   var activeGroup = 'Genel tercihler';
   var pwaSettingsExpanded = false;
-  var expandedGroups = Object.create(null);
-  expandedGroups[activeGroup] = true;
+  var groupReturnTarget = 'settings';
 
   function group(title, rows) {
     var key = String(title || 'other');
-    // Ayarlar alt menüsünden seçilmeyen kategorileri DOM'a hiç ekleme.
     if (key !== activeGroup) return '';
-    var open = !!expandedGroups[key];
     return '<section data-group-section="' + esc(key) + '" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">' +
-      '<button type="button" data-group-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" ' +
-      'class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-50 transition">' +
+      '<div class="w-full flex items-center justify-between gap-3 pl-4 pr-2 py-2 text-left">' +
       '<span class="text-[12px] font-bold text-slate-700">' + esc(title) + '</span>' +
-      '<i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform ' + (open ? 'rotate-180' : '') + '"></i></button>' +
-      '<div data-group-panel="' + esc(key) + '" class="' + (open ? '' : 'hidden ') + 'border-t border-slate-100 divide-y divide-slate-100">' + rows + '</div></section>';
+      '<button type="button" data-group-close aria-label="' + esc(title) + ' bölümünü kapat" title="Kapat" class="w-10 h-10 flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>' +
+      '<div data-group-panel="' + esc(key) + '" class="border-t border-slate-100 divide-y divide-slate-100">' + rows + '</div></section>';
   }
 
   function openNavItemsPicker() {
@@ -809,15 +805,9 @@
     var host = document.getElementById('settings-body');
     if (!host) return;
     host.addEventListener('click', function (e) {
-      var groupButton = e.target.closest('[data-group-toggle]');
-      if (groupButton) {
-        var key = groupButton.dataset.groupToggle;
-        expandedGroups[key] = !expandedGroups[key];
-        groupButton.setAttribute('aria-expanded', expandedGroups[key] ? 'true' : 'false');
-        var panel = host.querySelector('[data-group-panel="' + key + '"]');
-        if (panel) panel.classList.toggle('hidden', !expandedGroups[key]);
-        var chevron = groupButton.querySelector('.fa-chevron-down');
-        if (chevron) chevron.classList.toggle('rotate-180', !!expandedGroups[key]);
+      if (e.target.closest('[data-group-close]')) {
+        if (groupReturnTarget === 'drawer') { switchView('home'); toggleDrawer(true); }
+        else openDrawerSubmenu('settings');
         return;
       }
       var el = e.target.closest('[data-action]');
@@ -845,12 +835,11 @@
     }
   }
 
-  function openGroup(title) {
+  function openGroup(title, returnTarget) {
     var key = String(title || 'Genel tercihler');
     if (SETTINGS_GROUPS.indexOf(key) === -1) key = 'Genel tercihler';
     activeGroup = key;
-    Object.keys(expandedGroups).forEach(function (name) { expandedGroups[name] = name === key; });
-    expandedGroups[key] = true;
+    groupReturnTarget = returnTarget === 'drawer' ? 'drawer' : 'settings';
     render();
     var section = document.querySelector('[data-group-section="' + key.replace(/"/g, '\\"') + '"]');
     if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
