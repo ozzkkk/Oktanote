@@ -47,6 +47,7 @@
     <script src="./browse.js" defer></script>
     <script src="./charts.js" defer></script>
     <script src="./map-refuels.js" defer></script>
+    <script src="./map-stations.js" defer></script>
     <script src="./map-browse.js" defer></script>
     <script src="./stats-charts.js" defer></script>
     <script src="./statistics-summary.js" defer></script>
@@ -444,10 +445,17 @@
             <button id="browse-map-locate" type="button" aria-label="Konumumu göster" title="Konumumu göster"><i class="fa-solid fa-location-crosshairs"></i></button>
             <div id="browse-map-status" role="status"></div>
             <div id="browse-refuel-overlay"><div class="map-refuel-top"><span>Dolumlarınız</span><span id="browse-refuel-count" aria-live="polite"></span></div><p id="browse-refuel-empty" class="map-refuel-empty" hidden></p><div id="browse-refuel-carousel" class="map-refuel-carousel" tabindex="0" aria-label="Dolum kartları; kaydırın veya ok tuşlarını kullanın"></div></div>
+            <div id="map-stations-panel" class="hidden" aria-label="İstasyon arama">
+                <div class="map-stations-header"><strong id="map-stations-title"></strong><button type="button" id="map-stations-close" aria-label="İstasyon aramasını kapat">×</button></div>
+                <p id="map-stations-privacy"></p><p id="map-stations-status" role="status" aria-live="polite"></p>
+                <div class="map-stations-actions"><button type="button" id="map-stations-area-search">Bu alanda ara</button><button type="button" id="map-stations-center" class="hidden">Harita merkezini seç</button><button type="button" id="map-stations-route-search" class="hidden" disabled>Rota ve istasyonları ara</button><button type="button" id="map-stations-reset" class="hidden">Yeni rota</button></div>
+            </div>
             <div id="map-options" class="hidden" role="menu" aria-label="Harita seçenekleri">
                 <button type="button" role="menuitemcheckbox" id="map-grouping" aria-checked="false">Gruplandırmayı aç/kapat</button>
                 <button type="button" role="menuitemcheckbox" id="map-motion" aria-checked="true">Harita geçiş animasyonu</button>
                 <button type="button" role="menuitem" id="map-statistics">Konum istatistikleri</button>
+                <button type="button" role="menuitem" id="map-stations-area">Benzin istasyonları</button>
+                <button type="button" role="menuitem" id="map-stations-route">Rota üzerindeki benzin istasyonları</button>
                 <div class="map-options-divider"></div>
                 <button type="button" role="menuitemradio" data-map-layer="normal" aria-checked="true">Normal harita</button>
                 <button type="button" role="menuitemradio" data-map-layer="satellite" aria-checked="false">Uydu</button>
