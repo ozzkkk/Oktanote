@@ -62,14 +62,11 @@
       if(!position){targetZoom=null;return;}
       var destination=window.L.latLng(position.lat,position.lon);
       var reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(initial || reduced || map.distance(map.getCenter(),destination)<2){
+      if(initial || reduced){
         targetZoom=null;map.setView(destination,zoom,{animate:false});return;
       }
+      if(map.distance(map.getCenter(),destination)<2){targetZoom=null;return;}
       targetZoom=zoom;
-      var start=map.project(map.getCenter(),0), end=map.project(destination,0);
-      var world=map.getPixelWorldBounds(0), width=world && world.getSize().x;
-      if(width && Math.abs(end.x-start.x)>width/2)end.x+=end.x>start.x?-width:width;
-      var middle=map.unproject(start.add(end).divideBy(2),0);
       var bounds=window.L.latLngBounds(map.getCenter(),destination);
       var fit=map.getBoundsZoom(bounds.pad(0.25));
       var cruise=Math.max(map.getMinZoom(),Math.min(zoom-2,Number.isFinite(fit)?fit:zoom-2));
@@ -80,7 +77,8 @@
         fly(destination,zoom);
       };
       map.once('moveend',nextLeg);
-      fly(middle,cruise);
+      // Önce uzaklaşarak doğrudan istasyona var, ardından orada yakınlaş.
+      fly(destination,cruise);
     }
     function interrupt(){if(nextLeg){cancel();targetZoom=null;}}
     map.on('dragstart',interrupt);
@@ -132,11 +130,13 @@
     }
     function select(i,scroll){
       i=Math.max(0,Math.min(items.length-1,i));if(!items.length)return;
+      var previous=index>=0?items[index]:null;
       var indexWasEmpty=index<0,changed=index!==i;index=i;
       Array.from(host.children).forEach(function(el,n){el.setAttribute('aria-current',n===i?'true':'false');});
       opts.count.textContent=(i+1)+' / '+items.length;
       markers.forEach(function(marker,k){marker.setIcon(opts.icon(items[i].key===k?'selected':'visited'));});
-      if(changed) navigator.go(items[i].position,indexWasEmpty);
+      var sameStation=previous && previous.key && previous.key===items[i].key && previous.position && items[i].position;
+      if(changed && !sameStation) navigator.go(items[i].position,indexWasEmpty);
       if(scroll){
         var child=host.children[i];
         if(child){

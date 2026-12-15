@@ -40,7 +40,10 @@ export function runMapRefuelChecks(){
   calls.length=0;nav.go({lat:40,lon:30},false);
   const first=calls.find(x=>x[0]==='fly'), firstEnd=handlers.get('moveend');firstEnd();
   const flights=calls.filter(x=>x[0]==='fly');
-  check('station travel zooms out then flies to destination at original zoom',first&&first[2]===10&&flights.length===2&&flights[1][1].lat===40&&flights[1][2]===16);
+  check('station travel reaches destination zoomed out before zooming in',first&&first[1].lat===40&&first[1].lng===30&&first[2]===10&&flights.length===2&&flights[1][1].lat===40&&flights[1][1].lng===30&&flights[1][2]===16);
+  handlers.get('moveend')();calls.length=0;nav.go({lat:40,lon:30},false);
+  check('same station does not move or change zoom',!calls.some(x=>x[0]==='fly'||x[0]==='set'));
+  calls.length=0;nav.go({lat:42,lon:31},false);
   calls.length=0;nav.go(null,false);
   check('unlocated selection cancels outstanding flight',!handlers.has('moveend')&&calls.some(x=>x[0]==='stop')&&!calls.some(x=>x[0]==='fly'));
   reduced=true;calls.length=0;nav.go({lat:39,lon:32},false);
