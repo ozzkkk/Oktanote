@@ -56,6 +56,12 @@ emptyPhotoRef.state.refuels = [{ id: 'r1', photos: ['idb:'] }];
 emptyPhotoRef.photos[''] = 'data:image/png;base64,AQ==';
 check('backup rejects empty IndexedDB photo IDs', !!api.validateBackup(emptyPhotoRef));
 
+const expensePhotoRef = validBackup(7);
+expensePhotoRef.state.expenses = [{ id: 'e-photo', photos: ['idb:expense-1'] }];
+check('backup rejects missing expense photos', !!api.validateBackup(expensePhotoRef));
+expensePhotoRef.photos['expense-1'] = 'data:image/png;base64,AQ==';
+check('backup accepts an expense photo when its data is present', api.validateBackup(expensePhotoRef) === null);
+
 // Build a real backup using the production builder and a deterministic fake photo store.
 let photoInitFinished = false;
 const photoBlob = new Blob(['synthetic-photo-bytes'], { type: 'image/jpeg' });

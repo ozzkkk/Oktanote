@@ -80,7 +80,7 @@
     'searchtripmapquery-1': function (event) { searchTripMapQuery(); },
     'usecurrentgpsfortripmap-1': function (event) { useCurrentGpsForTripMap(); },
     'yakitocr-closereceiptmodal-1': function (event) { YakitOCR.closeReceiptModal(); },
-    'document-getelementbyid-3': function (event) { document.getElementById('expense-modal').classList.add('hidden'); },
+    'document-getelementbyid-3': function (event) { if(window.OktanoteExpenses) window.OktanoteExpenses.cancel(); document.getElementById('expense-modal').classList.add('hidden'); },
     'saveexpense-1': function (event) { saveExpense(); },
     'document-getelementbyid-4': function (event) { document.getElementById('edit-vehicle-modal').classList.add('hidden'); },
     'savevehicleedit-1': function (event) { saveVehicleEdit(); },

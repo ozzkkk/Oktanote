@@ -168,13 +168,13 @@
   function referencedPhotoIdsFromMap(map) {
     var ids = new Set();
     Object.keys(map || {}).forEach(function (key) {
-      if (key.indexOf('refuels/') !== 0) return;
+      if (key.indexOf('refuels/') !== 0 && key.indexOf('expenses/') !== 0) return;
       var record = map[key];
       (Array.isArray(record && record.photos) ? record.photos : []).forEach(function (ref) {
         if (typeof ref !== 'string' || ref.indexOf('idb:') !== 0) return;
         var id = ref.slice(4);
         if (!id || id.length > 200 || /[\\/]/.test(id) || id === '.' || id === '..') {
-          throw new Error('Dolum kaydında geçersiz fotoğraf kimliği bulundu; senkronizasyon durduruldu.');
+          throw new Error('Kayıtta geçersiz fotoğraf kimliği bulundu; senkronizasyon durduruldu.');
         }
         ids.add(id);
       });

@@ -804,7 +804,7 @@
     // Hiçbir kaydın referans vermediği fotoğrafları temizle
     async function cleanupOrphanPhotos() {
         try {
-            const referenced = new Set(collectIdbPhotoIds(state.refuels));
+            const referenced = new Set(collectIdbPhotoIds(state.refuels.concat(state.expenses || [])));
             sessionAddedPhotoIds.forEach(id => referenced.add(id)); // açık modal oturumundakileri koru
             const allIds = await idbGetAllPhotoIds();
             const orphans = allIds.filter(id => !referenced.has(id));
@@ -860,7 +860,7 @@
             }
         }
         const title = document.getElementById('compact-view-title');
-        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Diğer Maliyetler'};
+        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Maliyetler'};
         const submenuTitle = document.getElementById('drawer-submenu-title');
         if (title) title.textContent = viewName === 'drawer-submenu' && submenuTitle ? submenuTitle.textContent : (titles[viewName] || 'Menü');
         const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
@@ -949,7 +949,7 @@
         records: { title: 'Kayıtlar', items: [
             ['Dolumlar','gas-pump',function(){switchView('timeline');}],
             ['Maliyetler','coins',function(){switchView('expenses');}],
-            ['Diğer Maliyetler','receipt',function(){openExpenseModal();}],
+            ['Maliyet ekle','receipt',function(){openExpenseModal();}],
             ['Gezi Kayıtları','route',function(){switchView('trips');}]
         ]},
         analysis: { title: 'Analiz', items: [
@@ -978,6 +978,7 @@
         switchView('drawer-submenu');
     }
     function renderExpensesList() {
+        if(window.OktanoteExpenses){window.OktanoteExpenses.renderList();return;}
         var host=document.getElementById('expenses-list-body'); if(!host)return;
         var vehicle=getActiveVehicle();
         var items=state.expenses.filter(function(e){return e.vehicleId===vehicle.id;}).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
@@ -2041,6 +2042,7 @@
         document.getElementById('expense-amount').value = '';
         document.getElementById('expense-note').value = '';
         document.getElementById('expense-date').value = todayKey();
+        if(window.OktanoteExpenses) window.OktanoteExpenses.reset();
         modal.classList.remove('hidden');
     }
 
@@ -2055,6 +2057,8 @@
         const date = document.getElementById('expense-date').value;
         const note = document.getElementById('expense-note').value.trim();
         let savedExpense = null;
+        const extra = window.OktanoteExpenses ? window.OktanoteExpenses.read() : null;
+        if (extra && extra.error) { showToast(extra.error); return; }
 
         const result = stateCommit.commit(draft => {
             const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
@@ -2067,13 +2071,16 @@
                 date,
                 note
             };
+            if (window.OktanoteExpenses) window.OktanoteExpenses.apply(draft, savedExpense, extra);
             draft.expenses.push(savedExpense);
         }, {
             afterCommit: () => {
                 try {
+                    if(window.OktanoteExpenses) window.OktanoteExpenses.saved();
                     document.getElementById('expense-modal').classList.add('hidden');
                     renderAll();
                     showToast('Maliyet eklendi');
+                    if (window.YakitNotify) window.YakitNotify.checkAll();
                 } catch (error) {
                     console.error('Maliyet kaydedildi ancak ekran güncellenemedi:', error);
                     showToast('Maliyet kaydedildi; ekran yenilenirken bir sorun oluştu.');

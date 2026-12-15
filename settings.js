@@ -365,7 +365,8 @@
     var available = photos || {};
     var missing = Object.create(null);
     var refuels = state && Array.isArray(state.refuels) ? state.refuels : [];
-    refuels.forEach(function (record) {
+    var expenses = state && Array.isArray(state.expenses) ? state.expenses : [];
+    refuels.concat(expenses).forEach(function (record) {
       (Array.isArray(record.photos) ? record.photos : []).forEach(function (ref) {
         if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
           var id = ref.slice(4);

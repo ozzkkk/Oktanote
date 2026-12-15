@@ -1708,4 +1708,6 @@ ok('map menu offers real grouping statistics and four map styles', ['map-groupin
 ok('map privacy and separate station picker remain available', fullscreenMapHtml.includes('id="map-privacy"') && fullscreenMapHtml.includes('id="station-modal"') && fullscreenMapActions.includes("openStationPicker('map')"));
 const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
 for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
+const { runExpenseOptionsChecks } = await import('./expense-options-runtime.mjs');
+for (const result of runExpenseOptionsChecks()) ok(result.name, result.passed);
 process.exit(fail ? 1 : 0);

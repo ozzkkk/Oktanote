@@ -85,9 +85,11 @@
       if (r.done) return false;
       var d = r.dueDate ? daysBetween(t, r.dueDate) : null;
       var km = r.dueKm != null ? Number(r.dueKm) - (v ? v.odometer : 0) : null;
+      if (r.expenseId) { var own = st.vehicles.find(function(vehicle){return vehicle.id===r.vehicleId;}); var costKm = r.dueKm != null && own ? Number(r.dueKm)-Number(own.odometer||0) : null; return (d != null && d <= 0) || (costKm != null && costKm <= 0); }
       return (d != null && d <= 14) || (km != null && km <= 500);
     });
     if (due.length) once('maintenance-' + t, 'Bakım hatırlatması', due.length + ' bakım kaydı yaklaşıyor veya gecikti.');
+    if (window.OktanoteExpenses) { var pendingCosts=window.OktanoteExpenses.dueItems(); if(pendingCosts.length) once('expense-approval-'+(v?v.id:'')+'-'+t,'Maliyet onayı bekliyor',pendingCosts.length+' yinelenen maliyet onayınızı bekliyor.'); }
     // bütçe
     if (window.YakitBudget && v) {
       var b = YakitBudget.status(v.id);
