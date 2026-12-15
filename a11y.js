@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Erişilebilirlik katmanı
+/* Oktanote v12.9.39 — Erişilebilirlik katmanı
  * - Pencerelere role="dialog" + aria-modal + ad; açılınca odak, kapanınca geri verme
  * - Esc ile en üstteki pencereyi kapatma; Tab odağını pencere içinde tutma
  * - Adsız form alanlarına komşu etiketten aria-labelledby; adsız ikon butonlara ad

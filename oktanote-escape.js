@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — HTML metin ve öznitelik kaçışı */
+/* Oktanote v12.9.39 — HTML metin ve öznitelik kaçışı */
 (function (root) {
   'use strict';
   root.OktanoteEscape = function (value) {

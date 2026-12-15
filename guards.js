@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Veri giriş korumaları
+/* Oktanote v12.9.39 — Veri giriş korumaları
  * Bağımsız modül: window.YakitGuards
  * Kayıt ENGELLEMEZ; yalnızca uyarı üretir. Kullanıcı "Yine de kaydet" derse kayıt geçer.
  * Tüm değerler kanonik birimdedir: km, litre, TL. (Birim çevirimi index.html'de yapılır.)

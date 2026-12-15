@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Bakım hatırlatıcıları
+/* Oktanote v12.9.39 — Bakım hatırlatıcıları
  * Bağımsız modül: window.YakitMaintenance
  * Veri: state.reminders (localStorage, ana state ile birlikte).
  * İnternet/push yoktur; uygulama içi uyarı. Tarih veya km — hangisi önce gelirse.
@@ -19,10 +19,6 @@
 
   function app() { return window.YakitApp; }
   function state() { return app() && app().getState ? app().getState() : null; }
-  function persist() {
-    if (typeof window.saveState === 'function') return window.saveState();
-    return false;
-  }
   function repaint() {
     if (typeof window.renderAll === 'function') window.renderAll();
     else { renderHome(); renderView(); }
@@ -226,53 +222,88 @@
     if (dueKm != null && dueKm <= 0) { toast('Km hedefi pozitif olmalı'); return; }
     if (intervalKm != null && intervalKm <= 0) intervalKm = null;
     if (intervalMonths != null && intervalMonths <= 0) intervalMonths = null;
-    if (!Array.isArray(st.reminders)) st.reminders = [];
-    if (id) {
-      var r = st.reminders.find(function (x) { return x.id === id; });
-      if (r) Object.assign(r, { type: type, title: title || TYPES[type].label, dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths, note: note, done: false });
-    } else {
-      st.reminders.push({
-        id: 'm' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        vehicleId: v.id, type: type, title: title || TYPES[type].label,
-        dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
-        note: note, done: false, createdAt: new Date().toISOString(), lastDoneDate: '', lastDoneKm: null
-      });
+
+    var result = app().commitState(function (draft) {
+      if (!Array.isArray(draft.reminders)) draft.reminders = [];
+      if (id) {
+        var existing = draft.reminders.find(function (x) { return x.id === id; });
+        if (!existing) throw new Error('Düzenlenecek hatırlatıcı bulunamadı.');
+        Object.assign(existing, {
+          type: type, title: title || TYPES[type].label, dueDate: dueDate,
+          dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
+          note: note, done: false
+        });
+      } else {
+        draft.reminders.push({
+          id: window.YakitDataSafety.createId('m', draft.reminders),
+          vehicleId: v.id, type: type, title: title || TYPES[type].label,
+          dueDate: dueDate, dueKm: dueKm, intervalKm: intervalKm, intervalMonths: intervalMonths,
+          note: note, done: false, createdAt: new Date().toISOString(), lastDoneDate: '', lastDoneKm: null
+        });
+      }
+    }, {
+      afterCommit: function () {
+        closeEditor();
+        repaint();
+        toast(id ? 'Hatırlatıcı güncellendi' : 'Hatırlatıcı eklendi');
+      }
+    });
+    if (!result.ok) {
+      toast(result.rollbackOk === false
+        ? 'Hatırlatıcı kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+        : 'Kaydedilemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
     }
-    if (!persist()) { toast('Kaydedilemedi'); return; }
-    closeEditor();
-    repaint();
-    toast(id ? 'Hatırlatıcı güncellendi' : 'Hatırlatıcı eklendi');
   }
 
   function complete(id, opts) {
-    var st = state(); if (!st) return;
-    var r = st.reminders.find(function (x) { return x.id === id; });
-    if (!r || r.done) return;
-    var v = st.vehicles.find(function (x) { return x.id === r.vehicleId; }) || activeVehicle();
+    var current = reminders().find(function (x) { return x.id === id; });
+    if (!current || current.done) return;
     var date = (opts && opts.date) || todayKey();
-    r.lastDoneDate = date;
-    r.lastDoneKm = v ? Number(v.odometer) || 0 : null;
-    if (r.intervalKm || r.intervalMonths) {
-      r.dueKm = r.intervalKm ? (r.lastDoneKm || 0) + r.intervalKm : null;
-      r.dueDate = r.intervalMonths ? addMonths(date, r.intervalMonths) : '';
-      r.done = false;
-      toast('Tamamlandı · sonraki hedef belirlendi');
-    } else {
-      r.done = true;
-      r.completedAt = new Date().toISOString();
-      toast('Tamamlandı olarak işaretlendi');
+    var recurringTarget = false;
+    var result = app().commitState(function (draft) {
+      var r = draft.reminders.find(function (x) { return x.id === id; });
+      if (!r || r.done) throw new Error('Tamamlanacak hatırlatıcı bulunamadı.');
+      var v = draft.vehicles.find(function (x) { return x.id === r.vehicleId; }) ||
+        draft.vehicles.find(function (x) { return x.id === draft.activeVehicleId; }) || draft.vehicles[0] || null;
+      r.lastDoneDate = date;
+      r.lastDoneKm = v ? Number(v.odometer) || 0 : null;
+      if (r.intervalKm || r.intervalMonths) {
+        recurringTarget = true;
+        r.dueKm = r.intervalKm ? (r.lastDoneKm || 0) + r.intervalKm : null;
+        r.dueDate = r.intervalMonths ? addMonths(date, r.intervalMonths) : '';
+        r.done = false;
+      } else {
+        r.done = true;
+        r.completedAt = new Date().toISOString();
+      }
+    }, {
+      afterCommit: function () {
+        toast(recurringTarget ? 'Tamamlandı · sonraki hedef belirlendi' : 'Tamamlandı olarak işaretlendi');
+        repaint();
+      }
+    });
+    if (!result.ok) {
+      toast(result.rollbackOk === false
+        ? 'Hatırlatıcı güncellenemedi. Veri güvenliği kilidi etkinleştirildi.'
+        : 'Hatırlatıcı güncellenemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
     }
-    persist();
-    repaint();
   }
 
   function remove(id) {
     if (!window.confirm('Bu hatırlatıcı silinsin mi?')) return;
-    var st = state(); if (!st) return;
-    st.reminders = st.reminders.filter(function (x) { return x.id !== id; });
-    persist();
-    repaint();
-    toast('Hatırlatıcı silindi');
+    var result = app().commitState(function (draft) {
+      draft.reminders = draft.reminders.filter(function (x) { return x.id !== id; });
+    }, {
+      afterCommit: function () {
+        repaint();
+        toast('Hatırlatıcı silindi');
+      }
+    });
+    if (!result.ok) {
+      toast(result.rollbackOk === false
+        ? 'Hatırlatıcı silinemedi. Veri güvenliği kilidi etkinleştirildi.'
+        : 'Hatırlatıcı silinemedi: ' + (result.error && result.error.message || 'bilinmeyen hata'));
+    }
   }
 
   // ---------- gider kaydıyla ilişkilendirme ----------

@@ -1,5 +1,7 @@
-/* Oktanote v12.9.28 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.39 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
     const STORAGE_KEY = 'yakit_takip_data_v1';
+    const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock';
+    let lastSaveStateError = '';
     let dataRecoveryRequired = false, dataRecoveryRaw = null, dataRecoveryReason = '';
 
 
@@ -32,53 +34,37 @@
 
     function loadState() {
         let saved = null;
+        let persistentRecoveryLock = null;
         try {
+            const lockRaw = localStorage.getItem(DATA_RECOVERY_LOCK_KEY);
+            if (lockRaw) {
+                try { persistentRecoveryLock = JSON.parse(lockRaw); } catch (lockParseError) {}
+            }
             saved = localStorage.getItem(STORAGE_KEY);
+            if (persistentRecoveryLock && persistentRecoveryLock.active === true) {
+                dataRecoveryRequired = true;
+                dataRecoveryRaw = saved;
+                dataRecoveryReason = String(persistentRecoveryLock.reason || 'Önceki bir işlem güvenli biçimde geri alınamadı.');
+            }
             if (saved) {
                 const inspection = window.YakitDataSafety.inspect(saved);
                 if (!inspection.ok) {
-                    dataRecoveryRequired = true; dataRecoveryRaw = saved; dataRecoveryReason = inspection.reason;
+                    dataRecoveryRequired = true;
+                    dataRecoveryRaw = saved;
+                    dataRecoveryReason = inspection.reason;
                     console.error('Kayıt kurtarma gerekli:', inspection.reason);
                     return JSON.parse(JSON.stringify(defaultState));
                 }
-                dataRecoveryRequired = false; dataRecoveryRaw = null; dataRecoveryReason = '';
-                const parsed = inspection.data;
-                // Şema doğrulama: eksik/bozuk alanları varsayılanlarla birleştir
-                if (parsed && typeof parsed === 'object') {
-                    const merged = {
-                        activeVehicleId: typeof parsed.activeVehicleId === 'string' ? parsed.activeVehicleId : defaultState.activeVehicleId,
-                        vehicles: Array.isArray(parsed.vehicles) && parsed.vehicles.length ? parsed.vehicles : JSON.parse(JSON.stringify(defaultState.vehicles)),
-                        refuels: Array.isArray(parsed.refuels) ? parsed.refuels : [],
-                        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-                        trips: Array.isArray(parsed.trips) ? parsed.trips : [],
-                        reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
-                        budgets: parsed.budgets && typeof parsed.budgets === 'object' ? parsed.budgets : {},
-                        recurring: Array.isArray(parsed.recurring) ? parsed.recurring : []
-                    };
-                    merged.vehicles = merged.vehicles.filter(v => v && typeof v.id === 'string' && typeof v.name === 'string')
-                        .map(v => ({ ...v, odometer: Number(v.odometer) || 0, tankCapacity: Number(v.tankCapacity) || 50, fuelType: v.fuelType || 'Benzin', icon: typeof v.icon === 'string' ? v.icon : 'car', color: typeof v.color === 'string' ? v.color : 'slate' }));
-                    if (!merged.vehicles.length) merged.vehicles = JSON.parse(JSON.stringify(defaultState.vehicles));
-                    merged.refuels = merged.refuels.filter(r => r && typeof r.id === 'string')
-                        .map(r => ({ ...r, odometer: Number(r.odometer) || 0, liters: Number(r.liters) || 0, totalCost: Number(r.totalCost) || 0, pricePerLiter: Number(r.pricePerLiter) || 0 }));
-                    merged.expenses = merged.expenses.filter(e => e && typeof e.id === 'string')
-                        .map(e => ({ ...e, amount: Number(e.amount) || 0 }));
-                    merged.trips = merged.trips.filter(t => t && typeof t.id === 'string')
-                        .map(t => ({ ...t, distance: Number(t.distance) || 0, startOdo: Number(t.startOdo) || 0, endOdo: Number(t.endOdo) || 0 }));
-                    merged.reminders = merged.reminders.filter(m => m && typeof m.id === 'string' && typeof m.vehicleId === 'string')
-                        .map(m => ({ ...m, type: typeof m.type === 'string' ? m.type : 'custom', title: typeof m.title === 'string' ? m.title : '',
-                            dueDate: typeof m.dueDate === 'string' ? m.dueDate : '',
-                            dueKm: m.dueKm == null || m.dueKm === '' ? null : Number(m.dueKm) || 0,
-                            intervalKm: m.intervalKm == null || m.intervalKm === '' ? null : Number(m.intervalKm) || 0,
-                            intervalMonths: m.intervalMonths == null || m.intervalMonths === '' ? null : Number(m.intervalMonths) || 0,
-                            done: !!m.done, note: typeof m.note === 'string' ? m.note : '' }));
-                    merged.recurring = merged.recurring.filter(r => r && typeof r.id === 'string' && typeof r.vehicleId === 'string')
-                        .map(r => ({ ...r, amount: Number(r.amount) || 0, intervalMonths: Math.max(1, Number(r.intervalMonths) || 1), nextDate: typeof r.nextDate === 'string' ? r.nextDate : '' }));
-                    if (!merged.vehicles.some(v => v.id === merged.activeVehicleId)) merged.activeVehicleId = merged.vehicles[0].id;
-                    return merged;
+                if (!persistentRecoveryLock || persistentRecoveryLock.active !== true) {
+                    dataRecoveryRequired = false;
+                    dataRecoveryRaw = null;
+                    dataRecoveryReason = '';
                 }
+                return normalizeStateData(inspection.data);
             }
         } catch (e) {
-            dataRecoveryRequired = true; dataRecoveryRaw = saved;
+            dataRecoveryRequired = true;
+            dataRecoveryRaw = saved;
             dataRecoveryReason = 'Kayıt okunurken hata oluştu: ' + (e && e.message ? e.message : 'bilinmeyen hata');
             console.error('Veri yükleme hatası:', e);
         }
@@ -86,7 +72,9 @@
     }
 
     function saveState() {
+        lastSaveStateError = '';
         if (dataRecoveryRequired) {
+            lastSaveStateError = 'Kayıt kurtarma kilidi etkin: ' + (dataRecoveryReason || 'mevcut kayıt yapısı doğrulanamadı.');
             showToast('⚠️ Eski kayıt korunuyor. Önce kurtarma/yedekleme işlemi yapın.');
             return false;
         }
@@ -94,11 +82,149 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             return true;
         } catch (e) {
+            lastSaveStateError = (e && e.name ? e.name : 'Error') + ': ' + (e && e.message ? e.message : String(e));
             console.error('Veri kaydetme hatası:', e);
             showToast('⚠️ Veri kaydedilemedi! Depolama alanı dolu olabilir (fotoğraflar çok yer kaplar).');
             return false;
         }
     }
+
+    function normalizeStateData(parsed) {
+        if (parsed && typeof parsed === 'object') {
+            // Şema doğrulama: eksik/bozuk alanları mevcut varsayılanlarla birleştir.
+            const merged = {
+                activeVehicleId: typeof parsed.activeVehicleId === 'string' ? parsed.activeVehicleId : defaultState.activeVehicleId,
+                vehicles: Array.isArray(parsed.vehicles) && parsed.vehicles.length ? parsed.vehicles : JSON.parse(JSON.stringify(defaultState.vehicles)),
+                refuels: Array.isArray(parsed.refuels) ? parsed.refuels : [],
+                expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+                trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+                reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
+                budgets: parsed.budgets && typeof parsed.budgets === 'object' ? parsed.budgets : {},
+                recurring: Array.isArray(parsed.recurring) ? parsed.recurring : []
+            };
+            merged.vehicles = merged.vehicles.filter(v => v && typeof v.id === 'string' && typeof v.name === 'string')
+                .map(v => ({ ...v, odometer: Number(v.odometer) || 0, tankCapacity: Number(v.tankCapacity) || 50, fuelType: v.fuelType || 'Benzin', icon: typeof v.icon === 'string' ? v.icon : 'car', color: typeof v.color === 'string' ? v.color : 'slate' }));
+            if (!merged.vehicles.length) merged.vehicles = JSON.parse(JSON.stringify(defaultState.vehicles));
+            merged.refuels = merged.refuels.filter(r => r && typeof r.id === 'string')
+                .map(r => ({ ...r, odometer: Number(r.odometer) || 0, liters: Number(r.liters) || 0, totalCost: Number(r.totalCost) || 0, pricePerLiter: Number(r.pricePerLiter) || 0 }));
+            merged.expenses = merged.expenses.filter(e => e && typeof e.id === 'string')
+                .map(e => ({ ...e, amount: Number(e.amount) || 0 }));
+            merged.trips = merged.trips.filter(t => t && typeof t.id === 'string')
+                .map(t => ({ ...t, distance: Number(t.distance) || 0, startOdo: Number(t.startOdo) || 0, endOdo: Number(t.endOdo) || 0 }));
+            merged.reminders = merged.reminders.filter(m => m && typeof m.id === 'string' && typeof m.vehicleId === 'string')
+                .map(m => ({ ...m, type: typeof m.type === 'string' ? m.type : 'custom', title: typeof m.title === 'string' ? m.title : '',
+                    dueDate: typeof m.dueDate === 'string' ? m.dueDate : '',
+                    dueKm: m.dueKm == null || m.dueKm === '' ? null : Number(m.dueKm) || 0,
+                    intervalKm: m.intervalKm == null || m.intervalKm === '' ? null : Number(m.intervalKm) || 0,
+                    intervalMonths: m.intervalMonths == null || m.intervalMonths === '' ? null : Number(m.intervalMonths) || 0,
+                    done: !!m.done, note: typeof m.note === 'string' ? m.note : '' }));
+            merged.recurring = merged.recurring.filter(r => r && typeof r.id === 'string' && typeof r.vehicleId === 'string')
+                .map(r => ({ ...r, amount: Number(r.amount) || 0, intervalMonths: Math.max(1, Number(r.intervalMonths) || 1), nextDate: typeof r.nextDate === 'string' ? r.nextDate : '' }));
+            if (!merged.vehicles.some(v => v.id === merged.activeVehicleId)) merged.activeVehicleId = merged.vehicles[0].id;
+            return merged;
+        }
+        return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function markDataRecoveryRequired(reason) {
+        dataRecoveryRequired = true;
+        try { dataRecoveryRaw = localStorage.getItem(STORAGE_KEY); }
+        catch (readError) { dataRecoveryRaw = null; }
+        dataRecoveryReason = String(reason || 'Veri geri alma işlemi doğrulanamadı.');
+        lastSaveStateError = dataRecoveryReason;
+        localStorage.setItem(DATA_RECOVERY_LOCK_KEY, JSON.stringify({
+            active: true, reason: dataRecoveryReason, at: new Date().toISOString()
+        }));
+        showDataRecoveryNotice();
+        return true;
+    }
+
+    function clearDataRecoveryLock() {
+        localStorage.removeItem(DATA_RECOVERY_LOCK_KEY);
+    }
+
+    function restoreDataRecoveryLock(raw) {
+        if (raw == null) localStorage.removeItem(DATA_RECOVERY_LOCK_KEY);
+        else localStorage.setItem(DATA_RECOVERY_LOCK_KEY, raw);
+    }
+
+    async function idbReplaceAllPhotos(records) {
+        const db = await openPhotoDb();
+        return new Promise((resolve, reject) => {
+            let tx;
+            try {
+                tx = db.transaction(PHOTO_STORE, 'readwrite');
+                tx.oncomplete = () => {
+                    photoUrlCache.forEach(url => URL.revokeObjectURL(url));
+                    photoUrlCache.clear();
+                    resolve(records.length);
+                };
+                tx.onerror = () => reject(tx.error || new Error('Fotoğraf deposu değiştirilemedi'));
+                tx.onabort = () => reject(tx.error || new Error('Fotoğraf deposu değişikliği iptal edildi'));
+                const store = tx.objectStore(PHOTO_STORE);
+                store.clear();
+                records.forEach(rec => {
+                    store.put({
+                        id: rec.id,
+                        blob: rec.blob,
+                        mime: rec.blob.type,
+                        size: rec.blob.size,
+                        createdAt: Date.now()
+                    });
+                });
+            } catch (error) {
+                if (tx) {
+                    try { tx.abort(); } catch (abortError) {}
+                }
+                reject(error);
+            }
+        });
+    }
+
+    function showRefuelSaveDiagnostic(stage, name, message) {
+        const box = document.getElementById('refuel-save-diagnostic');
+        if (!box) {
+            showToast('Dolum kaydedilemedi [' + stage + ']: ' + name + ' — ' + message);
+            return;
+        }
+        box.textContent = 'Dolum kaydedilemedi. Aşama: ' + stage + '. Hata: ' + name + '. Açıklama: ' + message;
+        box.classList.remove('hidden');
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const stateCommit = window.YakitStateCommit.create({
+        getState: () => state,
+        setState: nextState => { state = nextState; },
+        readPersisted: () => localStorage.getItem(STORAGE_KEY),
+        restorePersisted: raw => {
+            if (raw == null) localStorage.removeItem(STORAGE_KEY);
+            else localStorage.setItem(STORAGE_KEY, raw);
+        },
+        validateState: candidate => window.YakitDataSafety.inspect(JSON.stringify(candidate)),
+        persist: () => {
+            if (!saveState()) throw new Error(lastSaveStateError || 'Kalıcı kayıt başarısız oldu.');
+            return true;
+        },
+        captureContext: () => ({
+            dataRecoveryRequired,
+            dataRecoveryRaw,
+            dataRecoveryReason,
+            lastSaveStateError,
+            recoveryLockRaw: localStorage.getItem(DATA_RECOVERY_LOCK_KEY)
+        }),
+        restoreContext: snapshot => {
+            dataRecoveryRequired = snapshot.dataRecoveryRequired;
+            dataRecoveryRaw = snapshot.dataRecoveryRaw;
+            dataRecoveryReason = snapshot.dataRecoveryReason;
+            lastSaveStateError = snapshot.lastSaveStateError;
+            restoreDataRecoveryLock(snapshot.recoveryLockRaw);
+        },
+        onRollbackFailure: error => {
+            markDataRecoveryRequired('Kayıt işlemi geri alınırken doğrulama başarısız oldu. Yeni kayıtlar güvenlik için durduruldu. ' +
+                (error && error.message ? error.message : String(error)));
+            console.error('Kayıt geri alma hatası; kurtarma kilidi etkinleştirildi:', error);
+        }
+    });
 
     let resetInProgress = false;
     async function resetDemoData() {
@@ -110,44 +236,86 @@
         if (resetButton) resetButton.disabled = true;
         const app = document.getElementById('app');
         if (app) { app.inert = true; app.setAttribute('aria-busy', 'true'); }
-        showToast('Veriler sıfırlanıyor…');
+        let cleanupPromise;
         try {
-        const oldUrls = Array.from(photoUrlCache.values());
-        oldUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) {} });
-        photoUrlCache.clear();
-        sessionAddedPhotoIds.clear();
+
         // Aynı hesabın farklı cihazlarında sıfırlama aynı boş araç kimliğini üretir.
-        // Böylece iki cihaz bağımsız sıfırlansa bile senkronizasyonda çift "Aracım" oluşmaz.
         // Bulut senkronizasyon baseline'ları özellikle korunur: bunlar eski bulut
         // kayıtlarının silinmesini diğer cihaza güvenli biçimde iletmek için gereklidir.
-        state = {
-            activeVehicleId: emptyVehicleId,
-            vehicles: [{ id: emptyVehicleId, name: 'Aracım', odometer: 0, fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate' }],
-            refuels: [], expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
-        };
-        state.activeVehicleId = state.vehicles[0].id;
-        dataRecoveryRequired = false; dataRecoveryRaw = null; dataRecoveryReason = '';
-        recentStations = [];
-        try {
-            localStorage.removeItem(RECENT_STATIONS_KEY);
-            localStorage.removeItem(PHOTON_BASE_KEY);
-            localStorage.removeItem('yakitTakipWeatherCache');
-            localStorage.removeItem('oktanoteNotifyLog');
-        } catch (e) {}
-        if (window.YakitSettings && window.YakitSettings.resetAllData) {
-            await window.YakitSettings.resetAllData();
-            if (window.YakitTheme) window.YakitTheme.apply();
+        const emptyVehicleId = 'v-oktanote-empty-default';
+        const result = stateCommit.commit(draft => {
+            Object.keys(draft).forEach(key => { delete draft[key]; });
+            Object.assign(draft, {
+                activeVehicleId: emptyVehicleId,
+                vehicles: [{
+                    id: emptyVehicleId, name: 'Aracım', odometer: 0,
+                    fuelType: 'Benzin', tankCapacity: 50, icon: 'car', color: 'slate'
+                }],
+                refuels: [], expenses: [], trips: [], reminders: [], budgets: {}, recurring: []
+            });
+        }, {
+            // Kullanıcı açıkça tüm verileri sıfırladı. Kurtarma kilidi yalnızca
+            // yeni boş kayıt kalıcı olarak yazılmaya hazırlanırken kaldırılır.
+            beforePersist: () => {
+                dataRecoveryRequired = false;
+                dataRecoveryRaw = null;
+                dataRecoveryReason = '';
+                clearDataRecoveryLock();
+            },
+            afterCommit: () => (cleanupPromise = (async () => {
+                const cleanupWarnings = [];
+                try {
+                    photoUrlCache.forEach((url, id) => {
+                        try { revokePhotoUrl(id); } catch (error) { cleanupWarnings.push('Fotoğraf bağlantıları'); }
+                    });
+                    photoUrlCache.clear();
+                    sessionAddedPhotoIds.clear();
+                    recentStations = [];
+                    [RECENT_STATIONS_KEY, PHOTON_BASE_KEY, 'yakitTakipWeatherCache', 'oktanoteNotifyLog'].forEach(key => {
+                        try { localStorage.removeItem(key); } catch (error) { cleanupWarnings.push('Geçici önbellek'); }
+                    });
+                } catch (error) {
+                    cleanupWarnings.push('Fotoğraf/önbellek');
+                    console.warn('Geçici veri temizliği tamamlanamadı:', error);
+                }
+
+                if (window.YakitSettings && window.YakitSettings.resetAllData) {
+                    try { await window.YakitSettings.resetAllData(); if (window.YakitTheme) window.YakitTheme.apply(); }
+                    catch (error) {
+                        cleanupWarnings.push('Ayarlar veya uygulama içi yedekler');
+                        console.warn('Ayar/yedek temizliği tamamlanamadı; yedekler korunmuş olabilir:', error);
+                    }
+                }
+                try {
+                    if (window.YakitI18n && window.YakitI18n.setLang) {
+                        window.YakitI18n.setLang('tr', { force: true });
+                    }
+                } catch (error) { cleanupWarnings.push('Dil ayarı'); }
+
+                try { await idbClearPhotos(); }
+                catch (error) {
+                    cleanupWarnings.push('Fotoğraf deposu');
+                    console.warn('Fotoğraf deposu temizlenemedi:', error);
+                }
+
+                try { renderAll(); } catch (error) { cleanupWarnings.push('Ekran yenileme'); }
+                try { toggleDrawer(false); } catch (error) {}
+                if (cleanupWarnings.length) {
+                    showToast('Ana kayıtlar sıfırlandı; ancak şu temizlik tamamlanamadı: ' + cleanupWarnings.join(', ') + '.');
+                    alert('Ana kayıtlar sıfırlandı, ancak şu temizlik tamamlanamadı: ' + cleanupWarnings.join(', ') + '.');
+                } else {
+                    showToast('Tüm kayıtlar silindi; boş araçla başlandı');
+                }
+            })())
+        });
+
+        if (cleanupPromise) await cleanupPromise;
+        if (!result.ok) {
+            const error = result.error || new Error('Veriler sıfırlanamadı.');
+            showToast(result.rollbackOk === false
+                ? 'Sıfırlama başarısız oldu. Önceki verinin geri yüklenmesi doğrulanamadı; veri güvenliği kilidi etkinleştirildi.'
+                : 'Veriler sıfırlanamadı: ' + (error.message || String(error)));
         }
-        if (window.YakitI18n && window.YakitI18n.setLang) window.YakitI18n.setLang('tr', { force: true });
-        if (!saveState()) throw new Error('Kayıtlar sıfırlanamadı');
-        await idbClearPhotos();
-        renderAll();
-        toggleDrawer(false);
-        showToast('Tüm kayıtlar silindi; boş araçla başlandı');
-        } catch (e) {
-            console.error('Veri sıfırlama tamamlanamadı:', e);
-            renderAll();
-            alert('Sıfırlama tamamlanamadı. Bazı veriler silinmiş olabilir; lütfen tekrar deneyin.');
         } finally {
             resetInProgress = false;
             if (app) { app.inert = false; app.removeAttribute('aria-busy'); }
@@ -569,9 +737,13 @@
 
     // Açılışta: eski base64 fotoğrafları IndexedDB'ye taşı
     async function migratePhotosToIndexedDb() {
-        let migrated = 0, failed = 0;
-        for (const r of state.refuels) {
-            if (!Array.isArray(r.photos)) { r.photos = []; continue; }
+        const candidates = [];
+        let failed = 0;
+        const originalRefuels = Array.isArray(state.refuels) ? state.refuels : [];
+
+        // Önce Blob'ları IndexedDB'ye yaz; canlı state'i henüz değiştirme.
+        for (const r of originalRefuels) {
+            if (!Array.isArray(r.photos)) continue;
             for (let i = 0; i < r.photos.length; i++) {
                 const ref = r.photos[i];
                 if (typeof ref === 'string' && ref.startsWith('data:')) {
@@ -579,8 +751,7 @@
                         const blob = dataUrlToBlob(ref);
                         const id = newPhotoId();
                         await idbPutPhoto(id, blob, { migratedFrom: 'localStorage' });
-                        r.photos[i] = IDB_PREFIX + id;
-                        migrated++;
+                        candidates.push({ refuelId: r.id, index: i, oldRef: ref, newRef: IDB_PREFIX + id, photoId: id });
                     } catch (e) {
                         failed++;
                         console.error('Fotoğraf taşınamadı:', e);
@@ -588,12 +759,46 @@
                 }
             }
         }
-        if (migrated > 0) {
-            saveState(); // localStorage artık sadece referans içerir → kota rahatlar
-            showToast(`${migrated} fotoğraf IndexedDB'ye taşındı ✓`);
+
+        // IDB yazımları sürerken kullanıcı aynı fotoğrafı değiştirmiş olabilir.
+        // Yalnızca hâlâ aynı base64 referansını taşıyan kayıtları commit et.
+        const applicable = candidates.filter(item => {
+            const current = state.refuels.find(r => r.id === item.refuelId);
+            return !!(current && Array.isArray(current.photos) && current.photos[item.index] === item.oldRef);
+        });
+        const orphanIds = candidates.filter(item => !applicable.includes(item)).map(item => item.photoId);
+
+        if (applicable.length) {
+            const result = stateCommit.commit(draft => {
+                applicable.forEach(item => {
+                    const refuel = draft.refuels.find(r => r.id === item.refuelId);
+                    if (!refuel || !Array.isArray(refuel.photos) || refuel.photos[item.index] !== item.oldRef) {
+                        throw new Error('Fotoğraf kaydı taşıma sırasında değişti; eski fotoğraf verisi korundu.');
+                    }
+                    refuel.photos[item.index] = item.newRef;
+                });
+            }, {
+                afterCommit: () => showToast(`${applicable.length} fotoğraf IndexedDB'ye taşındı ✓`)
+            });
+
+            if (!result.ok) {
+                const cleanupIds = candidates.map(item => item.photoId);
+                try { await idbDeletePhotos(cleanupIds); }
+                catch (cleanupError) { console.warn('Başarısız fotoğraf taşıma artıkları temizlenemedi:', cleanupError); }
+                failed += applicable.length;
+                showToast(result.rollbackOk === false
+                    ? 'Fotoğraf taşıma kaydı başarısız. Veri güvenliği kilidi etkinleştirildi; eski fotoğraflar korunuyor.'
+                    : 'Fotoğraflar taşındı ancak kayıt güncellenemedi; eski fotoğraflar korundu.');
+                return 0;
+            }
+        }
+
+        if (orphanIds.length) {
+            try { await idbDeletePhotos(orphanIds); }
+            catch (cleanupError) { console.warn('Kullanılmayan taşınmış fotoğraflar temizlenemedi:', cleanupError); }
         }
         if (failed > 0) showToast(`⚠️ ${failed} fotoğraf taşınamadı, eski yerde kaldı`);
-        return migrated;
+        return applicable.length;
     }
 
     // Hiçbir kaydın referans vermediği fotoğrafları temizle
@@ -923,7 +1128,13 @@
                 if (!continueExit) return;
             }
         }
-        try { saveState(); } catch (e) { console.warn('Çıkışta kayıt yazılamadı:', e); }
+        const exitSave = stateCommit.commit(() => {});
+        if (!exitSave.ok) {
+            const continueExit = confirm(weatherText(
+                'Son yerel kayıt doğrulanamadı. Uygulamadan çıkarsanız son değişiklikler kaybolabilir. Yine de çıkılsın mı?',
+                'The latest local save could not be verified. Some recent changes may be lost if you exit. Continue?'));
+            if (!continueExit) return;
+        }
         try { if (window.YakitSettings && window.YakitSettings.save) window.YakitSettings.save(); } catch (e) {}
         try { if (window.YakitOCR && window.YakitOCR.terminate) await window.YakitOCR.terminate(); } catch (e) {}
         try { if (window.YakitContact) window.YakitContact.close(); } catch (e) {}
@@ -1074,116 +1285,143 @@
         saveRefuel();
     }
 
-    async function saveRefuel() {
-        const vehicle = getActiveVehicle();
-        const editId = document.getElementById('edit-refuel-id').value;
-        const odo = readDistInput('refuel-odo') || vehicle.odometer;
-        const liters = readVolInput('refuel-liters');
-        const price = readPriceInput('refuel-price');
-        const total = parseFloat(document.getElementById('refuel-total').value);
-
-        if (isNaN(liters) || liters <= 0 || isNaN(total) || total <= 0) {
-            showToast('Lütfen geçerli litre ve tutar girin');
-            return;
-        }
-
-        const cond = document.getElementById('refuel-weather-cond').value;
-        const temp = document.getElementById('refuel-weather-temp').value;
-
-        const recordData = {
-            vehicleId: vehicle.id,
-            odometer: odo,
-            liters: liters,
-            pricePerLiter: !isNaN(price) && price > 0 ? price : +(total / liters).toFixed(2),
-            totalCost: total,
-            fuelType: document.getElementById('refuel-type').value,
-            date: document.getElementById('refuel-date').value,
-            time: document.getElementById('refuel-time').value,
-            fullTank: document.getElementById('refuel-full').checked,
-            station: selectedStationName || '',
-            stationLat: selectedStationMeta ? selectedStationMeta.lat : null,
-            stationLon: selectedStationMeta ? selectedStationMeta.lon : null,
-            stationAddress: selectedStationMeta ? (selectedStationMeta.address || '') : '',
-            stationSource: selectedStationMeta ? (selectedStationMeta.source || 'harita') : (selectedStationName ? 'manuel' : ''),
-            stationOsmType: selectedStationMeta ? (selectedStationMeta.osmType || null) : null,
-            stationOsmId: selectedStationMeta ? (selectedStationMeta.osmId || null) : null,
-            weather: [cond, temp !== '' ? `${temp}°C` : ''].filter(Boolean).join(' · '),
-            photos: [...currentRefuelPhotos],
-            note: document.getElementById('refuel-note').value.trim()
-        };
-
-        // v10.2: veri giriş korumaları — uyarmak için, engellemek için değil
-        if (!guardBypass && window.YakitGuards && guardsEnabled()) {
-            const warnings = window.YakitGuards.check(recordData, {
-                refuels: state.refuels, editId: editId, vehicle: vehicle
-            });
-            if (warnings.length) { openGuardModal(warnings); return; }
-        }
+    function saveRefuel() {
+        const skipGuards = guardBypass;
         guardBypass = false;
-
-        // Depolama hatasında geri alma için anlık görüntü
-        const refuelsBackup = JSON.parse(JSON.stringify(state.refuels));
-        const odoBackup = vehicle.odometer;
-        const tankBackup = vehicle.tankCapacity;
-
-        // Düzenlemede kaldırılan eski fotoğrafları belirle (kayıt başarılı olursa silinecek)
+        let editId = '';
         let removedPhotoIds = [];
-        if (editId) {
-            const old = state.refuels.find(r => r.id === editId);
-            if (old && Array.isArray(old.photos)) {
-                const kept = new Set(currentRefuelPhotos);
-                removedPhotoIds = old.photos.filter(p => isIdbRef(p) && !kept.has(p)).map(refToId);
-            }
-        }
+        let saveStage = 'başlangıç';
 
-        if (editId) {
-            const idx = state.refuels.findIndex(r => r.id === editId);
-            if (idx !== -1) {
-                state.refuels[idx] = { ...state.refuels[idx], ...recordData };
+        try {
+            saveStage = 'aktif aracı bulma';
+            const vehicle = getActiveVehicle();
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+
+            saveStage = 'form alanlarını okuma';
+            editId = document.getElementById('edit-refuel-id').value;
+            const odo = readDistInput('refuel-odo') || vehicle.odometer;
+            const liters = readVolInput('refuel-liters');
+            const price = readPriceInput('refuel-price');
+            const total = parseFloat(document.getElementById('refuel-total').value);
+
+            if (isNaN(liters) || liters <= 0 || isNaN(total) || total <= 0) {
+                showToast('Lütfen geçerli litre ve tutar girin');
+                return;
             }
-        } else {
-            state.refuels.push({
-                id: 'r' + Date.now(),
-                ...recordData
+
+            const cond = document.getElementById('refuel-weather-cond').value;
+            const temp = document.getElementById('refuel-weather-temp').value;
+            const recordData = {
+                vehicleId: vehicle.id,
+                odometer: odo,
+                liters: liters,
+                pricePerLiter: !isNaN(price) && price > 0 ? price : +(total / liters).toFixed(2),
+                totalCost: total,
+                fuelType: document.getElementById('refuel-type').value,
+                date: document.getElementById('refuel-date').value,
+                time: document.getElementById('refuel-time').value,
+                fullTank: document.getElementById('refuel-full').checked,
+                station: selectedStationName || '',
+                stationLat: selectedStationMeta ? selectedStationMeta.lat : null,
+                stationLon: selectedStationMeta ? selectedStationMeta.lon : null,
+                stationAddress: selectedStationMeta ? (selectedStationMeta.address || '') : '',
+                stationSource: selectedStationMeta ? (selectedStationMeta.source || 'harita') : (selectedStationName ? 'manuel' : ''),
+                stationOsmType: selectedStationMeta ? (selectedStationMeta.osmType || null) : null,
+                stationOsmId: selectedStationMeta ? (selectedStationMeta.osmId || null) : null,
+                weather: [cond, temp !== '' ? `${temp}°C` : ''].filter(Boolean).join(' · '),
+                photos: [...currentRefuelPhotos],
+                note: document.getElementById('refuel-note').value.trim()
+            };
+
+            saveStage = 'kayıt doğrulama';
+            // Mevcut uyarı/onay akışı aynen korunur; kullanıcı onayı olmadan
+            // dolum kaydı oluşturulmaz veya düzenlenmez.
+            if (!skipGuards && window.YakitGuards && guardsEnabled()) {
+                const warnings = window.YakitGuards.check(recordData, {
+                    refuels: state.refuels, editId: editId, vehicle: vehicle
+                });
+                if (warnings.length) {
+                    openGuardModal(warnings);
+                    return;
+                }
+            }
+
+            const tankCapVal = readVolInput('refuel-tank-capacity');
+            const commitResult = stateCommit.commit(draft => {
+                saveStage = editId ? 'mevcut dolumu güncelleme' : 'yeni dolum kimliği oluşturma ve listeye ekleme';
+                const draftVehicle = draft.vehicles.find(v => v.id === vehicle.id);
+                if (!draftVehicle) throw new Error('Kayıt sırasında aktif araç artık bulunamıyor.');
+
+                if (editId) {
+                    const old = draft.refuels.find(r => r.id === editId);
+                    if (old && Array.isArray(old.photos)) {
+                        const kept = new Set(currentRefuelPhotos);
+                        removedPhotoIds = old.photos.filter(p => isIdbRef(p) && !kept.has(p)).map(refToId);
+                    }
+                    const idx = draft.refuels.findIndex(r => r.id === editId);
+                    if (idx === -1) throw new Error('Düzenlenecek dolum kaydı artık bulunamıyor.');
+                    draft.refuels[idx] = { ...draft.refuels[idx], ...recordData };
+                } else {
+                    draft.refuels.push({
+                        id: window.YakitDataSafety.createId('r', draft.refuels),
+                        ...recordData
+                    });
+                }
+
+                saveStage = 'dolum listesini sıralama';
+                draft.refuels.sort(compareRefuelsDesc);
+
+                saveStage = 'araç sayacını güncelleme';
+                const vRefuels = draft.refuels.filter(r => r.vehicleId === draftVehicle.id);
+                if (vRefuels.length > 0) {
+                    const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
+                    if (editId) draftVehicle.odometer = maxOdo;
+                    else if (odo > draftVehicle.odometer) draftVehicle.odometer = odo;
+                }
+
+                saveStage = 'depo kapasitesini güncelleme';
+                if (!isNaN(tankCapVal) && tankCapVal > 0) draftVehicle.tankCapacity = tankCapVal;
+            }, {
+                afterCommit: () => {
+                    // Fotoğraf silme ve arayüz işlemleri yalnızca doğrulanmış
+                    // kalıcı kayıt sonrasında yürütülür. Arayüz hatası kaydı geri almaz.
+                    try {
+                        sessionAddedPhotoIds.clear();
+                        if (removedPhotoIds.length) {
+                            removedPhotoIds.forEach(revokePhotoUrl);
+                            idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
+                        }
+                        closeRefuelModal();
+                        renderAll();
+                        showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
+                    } catch (e) {
+                        console.error('Dolum kaydedildi ancak arayüz güncellenemedi:', e);
+                        showToast('Dolum kaydedildi; ekran yenilenirken bir sorun oluştu. Ana ekranı yenileyebilirsiniz.');
+                    }
+                },
+                onError: (error, info) => {
+                    if (info && info.rollbackOk === false) {
+                        console.error('Dolum işlemi başarısız; geri alma doğrulanamadı.', error);
+                    }
+                }
             });
-        }
 
-        state.refuels.sort(compareRefuelsDesc);
-
-        // Aracın güncel kilometresini güncelle
-        const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
-        if (vRefuels.length > 0) {
-            const maxOdo = Math.max(...vRefuels.map(r => r.odometer));
-            if (editId) {
-                vehicle.odometer = maxOdo;
-            } else if (odo > vehicle.odometer) {
-                vehicle.odometer = odo;
+            if (!commitResult.ok) {
+                const error = commitResult.error || new Error('Ortak kayıt işlemi başarısız oldu.');
+                const errorName = commitResult.rollbackOk === false ? 'RollbackVerificationFailed' :
+                    (error.name ? String(error.name) : 'StateCommitFailed');
+                const errorMessage = commitResult.rollbackOk === false
+                    ? 'Önceki kayıt durumu eksiksiz geri yüklenemedi. Veri güvenliği kilidi etkinleştirildi. ' + (error.message || '')
+                    : (error.message || String(error));
+                showRefuelSaveDiagnostic(saveStage, errorName, errorMessage);
+                return;
             }
+        } catch (e) {
+            const errorName = e && e.name ? String(e.name) : 'Error';
+            const errorMessage = e && e.message ? String(e.message) : String(e);
+            console.error('Dolum kaydetme hatası:', { stage: saveStage, name: errorName, message: errorMessage, stack: e && e.stack ? e.stack : '' });
+            showRefuelSaveDiagnostic(saveStage, errorName, errorMessage);
         }
-
-        const tankCapVal = readVolInput('refuel-tank-capacity');
-        if (!isNaN(tankCapVal) && tankCapVal > 0) {
-            vehicle.tankCapacity = tankCapVal;
-        }
-
-        if (!saveState()) {
-            // Depolama başarısız: durumu geri al, modalı açık tut, fotoğraflara dokunma
-            state.refuels = refuelsBackup;
-            vehicle.odometer = odoBackup;
-            vehicle.tankCapacity = tankBackup;
-            showToast('⚠️ Kayıt yerel depoya yazılamadı, işlem geri alındı');
-            return;
-        }
-
-        // Kayıt başarılı → fotoğraf oturumunu kalıcılaştır
-        sessionAddedPhotoIds.clear();
-        if (removedPhotoIds.length) {
-            removedPhotoIds.forEach(revokePhotoUrl);
-            idbDeletePhotos(removedPhotoIds).catch(e => console.warn('Kaldırılan fotoğraflar silinemedi:', e));
-        }
-        closeRefuelModal();
-        renderAll();
-        showToast(editId ? 'Dolum kaydı güncellendi' : 'Yeni yakıt dolumu eklendi');
     }
 
     function calculateTrip() {
@@ -1745,20 +1983,47 @@
             showToast('Lütfen geçerli tutar girin');
             return;
         }
-        const newExpense = {
-            id: 'e' + Date.now(),
-            vehicleId: getActiveVehicle().id,
-            category: document.getElementById('expense-category').value,
-            amount: amount,
-            date: document.getElementById('expense-date').value,
-            note: document.getElementById('expense-note').value.trim()
-        };
-        state.expenses.push(newExpense);
-        saveState();
-        document.getElementById('expense-modal').classList.add('hidden');
-        renderAll();
-        showToast('Maliyet eklendi');
-        if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(newExpense);
+
+        const category = document.getElementById('expense-category').value;
+        const date = document.getElementById('expense-date').value;
+        const note = document.getElementById('expense-note').value.trim();
+        let savedExpense = null;
+
+        const result = stateCommit.commit(draft => {
+            const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+            savedExpense = {
+                id: window.YakitDataSafety.createId('e', draft.expenses),
+                vehicleId: vehicle.id,
+                category,
+                amount,
+                date,
+                note
+            };
+            draft.expenses.push(savedExpense);
+        }, {
+            afterCommit: () => {
+                try {
+                    document.getElementById('expense-modal').classList.add('hidden');
+                    renderAll();
+                    showToast('Maliyet eklendi');
+                } catch (error) {
+                    console.error('Maliyet kaydedildi ancak ekran güncellenemedi:', error);
+                    showToast('Maliyet kaydedildi; ekran yenilenirken bir sorun oluştu.');
+                }
+            }
+        });
+
+        if (!result.ok) {
+            const error = result.error || new Error('Maliyet kaydedilemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Maliyet kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Maliyet kaydedilemedi: ' + (error.message || String(error)));
+            return;
+        }
+        // Bu çağrı commit tamamlandıktan sonra yapılır; bakım modülü kendi
+        // hatırlatıcısını ayrı ve güvenli bir işlem olarak güncelleyebilir.
+        if (window.YakitMaintenance) window.YakitMaintenance.onExpenseSaved(savedExpense);
     }
 
     function openTripModal() {
@@ -1796,30 +2061,48 @@
         const endOdo = readDistInput('trip-end-odo') || 0;
         const dist = Math.max(0, endOdo - startOdo);
 
-        const newTrip = {
-            id: 't' + Date.now(),
-            vehicleId: getActiveVehicle().id,
+        const tripData = {
             title: document.getElementById('trip-title')?.value.trim() || `${start} - ${end}`,
             category: document.getElementById('trip-category')?.value || 'Kişisel',
-            start: start,
-            end: end,
+            start,
+            end,
             startDate: document.getElementById('trip-start-date')?.value,
             startTime: document.getElementById('trip-start-time')?.value,
             endDate: document.getElementById('trip-end-date')?.value,
             endTime: document.getElementById('trip-end-time')?.value,
-            startOdo: startOdo,
-            endOdo: endOdo,
+            startOdo,
+            endOdo,
             distance: dist
         };
 
-        state.trips.push(newTrip);
-        if (endOdo > getActiveVehicle().odometer) {
-            getActiveVehicle().odometer = endOdo;
+        const result = stateCommit.commit(draft => {
+            const vehicle = draft.vehicles.find(v => v.id === draft.activeVehicleId);
+            if (!vehicle) throw new Error('Aktif araç bulunamadı.');
+            draft.trips.push({
+                id: window.YakitDataSafety.createId('t', draft.trips),
+                vehicleId: vehicle.id,
+                ...tripData
+            });
+            if (endOdo > vehicle.odometer) vehicle.odometer = endOdo;
+        }, {
+            afterCommit: () => {
+                try {
+                    document.getElementById('trip-modal').classList.add('hidden');
+                    renderAll();
+                    showToast('Gezi kaydedildi');
+                } catch (error) {
+                    console.error('Gezi kaydedildi ancak ekran güncellenemedi:', error);
+                    showToast('Gezi kaydedildi; ekran yenilenirken bir sorun oluştu.');
+                }
+            }
+        });
+
+        if (!result.ok) {
+            const error = result.error || new Error('Gezi kaydedilemedi.');
+            showToast(result.rollbackOk === false
+                ? 'Gezi kaydedilemedi. Veri güvenliği kilidi etkinleştirildi.'
+                : 'Gezi kaydedilemedi: ' + (error.message || String(error)));
         }
-        saveState();
-        document.getElementById('trip-modal').classList.add('hidden');
-        renderAll();
-        showToast('Gezi kaydedildi');
     }
 
     function setTripMapOfflineState() {
@@ -1892,24 +2175,55 @@
     }
 
     window.YakitApp = {
+        // Restore must wait until startup migration/orphan cleanup has finished.
+        // Otherwise cleanup can snapshot the old state and delete newly restored photos.
+        waitForPhotoInit: async () => { if (photoInitPromise) await photoInitPromise; },
+        // Restore sonrası base64 olarak gelen eski fotoğrafları IndexedDB'ye taşı.
+        migrateRestoredPhotos: async () => {
+            const migrated = await migratePhotosToIndexedDb();
+            await cleanupOrphanPhotos();
+            return migrated;
+        },
         getState: () => state,
+        markDataRecoveryRequired: markDataRecoveryRequired,
+        normalizeState: candidate => normalizeStateData(candidate),
+        commitState: (mutation, options) => stateCommit.commit(mutation, options),
         replaceState: (next) => {
-            // Başarısız localStorage yazımını sessizce geçme: yedek geri yükleme
-            // işleminin yarım başarılı görünmesini engelle.
             const serialized = JSON.stringify(next);
             if (!serialized || !Array.isArray(next && next.vehicles)) {
                 throw new Error('Geri yüklenecek ana kayıt yapısı geçersiz');
             }
-            localStorage.setItem(STORAGE_KEY, serialized);
-            const loaded = loadState();
-            if (!loaded || !Array.isArray(loaded.vehicles) || !loaded.vehicles.length) {
-                throw new Error('Geri yüklenen kayıtlar doğrulanamadı');
+            const inspection = window.YakitDataSafety.inspect(serialized);
+            if (!inspection.ok) throw new Error(inspection.reason || 'Geri yüklenecek kayıtlar doğrulanamadı');
+
+            const normalized = normalizeStateData(inspection.data);
+            const result = stateCommit.commit(draft => {
+                Object.keys(draft).forEach(key => { delete draft[key]; });
+                Object.assign(draft, normalized);
+            }, {
+                // Geçerli yedek geri yüklenirken mevcut kurtarma kilidi kontrollü
+                // olarak kaldırılır. Herhangi bir yazma hatasında helper kilidi geri kurar.
+                beforePersist: () => {
+                    dataRecoveryRequired = false;
+                    dataRecoveryRaw = null;
+                    dataRecoveryReason = '';
+                    clearDataRecoveryLock();
+                },
+                afterCommit: () => {
+                    sessionAddedPhotoIds.clear();
+                    photoUrlCache.forEach((url, id) => revokePhotoUrl(id));
+                    try { renderAll(); }
+                    catch (error) {
+                        console.error('Geri yükleme tamamlandı ancak ekran yenilenemedi:', error);
+                    }
+                }
+            });
+            if (!result.ok) {
+                const error = result.error || new Error('Geri yükleme kaydedilemedi.');
+                throw new Error(result.rollbackOk === false
+                    ? 'Geri yükleme başarısız oldu; önceki kayıt geri yüklemesi doğrulanamadı. Veri güvenliği kilidi etkinleştirildi.'
+                    : 'Geri yükleme başarısız oldu: ' + (error.message || String(error)));
             }
-            state = loaded;
-            sessionAddedPhotoIds.clear();
-            photoUrlCache.forEach((url, id) => revokePhotoUrl(id));
-            if (!saveState()) throw new Error('Geri yüklenen kayıtlar kalıcı olarak kaydedilemedi');
-            renderAll();
             return true;
         },
         getAllPhotos: async () => {
@@ -1924,14 +2238,20 @@
         deletePhoto: async (id) => { await idbDeletePhotos([String(id)]); revokePhotoUrl(String(id)); },
         replaceAllPhotos: async (records) => {
             if (!Array.isArray(records)) throw new Error('Fotoğraf listesi geçersiz');
-            await idbClearPhotos();
+            const normalized = [];
+            const seen = new Set();
             for (const rec of records) {
-                if (!rec || rec.id == null || !(rec.blob instanceof Blob)) {
+                if (!rec || rec.id == null || !String(rec.id).trim() ||
+                    !(rec.blob instanceof Blob) || !rec.blob.size || !/^image[/]/i.test(rec.blob.type)) {
                     throw new Error('Fotoğraf kaydı geçersiz');
                 }
-                await idbPutPhoto(String(rec.id), rec.blob);
+                const id = String(rec.id);
+                if (seen.has(id)) throw new Error('Fotoğraf listesinde yinelenen kimlik var');
+                seen.add(id);
+                normalized.push({ id, blob: rec.blob });
             }
-            return records.length;
+            await idbReplaceAllPhotos(normalized);
+            return normalized.length;
         },
         storageInfo: async () => {
             const s = await idbPhotoStats();

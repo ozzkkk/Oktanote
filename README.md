@@ -1,6 +1,16 @@
 # Oktanote
 
-Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.28**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
+## Kayıt güvenliği ve atomik senkronizasyon
+- Dolum ekleme/düzenleme/silme, gider, gezi, araç, bakım, bütçe ve tekrarlayan gider işlemleri ortak doğrulamalı kayıt/geri alma mekanizmasına taşındı.
+- Kalıcı kayıt sonrası depodan geri okuma doğrulaması eklendi; başarısız kayıtta bellek ve ham depolama verisi geri yüklenir.
+- Fotoğraflar, dolum veya araç kaydı kalıcı olarak silinmeden temizlenmez.
+- Yedek geri yükleme ve tüm verileri sıfırlama işlemleri atomik yerel kayıt akışına bağlandı.
+- Bulut kayıt ekleme/güncelleme/silme ve fotoğraf tombstone işlemleri tek Supabase RPC transaction'ında uygulanır.
+- Kayıt ve fotoğraf senkronizasyon geçmişi tek yerel anahtarda saklanır.
+- Başarısız cloud batch sonrasında baseline ilerletilmez; sonraki deneme güvenli uzlaştırma yapar.
+- Kayıt, fotoğraf, geri alma ve yeniden deneme senaryoları için CI regresyon testleri eklendi.
+
+Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.39**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
 
 ## Ekran düzeni
 

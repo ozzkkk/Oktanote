@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Uygulama tıklama eylemleri */
+/* Oktanote v12.9.39 — Uygulama tıklama eylemleri */
 (function () {
   'use strict';
   const actions = {

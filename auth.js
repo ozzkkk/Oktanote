@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Supabase e-posta hesabı
+/* Oktanote v12.9.39 — Supabase e-posta hesabı
  * Yalnızca kimlik doğrulama sağlar; bu modül yerel kayıtları/fotoğrafları
  * okumaz, değiştirmez veya buluta yüklemez. Senkronizasyon ayrı ve isteğe bağlıdır.
  */
@@ -129,8 +129,11 @@
         });
         if (deletion.error) throw deletion.error;
         try { localStorage.removeItem('oktanote-cloud-sync-baseline-v1:' + session.user.id); } catch (_) {}
+        try { localStorage.removeItem('oktanote-cloud-sync-photo-baseline-v1:' + session.user.id); } catch (_) {}
         try { localStorage.removeItem('oktanote-cloud-sync-conflicts-v1:' + session.user.id); } catch (_) {}
+        try { localStorage.removeItem('oktanote-cloud-sync-last-success-v1:' + session.user.id); } catch (_) {}
         try { localStorage.setItem('oktanote-cloud-sync-enabled-v1', 'false'); } catch (_) {}
+        try { localStorage.removeItem('oktanote-cloud-sync-owner-v1'); } catch (_) {}
         await c.auth.signOut({ scope: 'local' });
         if (window.OktanoteUI) window.OktanoteUI.close(MODAL_ID);
         renderDrawerMenu(null);

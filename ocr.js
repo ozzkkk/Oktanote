@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Gerçek OCR (Tesseract.js, tamamen yerel/çevrimdışı)
+/* Oktanote v12.9.39 — Gerçek OCR (Tesseract.js, tamamen yerel/çevrimdışı)
  * - Motor ve Türkçe model aynı klasörden yüklenir, CDN yoktur.
  * - Görüntü cihazdan çıkmaz; işleme WebWorker içinde yapılır.
  * - Çıkarılan alanlar: yakıt türü, litre, birim fiyat, toplam tutar, tarih, saat.

@@ -27,12 +27,75 @@ const dataSafetySource = readFileSync(join(root, 'data-safety.js'), 'utf8');
 const dataSafetyContext = { window: {} };
 runInNewContext(dataSafetySource, dataSafetyContext, { timeout: 3000 });
 const inspectLocalData = dataSafetyContext.window.YakitDataSafety.inspect;
+const idSequence = ['-collision', '-fresh', '-fallback'];
+dataSafetyContext.window.crypto = { randomUUID: () => idSequence.shift() || 'fallback' };
+const generatedCollisionSafeId = dataSafetyContext.window.YakitDataSafety.createId('r', [{ id: 'r-collision' }]);
+ok('record ID generator retries an ID already used in the same collection', generatedCollisionSafeId === 'r-fresh');
+const generatedCrossCollectionId = dataSafetyContext.window.YakitDataSafety.createId('r', [{ id: 'e-shared' }]);
+ok('record ID uniqueness is scoped to the target collection', generatedCrossCollectionId === 'r-fallback');
+const fallbackId = (() => {
+  const api = dataSafetyContext.window.YakitDataSafety;
+  const originalCrypto = dataSafetyContext.window.crypto;
+  dataSafetyContext.window.crypto = null;
+  const id = api.createId('test-', []);
+  dataSafetyContext.window.crypto = originalCrypto;
+  return typeof id === 'string' && id.startsWith('test-') && id.length > 10;
+})();
+ok('record ID generator has a fallback when randomUUID is unavailable', fallbackId);
+const idIndexSource = ['index.html', 'app.js', 'app-refuel.js', 'app-vehicles.js', 'app-render.js'].map(f => readFileSync(join(root, f), 'utf8')).join('\n');
+const idBudgetSource = readFileSync(join(root, 'budget.js'), 'utf8');
+const idMaintenanceSource = readFileSync(join(root, 'maintenance.js'), 'utf8');
+const idCsvSource = readFileSync(join(root, 'csv-import.js'), 'utf8');
+const idServiceWorkerSource = readFileSync(join(root, 'sw.js'), 'utf8');
+const stateCommitTagIndex = idIndexSource.indexOf('<script src="./state-commit.js"></script>');
+const dataSafetyTagIndex = idIndexSource.indexOf('<script src="./data-safety.js"></script>');
+ok('shared state commit helper loads after data safety and before app initialization',
+  dataSafetyTagIndex >= 0 && stateCommitTagIndex > dataSafetyTagIndex);
+ok('shared state commit helper is included in the offline app shell',
+  idServiceWorkerSource.includes("'./state-commit.js'"));
+ok('shared commit adapter validates through the existing data safety schema',
+  /validateState:\s*candidate\s*=>\s*window\.YakitDataSafety\.inspect\(JSON\.stringify\(candidate\)\)/.test(idIndexSource));
+ok('shared commit adapter preserves detailed saveState errors',
+  /persist:\s*\(\)\s*=>\s*\{\s*if\s*\(!saveState\(\)\)\s*throw new Error\(lastSaveStateError/.test(idIndexSource));
+ok('production refuel save uses the shared commit helper',
+  /function saveRefuel\(\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
+ok('production refuel deletion uses the shared commit helper',
+  /function deleteRefuelRecord\(id\)[\s\S]*?stateCommit\.commit\(/.test(idIndexSource));
+ok('exit path verifies its final save through the shared commit helper',
+  /async function exitApp\(\)[\s\S]*?stateCommit\.commit\(\(\) => \{\}\)/.test(idIndexSource) &&
+  !/async function exitApp\(\)[\s\S]*?saveState\(\)/.test(idIndexSource));
+
+ok('refuel creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('r', draft.refuels)"));
+ok('expense creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('e', draft.expenses)"));
+ok('trip creation uses collection-aware collision-safe IDs', idIndexSource.includes("createId('t', draft.trips)"));
+ok('vehicle creation and empty replacement use collision-safe IDs', (idIndexSource.match(/createId\('v', draft\.vehicles\)/g) || []).length === 2);
+ok('reminder creation uses collection-aware collision-safe IDs', idMaintenanceSource.includes("createId('m', draft.reminders)"));
+ok('recurring rule creation uses collection-aware collision-safe IDs', idBudgetSource.includes("createId('rec', draft.recurring)"));
+ok('automatic recurring expenses use collection-aware collision-safe IDs', idBudgetSource.includes("createId('e', draft.expenses)"));
+ok('CSV refuel and expense imports use collection-aware collision-safe IDs', idCsvSource.includes("createId('csv', draft.refuels)") && idCsvSource.includes("createId('csvE', draft.expenses)"));
 const goodLocalState = { activeVehicleId: 'v1', vehicles: [{ id: 'v1', name: 'Test' }], refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {} };
 ok('local data safety accepts valid state', inspectLocalData(JSON.stringify(goodLocalState)).ok);
 ok('local data safety rejects malformed JSON', !inspectLocalData('{broken').ok);
 ok('local data safety rejects missing vehicle list', !inspectLocalData(JSON.stringify({ vehicles: [], refuels: [] })).ok);
 ok('local data safety rejects malformed record collections', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: {} })).ok);
 ok('local data safety rejects duplicate vehicle IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, vehicles: [{ id: 'v1', name: 'A' }, { id: 'v1', name: 'B' }] })).ok);
+
+ok('local data safety rejects refuel records without IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ liters: 10 }] })).ok);
+ok('local data safety rejects duplicate refuel IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, refuels: [{ id: 'r1' }, { id: 'r1' }] })).ok);
+ok('local data safety rejects duplicate expense IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, expenses: [{ id: 'e1' }, { id: 'e1' }] })).ok);
+ok('local data safety rejects duplicate trip IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, trips: [{ id: 't1' }, { id: 't1' }] })).ok);
+ok('local data safety rejects duplicate reminder IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, reminders: [{ id: 'm1' }, { id: 'm1' }] })).ok);
+ok('local data safety rejects duplicate recurring IDs', !inspectLocalData(JSON.stringify({ ...goodLocalState, recurring: [{ id: 'c1' }, { id: 'c1' }] })).ok);
+ok('local data safety scopes IDs to each collection', inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: 'same-id' }], expenses: [{ id: 'same-id' }]
+})).ok);
+ok('local data safety rejects whitespace-only vehicle IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   '
+})).ok);
+ok('local data safety rejects whitespace-only record IDs', !inspectLocalData(JSON.stringify({
+  ...goodLocalState, refuels: [{ id: '   ' }]
+})).ok);
+
 
 // GPS trip values must stay canonical kilometres even when the UI is set to miles.
 const gpsSource = readFileSync(join(root, 'gps.js'), 'utf8');
@@ -50,7 +113,7 @@ ok('GPS stores distance in canonical kilometres', gpsKm.distance === 10 && gpsKm
 const gpsFraction = gpsMetrics(12.345, 1000);
 ok('GPS rounds stored kilometres consistently', gpsFraction.distance === 12.35 && gpsFraction.endOdo === 1012.35);
 ok('GPS does not convert stored trip values to miles', gpsMilesMode.distance === 10 && gpsMilesMode.endOdo === 7788);
-ok('GPS stop uses canonical trip metrics', /var metrics = tripMetrics\(distance, v\.odometer\)/.test(gpsSource) && /distance: metrics\.distance/.test(gpsSource));
+ok('GPS stop uses canonical trip metrics', /tripMetrics\(distance, vehicle\.odometer\)/.test(gpsSource) && /createId\('t', draft\.trips\)/.test(gpsSource) && /distance: metrics\.distance/.test(gpsSource));
 
 // Settings writes are transactional: failed storage must not report success or mutate memory.
 let settingsStorageValue = null;
@@ -121,6 +184,26 @@ const sharedDate = dateContext.window.OktanoteDate;
   const violations = [...firstParty, 'index.html'].filter(f => utcSlice.test(readFileSync(join(root, f), 'utf8')));
   ok('first-party date-only keys do not use UTC ISO slicing', violations.length === 0, violations.join(', '));
 }
+const photoBackupFixture = {
+  format: 'yakit-takip-backup', version: 7, photos: { photo1: 'data:image/png;base64,AQ==' },
+  state: {
+    vehicles: [{ id: 'v1', name: 'Test araç' }], activeVehicleId: 'v1',
+    refuels: [{ id: 'r1', photos: ['idb:photo1'] }], expenses: [], trips: [], reminders: [], recurring: []
+  }
+};
+ok('backup validation accepts a referenced photo present in the backup',
+  settingsApi.validateBackup(photoBackupFixture) === null);
+const missingPhotoBackup = JSON.parse(JSON.stringify(photoBackupFixture));
+missingPhotoBackup.photos = {};
+ok('backup validation rejects an IndexedDB photo reference with no image payload',
+  !!settingsApi.validateBackup(missingPhotoBackup));
+ok('photo reference checker identifies missing image IDs',
+  settingsApi.missingPhotoReferences(missingPhotoBackup.state, {}).join(',') === 'photo1');
+ok('photo reference checker accepts matching image IDs',
+  settingsApi.missingPhotoReferences(photoBackupFixture.state, photoBackupFixture.photos).length === 0);
+ok('restore path exposes a post-restore legacy photo migration hook',
+  idIndexSource.includes('migrateRestoredPhotos: async') &&
+  settingsModuleSource.includes('await api.migrateRestoredPhotos()'));
 
 // Notification delivery is recorded only after successful delivery.
 let notifyLogRaw = null;
@@ -188,7 +271,7 @@ const deleteFunction = readFileSync(join(root, 'supabase/functions/delete-accoun
 const accountIndexSource = indexAndApp;
 ok('account deletion requires explicit cloud-data checkbox confirmation', authDeletionSource.includes('oktanote-delete-cloud-confirm') && authDeletionSource.includes('DELETE_MY_OKTANOTE_ACCOUNT'));
 ok('account deletion invokes authenticated server function', authDeletionSource.includes("functions.invoke('delete-account'") && authDeletionSource.includes('Authorization: \'Bearer \''));
-ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')"));
+ok('account deletion removes local sync metadata but keeps local app data', authDeletionSource.includes('oktanote-cloud-sync-baseline-v1:') && authDeletionSource.includes("setItem('oktanote-cloud-sync-enabled-v1', 'false')") && authDeletionSource.includes("removeItem('oktanote-cloud-sync-owner-v1')") && authDeletionSource.includes('oktanote-cloud-sync-last-success-v1:'));
 ok('account drawer exposes delete account action', accountIndexSource.includes("['Hesabı sil','user-xmark'"));
 ok('update action uses an icon present in the bundled icon font', accountIndexSource.includes("['Güncellemeleri denetle','rotate-left'") && readFileSync(join(root, 'settings-ui.js'), 'utf8').includes("icon: 'rotate-left'"));
 ok('update action is rendered inside its own settings group', /group\('Güncellemeler', \[\s*row\(\{ icon: 'rotate-left'/.test(readFileSync(join(root, 'settings-ui.js'), 'utf8')));
@@ -219,16 +302,32 @@ ok('settings renders only selected category', /if \(key !== activeGroup\) return
 ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf\(key\) === -1/.test(settingsUi) && /activeGroup = key/.test(settingsUi));
 
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
-ok('cloud sync is opt-in by default', /function enabled\(\)[^\n]*getItem\(ENABLED_KEY\) === 'true'/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
+ok('cloud sync opt-in is bound to one authenticated account', /var OWNER_KEY = 'oktanote-cloud-sync-owner-v1'/.test(syncSource) && /function assertSyncOwner\(user\)/.test(syncSource) && /assertSyncOwner\(user\)/.test(syncSource) && /setEnabled\(true, ownerAuth\.user\.id\)/.test(syncSource));
+ok('cloud sync verifies account ownership before taking a safety backup or reading cloud records', syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("createLocalBackup('safety')") && syncSource.indexOf('      assertSyncOwner(user);') < syncSource.indexOf("from('user_records').select"));
+ok('cloud sync is opt-in by default', /function enabled\(\)[\s\S]*?getItem\(ENABLED_KEY\) === 'true'[\s\S]*?getItem\(OWNER_KEY\)/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
-ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
 ok('photo deletion API removes a local IndexedDB photo', /deletePhoto: async \(id\) => \{ await idbDeletePhotos\(\[String\(id\)\]\)/.test(accountIndexSource));
-ok('photo sync stores a per-account photo baseline', /PHOTO_BASELINE_PREFIX/.test(syncSource) && /writePhotoBaseline\(user\.id, photoStats\.photoIds\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
 ok('service worker cache has an independent revision', cacheVer === expectedCache && cacheVer !== appVer);
+ok('cloud sync detects divergent edits before the atomic RPC batch', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
+ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
+ok('cloud sync checks for local edits during transfer', /latestLocalMap/.test(syncSource) && /Senkronizasyon sırasında cihazda yeni değişiklik/.test(syncSource));
+ok('cloud sync sends expected revisions for updates and SQL enforces them', /expected_revision: hasRevision \? Number\(remoteState\.revisions\[key\]\) : null/.test(syncSource) && /revision\s*=\s*v_expected_revision/i.test(readFileSync(join(root, 'supabase/migrations/20261214000100_atomic_sync_batch.sql'), 'utf8')));
+ok('cloud sync sends expected revisions for deletes and SQL enforces them', /expected_revision: Number\(revision\)/.test(syncSource) && /delete from public\.user_records[\s\S]*?revision = v_expected_revision/i.test(readFileSync(join(root, 'supabase/migrations/20261214000100_atomic_sync_batch.sql'), 'utf8')));
+ok('cloud photos are SHA-256 checked before reuse', /async function sha256\(blob\)/.test(syncSource) && /remoteHash !== localHash/.test(syncSource));
+ok('local, downloaded and tombstoned cloud photos are decoded before sync use', /async function assertDecodablePhoto\(blob, id\)/.test(syncSource) && /await assertDecodablePhoto\(photo\.blob, id\)/.test(syncSource) && /await assertDecodablePhoto\(file\.data, remoteId\)/.test(syncSource) && /await assertDecodablePhoto\(tombstoneFile\.data, refId\)/.test(syncSource));
+ok('local photo deletion runs only after cloud verification and final live-record consistency check', syncSource.indexOf('if (!same(latestLocalMap, mergedLocalMap))') < syncSource.indexOf('await cleanupSyncPhotos(photoStats)') && /if \(currentRefs\.has\(ids\[i\]\)\) continue/.test(syncSource) && /photoCleanupIds\.push\(deletedId\)/.test(syncSource));
+ok('photo deletion API removes a local IndexedDB photo', /deletePhoto: async \(id\) => \{ await idbDeletePhotos\(\[String\(id\)\]\)/.test(accountIndexSource));
+ok('photo sync stores record and photo baselines in one account-scoped bundle', /PHOTO_BASELINE_PREFIX/.test(syncSource) && /writeBaselineBundle\(user\.id, finalMap, photoStats\.photoIds\)/.test(syncSource));
+ok('photo sync stages tombstones and hash-verified resurrections for the atomic RPC', /photoTombstones\.push\(missingId\)/.test(syncSource) && /photoResurrections\.push\(/.test(syncSource) && /p_photo_resurrections: photoStats\.photoResurrections/.test(syncSource));
+ok('photo sync never downloads tombstoned or unreferenced photos', /if \(item\.deleted_at \|\| !referencedPhotoIds\.has\(remoteId\) \|\| localIds\.has\(remoteId\)\) continue/.test(syncSource));
+ok('photo sync stages tombstoned local photos for guarded cleanup after verification', /if \(deletedItem\.deleted_at && localById\[deletedId\] && !resurrectionIds\.has\(deletedId\)\)/.test(syncSource) && /photoCleanupIds\.push\(deletedId\)/.test(syncSource) && /await window\.YakitApp\.deletePhoto\(ids\[i\]\)/.test(syncSource));
+ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at && !resurrectionIds\.has\(id\)\)/.test(syncSource));
+ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
+ok('app version and service worker cache generation match the account-scoped sync release', appVer === versions.appVersion && cacheVer === expectedCache);
 
 ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(syncSource) && !/upsert: true/.test(syncSource));
-ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
+ok('cloud photo type and size limits are validated before the atomic record batch', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf("client.rpc('oktanote_apply_sync_batch_v2'"));
 ok('account UI exposes explicit cloud sync controls', /YakitSync\.renderPanel\(\)/.test(readFileSync(join(root, 'auth.js'), 'utf8')) && /YakitSync\.bindPanel/.test(readFileSync(join(root, 'auth.js'), 'utf8')));
 ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
 const syncPlanSource = readFileSync(join(root, 'sync-plan.js'), 'utf8');
@@ -236,6 +335,10 @@ ok('pure sync planner loads before sync and is cached offline', indexAndApp.inde
 
 const indexHtml = indexAndApp;
 ok('app blocks writes while recovery is required', indexHtml.includes('if (dataRecoveryRequired)') && indexHtml.includes('return false;'));
+ok('restore rollback failures persist a recovery lock across reloads', indexHtml.includes("const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock'") && indexHtml.includes('function markDataRecoveryRequired(reason)') && indexHtml.includes('persistentRecoveryLock.active === true'));
+ok('successful validated restore clears the persistent recovery lock transactionally', indexHtml.includes('clearDataRecoveryLock();') && indexHtml.includes('restoreDataRecoveryLock(snapshot.recoveryLockRaw)'));
+ok('restore refuses photo replacement without snapshot and atomic replacement APIs', readFileSync(join(root, 'settings.js'), 'utf8').includes('Fotoğraf deposu güvenli ve geri alınabilir biçimde değiştirilemiyor.'));
+ok('pre-restore safety snapshot is read back and SHA-256 verified', readFileSync(join(root, 'settings.js'), 'utf8').includes('await verifyLocalBackup(safety.id)') && /async function verifyLocalBackup\(id\)/.test(readFileSync(join(root, 'settings.js'), 'utf8')));
 ok('app offers raw local data export', /downloadDataRecoveryBackup/.test(indexHtml) && /dataRecoveryRaw/.test(indexHtml));
 ok('service worker caches data safety module', /'\.\/data-safety\.js'/.test(sw));
 const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
@@ -299,7 +402,14 @@ ok('no third-party product refs', fuelio.length === 0, fuelio.join(', '));
 const settingsContext = {
   window: { OktanoteDate: sharedDate },
   localStorage: { getItem: () => null, setItem: () => true, removeItem: () => true },
-  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout
+  console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout,
+  createImageBitmap: async blob => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const jpeg = blob.type === 'image/jpeg' && bytes.length >= 4 &&
+      bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+    if (!jpeg) throw new Error('Synthetic image decoder rejected invalid fixture');
+    return { width: 1, height: 1, close() {} };
+  }
 };
 runInNewContext(settings, settingsContext, { timeout: 3000 });
 {
@@ -327,6 +437,50 @@ ok('local backup stores a SHA-256 integrity checksum', /async function backupChe
 ok('local backup verifies checksum before restore', /actual !== rec\.checksum/.test(settings) && settings.indexOf('actual !== rec.checksum') < settings.indexOf('return rec.payload'));
 ok('restore refuses to proceed without a complete photo safety backup', /safety && safety\.warning/.test(settings) && /fotoğraflı güvenlik yedeği doğrulanamadı/.test(settings));
 ok('backup accepts valid current schema', validateBackup(validBackup) === null);
+
+ok('backup rejects refuel records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ liters: 10 }] }
+}));
+ok('backup rejects duplicate refuel IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 'r1' }, { id: 'r1' }] }
+}));
+ok('backup rejects duplicate expense IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, expenses: [{ id: 'e1' }, { id: 'e1' }] }
+}));
+ok('backup rejects trip records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ title: 'Trip' }] }
+}));
+ok('backup rejects duplicate trip IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, trips: [{ id: 't1' }, { id: 't1' }] }
+}));
+ok('backup rejects reminder records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ title: 'Reminder' }] }
+}));
+ok('backup rejects duplicate reminder IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, reminders: [{ id: 'm1' }, { id: 'm1' }] }
+}));
+ok('backup rejects recurring records without IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ title: 'Recurring' }] }
+}));
+ok('backup rejects duplicate recurring IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, recurring: [{ id: 'c1' }, { id: 'c1' }] }
+}));
+ok('backup allows same ID across different collections', validateBackup({
+  ...validBackup,
+  state: { ...validBackup.state, refuels: [{ id: 'shared' }], expenses: [{ id: 'shared' }] }
+}) === null);
+ok('backup rejects blank and non-string record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: 123 }] }
+}) && !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '' }] }
+}));
+ok('backup rejects whitespace-only record IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, refuels: [{ id: '   ' }] }
+}));
+ok('backup rejects whitespace-only vehicle IDs', !!validateBackup({
+  ...validBackup, state: { ...validBackup.state, vehicles: [{ id: '   ', name: 'Boş kimlik' }], activeVehicleId: '   ' }
+}));
+
 ok('backup rejects invalid record collections', !!validateBackup({
   ...validBackup, state: { ...validBackup.state, refuels: {} }
 }));
@@ -349,7 +503,9 @@ let currentState = {
 };
 const oldPhoto = { id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) };
 let currentPhotos = [oldPhoto];
+let photoInitWaited = false;
 const restoreApi = {
+  waitForPhotoInit: async () => { photoInitWaited = true; },
   getState: () => currentState,
   getAllPhotos: async () => currentPhotos.slice(),
   replaceAllPhotos: async (records) => { currentPhotos = records.slice(); },
@@ -375,11 +531,66 @@ try {
     currentPhotos.length === 1 && currentPhotos[0].id === 'old-photo';
 }
 ok('restore rolls back state and photos after write failure', rollbackObserved);
+ok('restore waits for photo-store startup cleanup before replacing photos', photoInitWaited);
+
+
+// A photo-store write that mutates partially and then fails must restore the old photos.
+let photoWriteCalls = 0;
+let photoFailureState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç' }],
+  refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}
+};
+const photoFailureOld = { id: 'old-photo', blob: new Blob(['old-photo'], { type: 'image/jpeg' }) };
+let photoFailurePhotos = [photoFailureOld];
+settingsContext.window.YakitApp = {
+  getState: () => photoFailureState,
+  getAllPhotos: async () => photoFailurePhotos.slice(),
+  replaceAllPhotos: async (records) => {
+    photoWriteCalls++;
+    photoFailurePhotos = records.slice();
+    if (photoWriteCalls === 1) throw new Error('simulated partial photo write failure');
+  },
+  replaceState: (next) => { photoFailureState = next; }
+};
+let photoRollbackObserved = false;
+try {
+  await settingsContext.window.YakitSettings.restoreBackup({
+    ...validBackup,
+    photos: { newPhoto: 'data:image/jpeg;base64,/9j/2Q==' }
+  }, { safety: false });
+} catch (e) {
+  photoRollbackObserved = photoWriteCalls === 2 &&
+    photoFailurePhotos.length === 1 && photoFailurePhotos[0].id === 'old-photo' &&
+    photoFailureState.vehicles[0].id === 'v1';
+}
+ok('restore rolls back photos after a partially failed photo write', photoRollbackObserved);
+
 
 
 ok('backup rejects unsupported format version', !!validateBackup({
   ...validBackup, version: 99
 }));
+
+// Synthetic legacy-core fixtures: the repository's earliest tracked backup
+// implementation already used format version 7; versions 1–6 have no archived
+// fixtures in this repository, so these only guard the validator's old-version
+// acceptance when the historical core record IDs are present.
+const legacyCoreState = {
+  activeVehicleId: 'v1',
+  vehicles: [{ id: 'v1', name: 'Eski araç', odometer: 1000 }],
+  refuels: [{ id: 'r1', vehicleId: 'v1', liters: 10, totalCost: 100 }]
+};
+for (let legacyVersion = 1; legacyVersion <= 6; legacyVersion++) {
+  const legacyFixture = {
+    format: 'yakit-takip-backup',
+    version: legacyVersion,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    state: JSON.parse(JSON.stringify(legacyCoreState))
+  };
+  ok('legacy backup version ' + legacyVersion + ' accepts the known ID-bearing core schema',
+    validateBackup(legacyFixture) === null);
+}
 
 ok('cloud conflicts are persisted per account', /CONFLICT_PREFIX/.test(syncSource) && /writeConflictState\(user\.id, plan\.conflictItems\)/.test(syncSource));
 ok('cloud conflicts show both local and cloud snapshots', /İki sürümü karşılaştır/.test(syncSource) && /Bu cihazdaki sürüm/.test(syncSource) && /Buluttaki sürüm/.test(syncSource));
@@ -447,7 +658,7 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
 {
   function fixture(opts = {}) {
     const records = (opts.rows || []).map(row => JSON.parse(JSON.stringify(row)));
-    const calls = [], store = new Map([['oktanote-cloud-sync-enabled-v1', 'true']]);
+    const calls = [], store = new Map([['oktanote-cloud-sync-enabled-v1', 'true'], ['oktanote-cloud-sync-owner-v1', 'u1']]);
     const remotePhotos = (opts.remotePhotos || []).map(row => JSON.parse(JSON.stringify(row)));
     const localPhotos = (opts.localPhotos || []).slice();
     if (opts.baseline) store.set('oktanote-cloud-sync-baseline-v1:u1', JSON.stringify(opts.baseline));
@@ -458,6 +669,32 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
     const clone = value => JSON.parse(JSON.stringify(value));
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      async rpc(name, args) {
+        if (name !== 'oktanote_apply_sync_batch_v2') throw Error('Unexpected RPC');
+        calls.push({ mode: 'batch', args: clone(args) });
+        if (opts.onWrite) opts.onWrite(local);
+        if (opts.revisionRace) return { data: null, error: { code: '40001', message: 'revision conflict' } };
+        const staged = clone(records), stagedPhotos = clone(remotePhotos);
+        for (const row of args.p_upserts) {
+          let index = staged.findIndex(r => r.collection === row.expected_collection && r.record_id === row.expected_record_id);
+          if (row.expected_revision == null) {
+            if (index >= 0) return { error: { message: 'duplicate' } };
+            staged.push({ user_id: 'u1', collection: row.collection, record_id: row.record_id, data: clone(row.data), revision: 1 });
+          } else {
+            if (index < 0 || staged[index].revision !== row.expected_revision) return { error: { message: 'revision conflict' } };
+            Object.assign(staged[index], { collection: row.collection, record_id: row.record_id, data: clone(row.data), revision: staged[index].revision + 1 });
+          }
+        }
+        for (const row of args.p_deletes) {
+          const index = staged.findIndex(r => r.collection === row.expected_collection && r.record_id === row.expected_record_id && r.revision === row.expected_revision);
+          if (index < 0) return { error: { message: 'revision conflict' } };
+          staged.splice(index, 1);
+        }
+        for (const id of args.p_photo_tombstones) { const row = stagedPhotos.find(r => r.photo_id === id); if (row) row.deleted_at = '2026-01-01T00:00:00Z'; }
+        for (const item of args.p_photo_resurrections) { const row = stagedPhotos.find(r => r.photo_id === item.photo_id); if (row) row.deleted_at = null; }
+        records.splice(0, records.length, ...staged); remotePhotos.splice(0, remotePhotos.length, ...stagedPhotos);
+        return { data: {}, error: null };
+      },
       storage: { from: () => ({ download: async path => ({ data: opts.photoFiles && opts.photoFiles[path], error: opts.photoFiles && opts.photoFiles[path] ? null : Error('missing object') }) }) },
       from(table) {
         let mode = '', data, filters = [];
@@ -498,7 +735,7 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
       YakitSettings: { createLocalBackup: async () => { calls.push({ mode: 'backup' }); if (opts.backupError) throw Error('backup failed'); return {}; } },
       YakitApp: { getState: () => local, getAllPhotos: async () => localPhotos.slice(), replaceState: state => { local = clone(state); },
         putPhoto: async (id, blob) => { localPhotos.push({ id, blob }); }, deletePhoto: async id => { const idx = localPhotos.findIndex(p => p.id === id); if (idx >= 0) localPhotos.splice(idx, 1); } } };
-    const ctx = { window: win, document: { addEventListener() {} }, localStorage: storage, console, Blob, Set, Map, Date, JSON, Object, Array, Number, String, Promise, Error, Uint8Array };
+    const ctx = { window: win, document: { addEventListener() {} }, localStorage: storage, console, Blob, Set, Map, Date, JSON, Object, Array, Number, String, Promise, Error, Uint8Array, createImageBitmap: async () => ({ width: 1, height: 1, close() {} }) };
     runInNewContext(syncPlanSource, ctx);
     runInNewContext(syncSource, ctx);
     return { api: win.YakitSync, planner: win.OktanoteSyncPlan, calls, store, records, localPhotos, remotePhotos, state: () => local };
@@ -518,8 +755,8 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
   pending.choices[item.key] = { side: 'local', fingerprint: item.fingerprint };
   f.store.set('oktanote-cloud-sync-conflicts-v1:u1', JSON.stringify(pending));
   await f.api.syncNow();
-  const deletion = f.calls.find(x => x.mode === 'delete');
-  ok('sync integration applies selected local deletion using cloud revision', !!deletion && deletion.filters.some(([k, val]) => k === 'revision' && val === 2) && !f.records.some(r => r.record_id === 'r1') && !f.store.has('oktanote-cloud-sync-conflicts-v1:u1'));
+  const deletion = f.calls.find(x => x.mode === 'batch' && x.args.p_deletes.length);
+  ok('sync integration applies selected local deletion using cloud revision', !!deletion && deletion.args.p_deletes.some(row => row.expected_record_id === 'r1' && row.expected_revision === 2) && !f.records.some(r => r.record_id === 'r1') && !f.store.has('oktanote-cloud-sync-conflicts-v1:u1'));
   await f.api.syncNow();
   ok('selected deletion stays deleted on the next sync', !f.records.some(r => r.record_id === 'r1') && f.state().refuels.length === 0);
   const disabled = fixture({ local, baseline, rows });
@@ -532,7 +769,7 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
   const editLocal = { ...local, refuels: [{ id: 'r1', totalCost: 120 }] };
   const unchangedRows = rows.map(r => r.record_id === 'r1' ? { ...r, data: old } : r);
   const racing = fixture({ local: editLocal, baseline, rows: unchangedRows, revisionRace: true });
-  let raced = false; try { await racing.api.syncNow(); } catch (e) { raced = /eşzamanlı değiştirildi/.test(e.message); }
+  let raced = false; try { await racing.api.syncNow(); } catch (e) { raced = /batch geri alındı/.test(e.message); }
   ok('sync integration rejects cloud revision races without advancing baseline', raced && JSON.parse(racing.store.get('oktanote-cloud-sync-baseline-v1:u1'))['refuels/r1'].totalCost === 100 && racing.records.find(r => r.record_id === 'r1').data.totalCost === 100);
   const deletionRace = fixture({ local, baseline, rows, revisionRace: true });
   try { await deletionRace.api.syncNow(); } catch (_) {}
@@ -540,7 +777,7 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
   const deleteItem = pendingDelete.items.find(x => x.key === 'refuels/r1');
   pendingDelete.choices[deleteItem.key] = { side: 'local', fingerprint: deleteItem.fingerprint };
   deletionRace.store.set('oktanote-cloud-sync-conflicts-v1:u1', JSON.stringify(pendingDelete));
-  let deletionRaced = false; try { await deletionRace.api.syncNow(); } catch (e) { deletionRaced = /başka bir cihazda değiştirildi/.test(e.message); }
+  let deletionRaced = false; try { await deletionRace.api.syncNow(); } catch (e) { deletionRaced = /batch geri alındı/.test(e.message); }
   ok('sync integration preserves cloud record and pending choice on delete revision race', deletionRaced && deletionRace.records.some(r => r.record_id === 'r1') && deletionRace.store.has('oktanote-cloud-sync-conflicts-v1:u1') && JSON.parse(deletionRace.store.get('oktanote-cloud-sync-baseline-v1:u1'))['refuels/r1'].totalCost === 100);
   const localDuringWrite = fixture({ local: editLocal, baseline, rows: unchangedRows, onWrite: state => { state.refuels[0].totalCost = 999; } });
   let changedDuringWrite = false; try { await localDuringWrite.api.syncNow(); } catch (e) { changedDuringWrite = /cihazda yeni değişiklik/.test(e.message); }
@@ -548,7 +785,7 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
 
   const localRace = fixture({ local: editLocal, baseline, rows: unchangedRows, onPhotos: state => { state.refuels[0].totalCost = 999; } });
   let localChanged = false; try { await localRace.api.syncNow(); } catch (e) { localChanged = /cihaz kayıtları değişti/.test(e.message); }
-  ok('sync integration aborts record writes when local data changes during photo sync', localChanged && !localRace.calls.some(c => c.mode === 'update' || c.mode === 'delete' || c.mode === 'insert') && localRace.state().refuels[0].totalCost === 999);
+  ok('sync integration aborts record writes when local data changes during photo sync', localChanged && !localRace.calls.some(c => c.mode === 'batch') && localRace.state().refuels[0].totalCost === 999);
   const blob = new Blob(['one'], { type: 'image/png' });
   const tombstone = { user_id: 'u1', photo_id: 'p1', storage_path: 'u1/p1', mime_type: 'image/png', metadata: {}, deleted_at: '2026-01-01T00:00:00Z' };
   const photoDeletion = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [tombstone], localPhotos: [{ id: 'p1', blob }] });
@@ -557,11 +794,14 @@ ok('resolved conflict state is cleared only after successful baseline write', sy
   const activePhoto = { ...tombstone, deleted_at: null };
   const photoDeleteLocal = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [activePhoto], photoBaseline: ['p1'] });
   await photoDeleteLocal.api.syncNow();
-  ok('previously synced local photo deletion creates a cloud tombstone', !!photoDeleteLocal.remotePhotos[0].deleted_at && photoDeleteLocal.calls.some(c => c.mode === 'photo-update'));
-  const firstDevice = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [activePhoto], photoFiles: { 'u1/p1': blob } });
+  ok('previously synced local photo deletion creates a cloud tombstone', !!photoDeleteLocal.remotePhotos[0].deleted_at && photoDeleteLocal.calls.some(c => c.mode === 'batch' && c.args.p_photo_tombstones.includes('p1')));
+  const referenced = { ...local, refuels: [{ id: 'rphoto', photos: ['idb:p1'] }] };
+  const photoRows = [rows[0], rows[2], { user_id: 'u1', collection: 'refuels', record_id: 'rphoto', data: referenced.refuels[0], revision: 1 }];
+  const photoBase = { 'vehicles/v1': v, 'app_state/__app_state__': app, 'refuels/rphoto': referenced.refuels[0] };
+  const firstDevice = fixture({ local: referenced, baseline: photoBase, rows: photoRows, remotePhotos: [activePhoto], photoFiles: { 'u1/p1': blob } });
   await firstDevice.api.syncNow();
   ok('first device downloads cloud photos instead of deleting them', !firstDevice.remotePhotos[0].deleted_at && firstDevice.localPhotos.some(p => p.id === 'p1') && !firstDevice.calls.some(c => c.mode === 'photo-update'));
-  const conflictPhoto = fixture({ local: editLocal, baseline, rows: unchangedRows, remotePhotos: [{ ...activePhoto, metadata: { sha256: 'different' } }], localPhotos: [{ id: 'p1', blob }] });
+  const conflictPhoto = fixture({ local: referenced, baseline: photoBase, rows: photoRows, remotePhotos: [{ ...activePhoto, metadata: { sha256: 'different' } }], localPhotos: [{ id: 'p1', blob }] });
   let photoMismatch = false; try { await conflictPhoto.api.syncNow(); } catch (e) { photoMismatch = /farklı bir fotoğraf/.test(e.message); }
   ok('photo hash conflict blocks record writes and never overwrites photo', photoMismatch && !conflictPhoto.calls.some(c => c.mode === 'update' || c.mode === 'insert' || c.mode === 'delete'));
 
@@ -915,7 +1155,7 @@ ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSyn
 {
   const budgetSrc = readFileSync(join(root, 'budget.js'), 'utf8');
   ok('budget date helpers no longer use toISOString().slice()', !/toISOString\(\)\.slice/.test(budgetSrc));
-  const helperSrc = budgetSrc.slice(budgetSrc.indexOf('function fmtLocal'), budgetSrc.indexOf('function ensure()'));
+  const helperSrc = budgetSrc.slice(budgetSrc.indexOf('function fmtLocal'), budgetSrc.indexOf('function status('));
   const prevTZ = process.env.TZ;
   try {
     // Türkiye UTC+3: eski kod burada her zaman yanlış sonuç verirdi.
@@ -974,10 +1214,10 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
 {
   const budgetNow = readFileSync(join(root, 'budget.js'), 'utf8');
   const appHtmlNow = indexAndApp;
-  const budgetSaveChecks = (budgetNow.match(/if \(!save\(\)\)/g) || []).length;
+  const budgetSaveChecks = (budgetNow.match(/if \(!result\.ok\)/g) || []).length;
   ok('budget save failures are checked before success toasts', budgetSaveChecks >= 4, `found ${budgetSaveChecks}`);
   ok('gps stop does not clear the recording when save fails', !/save\(\); cleanup\(\)/.test(gpsSource));
-  ok('csv import already rolls back when save fails', /if \(!save\(\)\)/.test(readFileSync(join(root, 'csv-import.js'), 'utf8')));
+  ok('csv import already rolls back when save fails', /if \(!result\.ok\)/.test(readFileSync(join(root, 'csv-import.js'), 'utf8')));
   ok('language setting checks persistence before confirming', /else if \(!S\.set\('language', v\)\)/.test(settingsUi));
   ok('default state ships no demo vehicle or receipt',
     !/Toyota Corolla/.test(appHtmlNow)
@@ -1341,5 +1581,79 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   handlers.beforeprint();
   ok('printing explicitly prepares hidden report without changing view', hits.join(',') === 'home,timeline,stats,expenses,reports' && visible === 'expenses');
 }
+
+
+// Exercise safety-backup fingerprint and restore-lock invariants.
+const { runSafetyBackupChecks } = await import('./safety-backup-runtime.mjs');
+for (const result of runSafetyBackupChecks()) ok(result.name, result.passed);
+
+// Exercise the actual photo IndexedDB write/read/clear and object-URL functions.
+const { runPhotoRestoreRuntimeChecks } = await import('./photo-restore-runtime.mjs');
+for (const result of await runPhotoRestoreRuntimeChecks()) ok(result.name, result.passed);
+
+// Exercise the production backup builder, legacy schema acceptance and restore rollback.
+const { checks: backupIntegrityChecks } = await import('./backup-integrity-runtime.mjs');
+for (const result of backupIntegrityChecks) ok(result.name, result.passed);
+
+// Exercise the production cloud photo sync deletion/restore decisions.
+const { runSyncPhotoReferenceChecks } = await import('./sync-photo-reference-runtime.mjs');
+for (const result of await runSyncPhotoReferenceChecks()) ok(result.name, result.passed);
+
+const { runSyncBaselineChecks } = await import('./sync-baseline-runtime.mjs');
+for (const result of runSyncBaselineChecks()) ok(result.name, result.passed);
+
+// Exercise partial cloud batch failure, retry reconciliation and photo tombstone ordering.
+const { runSyncAtomicChecks } = await import('./sync-atomic-runtime.mjs');
+for (const result of await runSyncAtomicChecks()) ok(result.name, result.passed);
+
+// The creation call sites are checked against their actual source files above.
+// Keep process.exit last so every registered assertion is executed.
+// Exercise the isolated production state-commit helper with failure-injection tests.
+const { runStateCommitChecks } = await import('./state-commit-runtime.mjs');
+for (const result of runStateCommitChecks()) ok(result.name, result.passed);
+
+// Exercise the production saveRefuel create/edit path against the isolated commit helper.
+const { runRefuelCommitChecks } = await import('./refuel-commit-runtime.mjs');
+for (const result of runRefuelCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production expense and trip creation paths against the shared commit helper.
+const { runRecordCommitChecks } = await import('./record-commit-runtime.mjs');
+for (const result of runRecordCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production vehicle management paths against the shared commit helper.
+const { runVehicleCommitChecks } = await import('./vehicle-commit-runtime.mjs');
+for (const result of runVehicleCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production maintenance reminder operations against the shared commit helper.
+const { runMaintenanceCommitChecks } = await import('./maintenance-commit-runtime.mjs');
+for (const result of runMaintenanceCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production budget and recurring expense operations against the shared commit helper.
+const { runBudgetCommitChecks } = await import('./budget-commit-runtime.mjs');
+for (const result of runBudgetCommitChecks()) ok(result.name, result.passed);
+
+// Exercise the production backup/sync state replacement path and recovery rollback.
+const { runReplaceStateChecks } = await import('./replace-state-runtime.mjs');
+for (const result of runReplaceStateChecks()) ok(result.name, result.passed);
+
+// Exercise the production full-reset path, including photo cleanup and recovery lock behavior.
+const { runResetCommitChecks } = await import('./reset-commit-runtime.mjs');
+for (const result of await runResetCommitChecks()) ok(result.name, result.passed);
+const { runSettingsResetChecks } = await import('./settings-reset-runtime.mjs');
+for (const result of await runSettingsResetChecks()) ok(result.name, result.passed);
+
+// Exercise production CSV imports and GPS trip creation against the shared commit helper.
+const { runCsvCommitChecks } = await import('./csv-import-commit-runtime.mjs');
+for (const result of runCsvCommitChecks()) ok(result.name, result.passed);
+const { runGpsCommitChecks } = await import('./gps-commit-runtime.mjs');
+for (const result of runGpsCommitChecks()) ok(result.name, result.passed);
+
+// Exercise migration of legacy base64 photos into IndexedDB without risking the original references.
+const { runPhotoMigrationCommitChecks } = await import('./photo-migration-commit-runtime.mjs');
+for (const result of await runPhotoMigrationCommitChecks()) ok(result.name, result.passed);
+
+// Exercise production three-way merge behavior for concurrent edits, deletes and conflict choices.
+const { runSyncMergeChecks } = await import('./sync-merge-runtime.mjs');
+for (const result of runSyncMergeChecks()) ok(result.name, result.passed);
 
 process.exit(fail ? 1 : 0);

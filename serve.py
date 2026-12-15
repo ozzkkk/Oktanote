@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Oktanote v12.9.28 — yerel test sunucusu
+# Oktanote v12.9.39 — yerel test sunucusu
 """Yerel PWA testi için basit sunucu. Kullanım: python3 serve.py [port]"""
 import http.server
 import socketserver

@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Görünür ekranları hedefli çiz */
+/* Oktanote v12.9.39 — Görünür ekranları hedefli çiz */
     // renderAll adı diğer modüller için uyumluluk köprüsüdür: gizli ekranları çizmez.
     const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses'];
     function currentRenderView() {

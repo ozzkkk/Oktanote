@@ -1,4 +1,4 @@
-/* Oktanote v12.9.28 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
+/* Oktanote v12.9.39 — Ayarlar, birimler, dosya yedekleme + uygulama içi otomatik yedek
  * Bağımsız modül: window.YakitSettings
  * Veri modeli: state.settings (localStorage içinde, ana state ile birlikte)
  */
@@ -7,7 +7,7 @@
 
   var SETTINGS_KEY = 'yakitTakipSettings';
   // version.json kaynağından tools/sync-version.mjs ile eşitlenir.
-  var APP_VERSION = '12.9.28';
+  var APP_VERSION = '12.9.39';
 
   var DEFAULTS = {
     distanceUnit: 'km',        // 'km' | 'mi'
@@ -333,10 +333,75 @@
     return new Blob([arr], { type: mime });
   }
 
+  // A MIME type and non-empty byte array do not prove that the bytes are an
+  // actual image. Decode before changing any existing records or photo data.
+  async function assertDecodableImage(blob) {
+    var bitmapError = null;
+    if (typeof createImageBitmap === 'function') {
+      try {
+        var bitmap = await createImageBitmap(blob);
+        var validBitmap = bitmap && bitmap.width > 0 && bitmap.height > 0;
+        if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+        if (validBitmap) return true;
+        bitmapError = new Error('Görsel boyutları okunamadı');
+      } catch (error) { bitmapError = error; }
+    }
+
+    if (typeof Image === 'function' && URL && typeof URL.createObjectURL === 'function') {
+      var url = URL.createObjectURL(blob);
+      try {
+        await new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () {
+            if (image.naturalWidth > 0 && image.naturalHeight > 0) resolve();
+            else reject(new Error('Görsel boyutları geçersiz'));
+          };
+          image.onerror = function () { reject(new Error('Görsel dosyası çözümlenemedi')); };
+          image.src = url;
+        });
+        return true;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    throw new Error(bitmapError && bitmapError.message
+      ? bitmapError.message
+      : 'Bu tarayıcıda görsel doğrulaması yapılamıyor.');
+  }
+
+  function missingPhotoReferences(state, photos) {
+    var available = photos || {};
+    var missing = Object.create(null);
+    var refuels = state && Array.isArray(state.refuels) ? state.refuels : [];
+    refuels.forEach(function (record) {
+      (Array.isArray(record.photos) ? record.photos : []).forEach(function (ref) {
+        if (typeof ref === 'string' && ref.indexOf('idb:') === 0) {
+          var id = ref.slice(4);
+          // An empty IndexedDB reference is malformed and must never be treated
+          // as a valid photo key, even if a crafted backup contains photos[""].
+          if (!id || !Object.prototype.hasOwnProperty.call(available, id)) missing[id || '(boş kimlik)'] = true;
+        }
+      });
+    });
+    return Object.keys(missing);
+  }
+
+  function photoReferenceError(state, photos) {
+    var missing = missingPhotoReferences(state, photos);
+    return missing.length
+      ? 'Yedekte ' + missing.length + ' fotoğrafın verisi eksik. Fotoğraflı yedek oluşturulamadı.'
+      : null;
+  }
+
   async function buildBackup(opts) {
     var o = opts || {};
     var includePhotos = o.photos !== false;
-    var st = window.YakitApp && window.YakitApp.getState ? window.YakitApp.getState() : null;
+    var api = window.YakitApp;
+    if (includePhotos && api && typeof api.waitForPhotoInit === 'function') {
+      await api.waitForPhotoInit();
+    }
+    var st = api && api.getState ? api.getState() : null;
     if (!st) throw new Error('Uygulama verisi okunamadı');
 
     var payload = {
@@ -350,19 +415,27 @@
       photoCount: 0
     };
 
-    if (includePhotos && window.YakitApp && window.YakitApp.getAllPhotos) {
+    if (includePhotos) {
       try {
-        var all = await window.YakitApp.getAllPhotos();
-        for (var i = 0; i < all.length; i++) {
-          var rec = all[i];
-          if (rec && rec.id && rec.blob) {
-            payload.photos[rec.id] = await blobToDataUrl(rec.blob);
+        if (!api || typeof api.getAllPhotos !== 'function') {
+          if (missingPhotoReferences(st, payload.photos).length) {
+            throw new Error('Fotoğraf deposuna erişilemiyor; fotoğraflı yedek oluşturulamadı.');
+          }
+        } else {
+          var all = await api.getAllPhotos();
+          for (var i = 0; i < all.length; i++) {
+            var rec = all[i];
+            if (rec && rec.id && rec.blob) {
+              payload.photos[String(rec.id)] = await blobToDataUrl(rec.blob);
+            }
           }
         }
+        var referenceError = photoReferenceError(st, payload.photos);
+        if (referenceError) throw new Error(referenceError);
         payload.photoCount = Object.keys(payload.photos).length;
       } catch (e) {
         console.warn('Fotoğraflar yedeğe eklenemedi:', e);
-        payload.photoWarning = 'Fotoğraflar okunamadı; yalnızca kayıtlar yedeklendi.';
+        payload.photoWarning = e && e.message ? e.message : 'Fotoğraflar yedeğe eklenemedi.';
       }
     }
     return payload;
@@ -374,8 +447,15 @@
     return 'oktanote-yedek-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
   }
 
+  function assertExportableBackup(payload) {
+    if (payload.photoWarning) throw new Error(payload.photoWarning);
+    var validationError = validateBackup(payload);
+    if (validationError) throw new Error('Yedek doğrulanamadı: ' + validationError);
+  }
+
   async function downloadBackup(opts) {
     var payload = await buildBackup(opts);
+    assertExportableBackup(payload);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
@@ -390,6 +470,7 @@
 
   async function shareBackup(opts) {
     var payload = await buildBackup(opts);
+    assertExportableBackup(payload);
     var json = JSON.stringify(payload);
     var blob = new Blob([json], { type: 'application/json' });
     var name = backupFileName();
@@ -427,6 +508,25 @@
         }
       }
     }
+
+    // Her kayıt koleksiyonunda kimlik zorunlu ve koleksiyon içinde benzersiz olmalı.
+    // Kimlikler farklı koleksiyonlarda aynı metin olabilir.
+    var recordFields = ['refuels', 'expenses', 'trips', 'reminders', 'recurring'];
+    for (var rf = 0; rf < recordFields.length; rf++) {
+      var recordField = recordFields[rf];
+      var records = st[recordField] || [];
+      var recordIds = Object.create(null);
+      for (var ri = 0; ri < records.length; ri++) {
+        var recordId = records[ri].id;
+        if (typeof recordId !== 'string' || !recordId.trim()) {
+          return 'Yedekte "' + recordField + '" listesinde kimliği eksik veya geçersiz kayıt var (sıra: ' + (ri + 1) + ').';
+        }
+        if (Object.prototype.hasOwnProperty.call(recordIds, recordId)) {
+          return 'Yedekte "' + recordField + '" listesinde yinelenen kayıt kimliği var.';
+        }
+        recordIds[recordId] = true;
+      }
+    }
     if (st.vehicles.length > 1000 || st.refuels.length > 100000 ||
         (st.expenses && st.expenses.length > 100000) ||
         (st.trips && st.trips.length > 100000) ||
@@ -437,7 +537,7 @@
     var vehicleIds = Object.create(null);
     for (var v = 0; v < st.vehicles.length; v++) {
       var vehicle = st.vehicles[v];
-      if (vehicle.id == null || String(vehicle.id).length > 200 || !String(vehicle.name || '').trim()) {
+      if (vehicle.id == null || !String(vehicle.id).trim() || String(vehicle.id).length > 200 || !String(vehicle.name || '').trim()) {
         return 'Yedekte araç kimliği veya adı eksik.';
       }
       var vid = String(vehicle.id);
@@ -465,6 +565,8 @@
       totalBytes += bytes;
       if (totalBytes > 150 * 1024 * 1024) return 'Fotoğrafların toplam boyutu 150 MB sınırını aşıyor.';
     }
+    var missingPhotoError = photoReferenceError(st, photos);
+    if (missingPhotoError) return missingPhotoError;
     if (obj.version != null && (!Number.isInteger(Number(obj.version)) || Number(obj.version) < 1 || Number(obj.version) > 7)) {
       return 'Bu yedek biçimi desteklenmiyor.';
     }
@@ -484,13 +586,27 @@
     };
   }
 
+  var restoreInProgress = false;
+
+  // Birden fazla tıklama/çağrı aynı anda ayrı güvenlik yedekleri oluşturmasın.
   async function restoreBackup(obj, opts) {
+    if (restoreInProgress) throw new Error('Bir geri yükleme işlemi zaten devam ediyor. Lütfen tamamlanmasını bekleyin.');
+    restoreInProgress = true;
+    try { return await restoreBackupInternal(obj, opts); }
+    finally { restoreInProgress = false; }
+  }
+
+  async function restoreBackupInternal(obj, opts) {
     var o = opts || {};
     var err = validateBackup(obj);
     if (err) throw new Error(err);
 
     var api = window.YakitApp;
     if (!api || !api.replaceState || !api.getState) throw new Error('Uygulama geri yükleme arayüzü bulunamadı');
+
+    // Wait for startup migration/orphan cleanup before changing the photo store.
+    // This prevents cleanup from using a stale record snapshot and deleting restored photos.
+    if (typeof api.waitForPhotoInit === 'function') await api.waitForPhotoInit();
 
     // Bütün fotoğrafları herhangi bir veri değiştirilmeden önce bellekte doğrula.
     var preparedPhotos = [];
@@ -500,6 +616,7 @@
         try {
           var blob = dataUrlToBlob(obj.photos[photoIds[i]]);
           if (!blob || !/^image\//i.test(blob.type) || !blob.size) throw new Error('Geçersiz görsel');
+          await assertDecodableImage(blob);
           preparedPhotos.push({ id: photoIds[i], blob: blob });
         } catch (photoError) {
           throw new Error('Fotoğraf doğrulanamadı (' + photoIds[i] + '): ' + (photoError.message || photoError));
@@ -509,14 +626,25 @@
 
     var oldState = JSON.parse(JSON.stringify(api.getState()));
     var oldSettings = get();
+    // Keep the exact persisted settings bytes as well as the in-memory snapshot.
+    // A failed restore must not normalize or partially overwrite the user's prior settings.
+    var oldSettingsRaw = localStorage.getItem(SETTINGS_KEY);
     var oldPhotos = null;
-    if (o.photos !== false && obj.photos && api.getAllPhotos) oldPhotos = await api.getAllPhotos();
+    if (o.photos !== false && obj.photos) {
+      if (typeof api.getAllPhotos !== 'function' || typeof api.replaceAllPhotos !== 'function') {
+        throw new Error('Fotoğraf deposu güvenli ve geri alınabilir biçimde değiştirilemiyor.');
+      }
+      oldPhotos = await api.getAllPhotos();
+    }
 
     var safety = null;
     if (o.safety !== false) {
       try {
         safety = await createLocalBackup('safety');
-        if (safety && safety.warning) throw new Error(safety.warning);
+        if (!safety || !safety.id || safety.warning) throw new Error(safety && safety.warning ? safety.warning : 'Güvenlik yedeği kimliği alınamadı.');
+        // A successful IndexedDB write alone is insufficient: read the snapshot
+        // back and require its SHA-256 checksum before allowing destructive restore.
+        await verifyLocalBackup(safety.id);
       } catch (e) {
         throw new Error('Geri yükleme öncesi fotoğraflı güvenlik yedeği doğrulanamadı: ' + (e && e.message ? e.message : e));
       }
@@ -524,12 +652,19 @@
 
     try {
       if (o.photos !== false && obj.photos) {
-        if (api.replaceAllPhotos) {
-          await api.replaceAllPhotos(preparedPhotos);
-        } else if (api.putPhoto) {
-          for (var j = 0; j < preparedPhotos.length; j++) await api.putPhoto(preparedPhotos[j].id, preparedPhotos[j].blob);
-        } else {
-          throw new Error('Fotoğraf geri yükleme desteği bulunamadı');
+        await api.replaceAllPhotos(preparedPhotos);
+        if (api.getAllPhotos) {
+          var storedPhotos = await api.getAllPhotos();
+          var storedPhotoMap = Object.create(null);
+          storedPhotos.forEach(function (photo) {
+            if (photo && photo.id != null && photo.blob && photo.blob.size > 0) storedPhotoMap[String(photo.id)] = true;
+          });
+          var missingStoredPhotos = missingPhotoReferences(obj.state, storedPhotoMap);
+          if (missingStoredPhotos.length) {
+            throw new Error('Geri yüklenen ' + missingStoredPhotos.length + ' fotoğraf depoda doğrulanamadı.');
+          }
+        } else if (preparedPhotos.length) {
+          throw new Error('Geri yüklenen fotoğraflar depoda doğrulanamadı.');
         }
       }
 
@@ -541,20 +676,47 @@
         if (!save()) throw new Error('Yedek ayarları kaydedilemedi');
       }
       api.replaceState(obj.state);
+      // Eski yedeklerde görseller kayıtların içinde data URL olarak tutulabilir.
+      // Açılış migrasyonu daha önce tamamlandığından restore sonrasında ayrıca taşı.
+      if (typeof api.migrateRestoredPhotos === 'function') {
+        await api.migrateRestoredPhotos();
+      }
+      if (api.getAllPhotos) {
+        var finalPhotoRecords = await api.getAllPhotos();
+        var finalPhotoMap = Object.create(null);
+        finalPhotoRecords.forEach(function (photo) {
+          if (photo && photo.id != null && photo.blob && photo.blob.size > 0) finalPhotoMap[String(photo.id)] = true;
+        });
+        var finalMissing = missingPhotoReferences(api.getState(), finalPhotoMap);
+        if (finalMissing.length) {
+          throw new Error('Geri yükleme sonrası ' + finalMissing.length + ' fotoğrafın depoda bulunduğu doğrulanamadı.');
+        }
+      }
     } catch (restoreError) {
       var rollbackErrors = [];
-      try { if (oldPhotos && api.replaceAllPhotos) await api.replaceAllPhotos(oldPhotos); }
+      try { if (oldPhotos !== null) await api.replaceAllPhotos(oldPhotos); }
       catch (photoRollbackError) { rollbackErrors.push('Fotoğraflar geri alınamadı'); }
       try {
-        settings = Object.assign({}, DEFAULTS, oldSettings);
-        validate();
-        if (!save()) throw new Error('Ayarlar yazılamadı');
+        restoreSettingsSnapshot(oldSettings);
+        if (oldSettingsRaw === null) localStorage.removeItem(SETTINGS_KEY);
+        else localStorage.setItem(SETTINGS_KEY, oldSettingsRaw);
+        if (localStorage.getItem(SETTINGS_KEY) !== oldSettingsRaw) throw new Error('Önceki ayar verisi geri okunamadı');
       } catch (settingsRollbackError) { rollbackErrors.push('Ayarlar geri alınamadı'); }
       try { api.replaceState(oldState); }
       catch (stateRollbackError) { rollbackErrors.push('Ana kayıtlar geri alınamadı'); }
 
       var message = 'Geri yükleme tamamlanamadı: ' + (restoreError && restoreError.message ? restoreError.message : restoreError);
-      if (rollbackErrors.length) message += '. UYARI: ' + rollbackErrors.join(', ') + '. Güvenlik yedeğini koruyun ve uygulamayı kapatmadan destek alın.';
+      if (rollbackErrors.length) {
+        message += '. UYARI: ' + rollbackErrors.join(', ') + '. Güvenlik yedeğini koruyun ve uygulamayı kapatmadan destek alın.';
+        // A partial rollback must block further writes, and the lock must survive reload.
+        try {
+          if (typeof api.markDataRecoveryRequired === 'function') {
+            api.markDataRecoveryRequired('Geri yükleme geri alınırken bazı veriler doğrulanamadı: ' + rollbackErrors.join(', '));
+          }
+        } catch (lockError) {
+          message += ' Kurtarma kilidi kaydedilemedi; uygulamayı kapatmayın.';
+        }
+      }
       throw new Error(message);
     }
 
@@ -619,7 +781,6 @@
     var pool = safety ? all.filter(function (m) { return m.id !== safety.id; }) : all;
     var old = pool.slice(n);
     if (!old.length) return 0;
-    var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
     var st = tx.objectStore('snapshots');
     old.forEach(function (m) { st.delete(m.id); });
@@ -636,6 +797,15 @@
     return Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
 
+  // Güvenlik yedeklerinde createdAt ve lastBackupAt dışındaki içerik aynıysa
+  // aynı mevcut durum için ikinci bir kopya üretme.
+  function safetyBackupFingerprint(payload) {
+    var copy = JSON.parse(JSON.stringify(payload));
+    copy.createdAt = null;
+    if (copy.settings && typeof copy.settings === 'object') copy.settings.lastBackupAt = null;
+    return JSON.stringify(copy);
+  }
+
   // kind: 'auto' | 'manual' | 'safety'. payload = buildBackup çıktısı (fotoğraflar dahil).
   async function createLocalBackup(kind) {
     var payload = await buildBackup({ photos: true });
@@ -645,17 +815,43 @@
     var json = JSON.stringify(payload);
     var checksum = await backupChecksum(payload);
     var k = (kind === 'manual' || kind === 'safety') ? kind : 'auto';
+    var db = await openLocalBackupDb();
+    var safetyFingerprint = k === 'safety' ? safetyBackupFingerprint(payload) : null;
+    if (k === 'safety') {
+      var readTx = db.transaction('snapshots', 'readonly');
+      var existingSnapshots = await localReq(readTx.objectStore('snapshots').getAll());
+      var matchingSafety = (existingSnapshots || []).filter(function (item) {
+        if (!item || item.kind !== 'safety' || !item.payload) return false;
+        try {
+          var fingerprint = item.safetyFingerprint || safetyBackupFingerprint(item.payload);
+          return fingerprint === safetyFingerprint;
+        } catch (e) { return false; }
+      }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      if (matchingSafety.length) {
+        var existing = matchingSafety[0];
+        // Never reuse a legacy or damaged safety record without verifying its checksum.
+        if (typeof existing.checksum === 'string' && /^[a-f0-9]{64}$/i.test(existing.checksum)) {
+          var existingChecksum = await backupChecksum(existing.payload);
+          if (existingChecksum === existing.checksum) {
+            return { id: existing.id, createdAt: existing.createdAt, kind: existing.kind,
+              bytes: existing.bytes, summary: existing.summary || summarizeBackup(existing.payload),
+              photoCount: existing.payload.photoCount || Object.keys(existing.payload.photos || {}).length,
+              warning: null, reused: true };
+          }
+        }
+      }
+    }
     var rec = {
       id: 'lb' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
       createdAt: payload.createdAt,
       kind: k,
       bytes: new Blob([json]).size,
       checksum: checksum,
+      safetyFingerprint: safetyFingerprint,
       appVersion: payload.appVersion,
       summary: summarizeBackup(payload),
       payload: payload
     };
-    var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
     tx.objectStore('snapshots').put(rec);
     await localTxDone(tx);
@@ -689,6 +885,23 @@
     return rec.payload;
   }
 
+  // Safety snapshots created immediately before restore must have a checksum.
+  // Legacy user snapshots remain readable, but are never accepted as the restore safety point.
+  async function verifyLocalBackup(id) {
+    var db = await openLocalBackupDb();
+    var tx = db.transaction('snapshots', 'readonly');
+    var rec = await localReq(tx.objectStore('snapshots').get(id));
+    if (!rec || !rec.payload) throw new Error('Güvenlik yedeği tekrar okunamadı.');
+    if (typeof rec.checksum !== 'string' || !/^[a-f0-9]{64}$/i.test(rec.checksum)) {
+      throw new Error('Güvenlik yedeğinde SHA-256 doğrulama bilgisi bulunamadı.');
+    }
+    var validationError = validateBackup(rec.payload);
+    if (validationError) throw new Error('Güvenlik yedeği doğrulanamadı: ' + validationError);
+    var actual = await backupChecksum(rec.payload);
+    if (actual !== rec.checksum) throw new Error('Güvenlik yedeğinin SHA-256 doğrulaması başarısız.');
+    return true;
+  }
+
   async function deleteLocalBackup(id) {
     var db = await openLocalBackupDb();
     var tx = db.transaction('snapshots', 'readwrite');
@@ -704,11 +917,33 @@
   }
 
   async function resetAllData() {
-    var previous = Object.assign({}, settings);
+    var previousSettings = Object.assign({}, settings);
+    var previousRaw = null;
+    try { previousRaw = localStorage.getItem(SETTINGS_KEY); }
+    catch (readError) { throw new Error('Mevcut ayarlar okunamadı; uygulama içi yedekler korunuyor.'); }
+
     Object.keys(DEFAULTS).forEach(function (k) { settings[k] = DEFAULTS[k]; });
     validate();
-    if (!save()) { restoreSettingsSnapshot(previous); throw new Error('Ayarlar sıfırlanamadı'); }
+    if (!save()) {
+      restoreSettingsSnapshot(previousSettings);
+      try {
+        var currentRaw = localStorage.getItem(SETTINGS_KEY);
+        if (currentRaw !== previousRaw) {
+          if (previousRaw == null) localStorage.removeItem(SETTINGS_KEY);
+          else localStorage.setItem(SETTINGS_KEY, previousRaw);
+        }
+        if (localStorage.getItem(SETTINGS_KEY) !== previousRaw) {
+          throw new Error('Önceki ayar verisi geri okunamadı.');
+        }
+      } catch (rollbackError) {
+        throw new Error('Ayarlar sıfırlanamadı ve önceki ayar dosyası doğrulanamadı. Uygulama içi yedekler silinmedi.');
+      }
+      throw new Error('Ayarlar kaydedilemedi; mevcut ayarlar ve uygulama içi yedekler korundu.');
+    }
+
     try { localStorage.removeItem(AUTO_STATUS_KEY); } catch (e) {}
+    // Backup deletion is deliberately last: never clear recoverable backups
+    // unless the reset settings have first been durably written.
     await clearLocalBackups();
     return true;
   }
@@ -782,10 +1017,11 @@
     buildBackup: buildBackup, downloadBackup: downloadBackup, shareBackup: shareBackup,
     restoreBackup: restoreBackup, readBackupFile: readBackupFile,
     validateBackup: validateBackup, summarizeBackup: summarizeBackup,
+    missingPhotoReferences: missingPhotoReferences,
     backupFileName: backupFileName,
     dataUrlToBlob: dataUrlToBlob, blobToDataUrl: blobToDataUrl,
     createLocalBackup: createLocalBackup, listLocalBackups: listLocalBackups,
-    getLocalBackup: getLocalBackup, deleteLocalBackup: deleteLocalBackup,
+    getLocalBackup: getLocalBackup, verifyLocalBackup: verifyLocalBackup, deleteLocalBackup: deleteLocalBackup,
     clearLocalBackups: clearLocalBackups, resetAllData: resetAllData,
     restoreLocalBackup: restoreLocalBackup, maybeAutoBackup: maybeAutoBackup,
     pruneLocalBackups: pruneLocalBackups,
