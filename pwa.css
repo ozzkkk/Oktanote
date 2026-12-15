@@ -304,3 +304,19 @@ html[data-theme="dark"] .map-refuel-missing { color:#fdba74; }
 html[data-theme="dark"] #app[data-current-view="map"] .map-menu-toggle { color:#f1f5f9; }
 html[data-theme="dark"] #map-options:not(.hidden),html[data-theme="dark"] #browse-map-info > div { background:#1e293b; color:#f1f5f9; }
 html[data-theme="dark"] #map-options button:hover,html[data-theme="dark"] #map-options button:focus-visible { background:#334155; }
+/* Konum istatistikleri alt sayfası, örnekteki genel ve popüler konum grupları. */
+#browse-map-info[data-kind="statistics"]:not(.hidden) { align-items:flex-end; padding:0; }
+#browse-map-info[data-kind="statistics"] > div { max-width:none; max-height:90%; border-radius:22px 22px 0 0; padding:20px 16px max(20px,env(safe-area-inset-bottom)); }
+#browse-map-info[data-kind="statistics"] h2 { margin-bottom:14px; }
+#browse-map-info[data-kind="statistics"] h3 { font-weight:700; font-size:17px; margin:20px 0 10px; color:#122345; }
+.map-stat-box { background:#edf0ff; border-radius:14px; padding:4px 12px; }
+.map-stat-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:11px 0; color:#596b87; }
+.map-stat-row + .map-stat-row { border-top:1px solid #d9e1f3; }
+.map-stat-row span { overflow-wrap:anywhere; min-width:0; }
+.map-stat-row strong { color:#142649; flex:none; }
+#browse-map-info-content .map-stat-empty { color:#64748b; }
+#browse-map-info-content .map-stat-note { font-size:11px; line-height:1.4; color:#64748b; margin-top:10px; }
+html[data-theme="dark"] #browse-map-info[data-kind="statistics"] h3,html[data-theme="dark"] .map-stat-row strong { color:#f1f5f9; }
+html[data-theme="dark"] .map-stat-box { background:#334155; }
+html[data-theme="dark"] .map-stat-row,html[data-theme="dark"] #browse-map-info-content .map-stat-note,html[data-theme="dark"] #browse-map-info-content .map-stat-empty { color:#cbd5e1; }
+html[data-theme="dark"] .map-stat-row + .map-stat-row { border-color:#475569; }
