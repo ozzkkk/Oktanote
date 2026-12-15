@@ -672,9 +672,7 @@
 
         renderAll();
         if (viewName === 'reports') updateStorageInfo();
-        if (viewName === 'expenses') renderExpensesList();
         if (viewName === 'settings' && window.YakitSettingsUI) window.YakitSettingsUI.render();
-        if (viewName === 'maintenance' && window.YakitMaintenance) window.YakitMaintenance.renderView();
     }
 
     function renderBottomNav() {
@@ -1997,13 +1995,15 @@
     window.addEventListener('click', () => {
         if (openTimelineMenuId !== null) {
             openTimelineMenuId = null;
-            renderAll();
+            renderSection('timeline');
         }
     });
 
     window.addEventListener('DOMContentLoaded', () => {
         showDataRecoveryNotice();
         renderAll();
+        // İlk birim değişikliğinden önce hesap makinesinin kanonik değerlerini al.
+        calculateTrip();
         if (window.renderBottomNav) window.renderBottomNav();
         startHomeClock();
         initPhotonBaseSetting();

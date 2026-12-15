@@ -1,8 +1,15 @@
-/* Oktanote v12.9.28 — Ekran çizimi; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.28 — Görünür ekranları hedefli çiz */
+    // renderAll adı diğer modüller için uyumluluk köprüsüdür: gizli ekranları çizmez.
+    const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses'];
+    function currentRenderView() {
+        return renderViewNames.find(name => {
+            const view = document.getElementById('view-' + name);
+            return view && !view.classList.contains('hidden');
+        }) || 'home';
+    }
     function renderAll() {
         const vehicle = getActiveVehicle();
         if (!vehicle) return;
-
         const avatarEl = document.getElementById('active-vehicle-avatar');
         const nameEl = document.getElementById('active-vehicle-name');
         const odoEl = document.getElementById('active-vehicle-odo');
@@ -17,24 +24,35 @@
         }
         if (nameEl) nameEl.textContent = vehicle.name;
         if (odoEl) odoEl.textContent = fmtDistance(vehicle.odometer, 0);
-        // v7: yedek hatırlatması + simge düğmeleri + birim etiketleri
+        // Ortak üst bilgi ve formların birim etiketleri her görünümde güncel olmalı.
+        updateUnitLabels();
+        renderSection(currentRenderView());
+    }
+    function renderSection(name, options) {
+        // Gizli görünüm bir sonraki açılışta güncel verilerden yeniden çizilir.
+        // Yazdırma istisnasında rapor görünmese bile baskı içeriği hazırlanır.
+        if (name !== currentRenderView() && !(options && options.forPrint && name === 'reports')) return false;
+        const vehicle = getActiveVehicle();
+        if (!vehicle) return false;
+        if (name === 'calculator') { calculateTrip(); return true; }
+        if (name === 'vehicles') { renderNewVehicleIconBtn(); renderVehiclesSection(vehicle); return true; }
+        if (name === 'expenses') { renderExpensesList(); return true; }
+        if (name === 'maintenance') { if (window.YakitMaintenance) window.YakitMaintenance.renderView(); return true; }
+        if (!['home', 'timeline', 'stats', 'trips', 'reports'].includes(name)) return true;
+        const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
+        if (name === 'timeline') { renderTimelineSection(vRefuels, analyzeConsumption(vRefuels)); return true; }
+        if (name === 'trips') { renderTripsSection(state.trips.filter(t => t.vehicleId === vehicle.id)); return true; }
+        const vExpenses = state.expenses.filter(e => e.vehicleId === vehicle.id);
+        if (name === 'home') { renderHomeSection(vehicle, vRefuels, vExpenses); return true; }
+        const analysis = analyzeConsumption(vRefuels);
+        if (name === 'stats') renderStatsSection(vehicle, vRefuels, vExpenses, state.trips.filter(t => t.vehicleId === vehicle.id), analysis);
+        else renderReportsSection(vehicle, vRefuels, vExpenses, analysis);
+        return true;
+    }
+    function renderHomeSection(vehicle, vRefuels, vExpenses) {
         if (window.YakitSettingsUI) window.YakitSettingsUI.renderReminder();
         if (window.YakitMaintenance) window.YakitMaintenance.renderHome();
-        renderNewVehicleIconBtn();
-        updateUnitLabels();
-
-        const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
-        const vExpenses = state.expenses.filter(e => e.vehicleId === vehicle.id);
-        const vTrips = state.trips.filter(t => t.vehicleId === vehicle.id);
-
-        // Tam-depo tüketim analizi (kısmi dolumlar doğru şekilde biriktirilir)
-        const consumptionAnalysis = analyzeConsumption(vRefuels);
-        if (window.YakitAdvancedReports) {
-            try { window.YakitAdvancedReports.render({ vehicle: vehicle, refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals }); }
-            catch (e) { console.error('Gelişmiş rapor oluşturulamadı:', e); }
-        }
-        const consByEndId = new Map(consumptionAnalysis.intervals.map(iv => [iv.endId, iv]));
-
+        if (window.YakitBudget) { try { window.YakitBudget.renderHome(); } catch (e) { console.error('Bütçe çizilemedi:', e); } }
         const homeRefuelCount = document.getElementById('home-refuel-count');
         const homeRefuelsList = document.getElementById('home-refuels-list');
         if (homeRefuelCount) homeRefuelCount.textContent = `${vRefuels.length} kayıt`;
@@ -80,11 +98,9 @@
         }
 
         const nowMonth = thisMonthKey();
-        const nowYear = todayKey().slice(0, 4);
         const prevMonth = lastMonthKey();
 
         const thisMonthRefuels = vRefuels.filter(r => (r.date || '').startsWith(nowMonth));
-        const thisYearRefuels = vRefuels.filter(r => (r.date || '').startsWith(nowYear));
         const lastMonthRefuels = vRefuels.filter(r => (r.date || '').startsWith(prevMonth));
 
         const thisMonthFuel = thisMonthRefuels.reduce((sum, r) => sum + r.totalCost, 0);
@@ -105,6 +121,9 @@
         if (lmFuelEl) lmFuelEl.textContent = formatCurrency(lastMonthFuel);
         if (lmOtherEl) lmOtherEl.textContent = formatCurrency(lastMonthOther);
 
+    }
+    function renderTimelineSection(vRefuels, consumptionAnalysis) {
+        const consByEndId = new Map(consumptionAnalysis.intervals.map(iv => [iv.endId, iv]));
         const timelineCountEl = document.getElementById('timeline-count');
         const timelineListEl = document.getElementById('timeline-list');
         // v11.1: arama / filtre / sıralama / sayfalama
@@ -191,17 +210,15 @@
                 : '<div class="text-center text-xs text-slate-400 py-8">Henüz kayıt bulunmuyor.</div>');
         }
 
-        // v11.1: SVG grafikler (çevrimdışı)
+    }
+    function renderStatsSection(vehicle, vRefuels, vExpenses, vTrips, consumptionAnalysis) {
         if (window.YakitCharts) {
-            try { window.YakitCharts.render({ refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals }); } catch (e) { console.error('Grafik çizilemedi:', e); }
+            try { window.YakitCharts.render({ refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals }); }
+            catch (e) { console.error('Grafik çizilemedi:', e); }
         }
-        // v11.4: bütçe + istasyon karşılaştırma
-        if (window.YakitBudget) { try { YakitBudget.renderHome(); } catch (e) {} }
-        if (window.YakitStations) { try { YakitStations.renderReport(); } catch (e) {} }
-
-        const totalSpent = vRefuels.reduce((s, r) => s + r.totalCost, 0) + vExpenses.reduce((s, e) => s + e.amount, 0);
-        const totalLiters = vRefuels.reduce((s, r) => s + r.liters, 0);
-        
+        const totalSpent = vRefuels.reduce((sum, r) => sum + r.totalCost, 0) + vExpenses.reduce((sum, e) => sum + e.amount, 0);
+        const thisMonthRefuels = vRefuels.filter(r => (r.date || '').startsWith(thisMonthKey()));
+        const thisYearRefuels = vRefuels.filter(r => (r.date || '').startsWith(todayKey().slice(0, 4)));
         const currentYearStr = String(new Date().getFullYear());
         const lastYearStr = String(new Date().getFullYear() - 1);
         const nowMonthStr = thisMonthKey();
@@ -417,6 +434,8 @@
             if (avgMonthlyEl) avgMonthlyEl.textContent = '0 km';
         }
 
+    }
+    function renderTripsSection(vTrips) {
         const tripsListEl = document.getElementById('trips-list');
         // v11.1: gezi arama / filtre / sıralama / sayfalama
         const tripBrowse = window.YakitBrowse
@@ -451,6 +470,15 @@
                     : '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-100">Henüz kaydedilmiş bir gezi yok.</div>');
         }
 
+    }
+    function renderReportsSection(vehicle, vRefuels, vExpenses, consumptionAnalysis) {
+        if (window.YakitAdvancedReports) {
+            try { window.YakitAdvancedReports.render({ vehicle: vehicle, refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals }); }
+            catch (e) { console.error('Gelişmiş rapor oluşturulamadı:', e); }
+        }
+        if (window.YakitStations) { try { window.YakitStations.renderReport(); } catch (e) { console.error('İstasyon raporu çizilemedi:', e); } }
+        const totalSpent = vRefuels.reduce((sum, r) => sum + r.totalCost, 0) + vExpenses.reduce((sum, e) => sum + e.amount, 0);
+        const totalLiters = vRefuels.reduce((sum, r) => sum + r.liters, 0);
         const reportBox = document.getElementById('report-summary-box');
         if (reportBox) {
             reportBox.innerHTML = `
@@ -479,6 +507,8 @@
             `;
         }
 
+    }
+    function renderVehiclesSection(vehicle) {
         const vehiclesListEl = document.getElementById('vehicles-list');
         if (vehiclesListEl) {
             vehiclesListEl.innerHTML = state.vehicles.map(v => `
@@ -500,6 +530,6 @@
             `).join('');
         }
 
-        calculateTrip();
     }
 
+    window.addEventListener('beforeprint', () => renderSection('reports', { forPrint: true }));

@@ -3,7 +3,7 @@
     function toggleTimelineMenu(event, id) {
         event.stopPropagation();
         openTimelineMenuId = (openTimelineMenuId === id) ? null : id;
-        renderAll();
+        renderSection('timeline');
     }
 
     function deleteRefuelRecord(id) {

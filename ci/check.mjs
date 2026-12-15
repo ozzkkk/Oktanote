@@ -1115,4 +1115,34 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   ok('delegated photo viewer close works after moving viewer outside app root', closed === 1);
 }
 
+// Execute the actual visibility dispatcher with isolated render spies.
+{
+  const handlers = {}, hits = [], vehicle = { id: 'v1', name: 'Test', odometer: 0 };
+  let visible = 'home';
+  const context = {
+    window: { addEventListener: (type, fn) => { handlers[type] = fn; } },
+    document: { getElementById: id => id.startsWith('view-')
+      ? { classList: { contains: () => id !== 'view-' + visible } } : null },
+    state: { refuels: [], expenses: [], trips: [] },
+    getActiveVehicle: () => vehicle, updateUnitLabels: () => {},
+    analyzeConsumption: () => ({ intervals: [] }),
+    calculateTrip: () => hits.push('calculator'), renderExpensesList: () => hits.push('expenses'),
+    renderNewVehicleIconBtn: () => {}, fmtDistance: () => '0 km',
+    console
+  };
+  runInNewContext(readFileSync(join(root, 'app-render.js'), 'utf8'), context);
+  for (const [name, label] of [['renderHomeSection','home'], ['renderTimelineSection','timeline'], ['renderStatsSection','stats'], ['renderTripsSection','trips'], ['renderReportsSection','reports'], ['renderVehiclesSection','vehicles']]) {
+    context[name] = () => hits.push(label);
+  }
+  context.renderAll();
+  ok('visible-only dispatcher renders home without hidden sections', hits.join(',') === 'home');
+  ok('explicit hidden section requests do not render', context.renderSection('stats') === false && hits.join(',') === 'home');
+  visible = 'timeline'; context.renderAll();
+  visible = 'stats'; context.renderAll();
+  visible = 'expenses'; context.renderAll();
+  ok('dispatcher follows view transitions and renders expense changes', hits.join(',') === 'home,timeline,stats,expenses');
+  handlers.beforeprint();
+  ok('printing explicitly prepares hidden report without changing view', hits.join(',') === 'home,timeline,stats,expenses,reports' && visible === 'expenses');
+}
+
 process.exit(fail ? 1 : 0);

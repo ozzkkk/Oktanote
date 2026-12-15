@@ -25,8 +25,7 @@
   }
   function repaint() {
     if (typeof window.renderAll === 'function') window.renderAll();
-    renderHome();
-    renderView();
+    else { renderHome(); renderView(); }
   }
   function toast(msg) { if (typeof window.showToast === 'function') window.showToast(msg); }
   function esc(s) { return window.OktanoteEscape(s); }
