@@ -30,7 +30,7 @@
     if (!rows.length) return '<div class="text-xs text-slate-400">Karşılaştırma için istasyon adı ve fiyat içeren dolum kaydı gerekli.</div>';
     var best = rows[0];
     return '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500 border-b border-slate-200">' +
-      '<th class="py-1.5 pr-2">İstasyon</th><th class="py-1.5 pr-2">Ort.</th><th class="py-1.5 pr-2">Son</th><th class="py-1.5 pr-2">Min–Max</th><th class="py-1.5">#</th></tr></thead><tbody>' +
+      '<th scope="col" class="py-1.5 pr-2">İstasyon</th><th scope="col" class="py-1.5 pr-2">Ort.</th><th scope="col" class="py-1.5 pr-2">Son</th><th scope="col" class="py-1.5 pr-2">Min–Max</th><th scope="col" class="py-1.5">#</th></tr></thead><tbody>' +
       rows.map(function (g) {
         return '<tr class="border-b border-slate-100 ' + (g === best ? 'bg-emerald-50' : '') + '">' +
           '<td class="py-1.5 pr-2 font-semibold text-slate-800">' + esc(g.name) + (g === best ? ' <span class="text-emerald-600 text-[10px]">en ucuz ort.</span>' : '') + '</td>' +

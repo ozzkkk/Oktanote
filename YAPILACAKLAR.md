@@ -83,12 +83,12 @@
 - [x] **8.1 Tek tarih yardımcısı modülü.** `today` 5, `esc` 11, `num` 6, `pad` 3 dosyada kopyalanmış; `budget` yanlış, `maintenance`/`notify` doğru. `OktanoteDate` (`toDateKey/parseDateKey/addMonths/todayKey/daysBetween`) + `esc` tek kaynak; Tarih ve HTML kaçışı için ortak yardımcılar eklendi; tarih sınırları, saat dilimleri ve birinci taraf dosyalarda UTC tarih-kesme yasağı CI ile doğrulanıyor.
 - [ ] **8.2 `index.html` satır içi script 2956 satır / ~164 KB** → `app.js`'e böl (en azından state/render/refuel/vehicle grupları); SW `APP_SHELL`'e ekle. 107 satır içi `onclick` → `data-action` delegation.
 - [ ] **8.3 `renderAll()` her kayıtta tüm 13 ekranı yeniden çiziyor** → hedefli `renderSection()`; görünür ekranı çiz.
-- [ ] **8.4 `theme.js:11,31` ham `localStorage`** yazıyor, diğer her şey `settings.js` üzerinden → tema ayarı da `YakitSettings.set`'e delege edilsin (çift yazma yolu riski).
+- [x] **8.4 `theme.js:11,31` ham `localStorage`** yazıyor, diğer her şey `settings.js` üzerinden → tema ayarı da `YakitSettings.set`'e delege edilsin (çift yazma yolu riski). → **Yapıldı:** Tema yazımı yalnız ayarlar modülünden yapılır; erken açılış okuması korunur ve başarısız kayıt görünümü değiştirmez.
 - [ ] **8.5 `sync.js` (623 satır) saf fonksiyonlara ayrılsın** (`planSync`, `detectConflicts`) → birim testi yazılabilsin; bugünkü testlerin çoğu kaynak-metin grep'i (203 `ok()`'un ~%48'i) — davranış testine çevir.
 - [ ] **8.6 OCR'da iptal yok** → 5 geçiş mobilde dakikalar sürebilir; "yeterli" durdurma + iptal düğmesi.
 - [ ] **8.7 `contact.js:14` + `legal.js:16` e-posta açık** (`o.elver@gmail.com`) — spam botuna açık; obfuscate veya form servisi (mailto kalabilir).
-- [ ] **8.8 `resetDemoData` (`index.html:1672`) async değil** — `resetAllData()`/`idbClearPhotos()` await edilmiyor → sıfırlama sırası garanti değil; `async/await` zinciri kur.
-- [ ] **8.9 Erişilebilirlik boşlukları:** aktif menüde `aria-current` yok, istatistik sekmelerinde `role="tablist"` yok, tablolarda `<th scope>` yok.
+- [x] **8.8 `resetDemoData` (`index.html:1672`) async değil** — `resetAllData()`/`idbClearPhotos()` await edilmiyor → sıfırlama sırası garanti değil; `async/await` zinciri kur. → **Yapıldı:** Ayar/yedek ve fotoğraf temizliği sırayla beklenir; işlem sırasında etkileşim engellenir, hata durumunda kısmi sıfırlama uyarılır.
+- [x] **8.9 Erişilebilirlik boşlukları:** aktif menüde `aria-current` yok, istatistik sekmelerinde `role="tablist"` yok, tablolarda `<th scope>` yok. → **Yapıldı:** Etkin menü, klavye destekli istatistik sekmeleri ve istasyon tablosu başlıkları erişilebilirlik nitelikleriyle güncellendi.
 - [ ] **8.10 Repo ağırlığı:** repo 7,3 MB (`tur.traineddata.gz` 2 MB + wasm 3,9 MB Git'te) + APP_SHELL ilk açılış ≈1,4 MB → Git LFS/release asset seçeneğini değerlendir (GH Pages uyumuyla).
 
 ## ✅ İyi durumda — bunlara dokunma (doğrulandı)

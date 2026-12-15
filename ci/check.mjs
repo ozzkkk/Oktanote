@@ -972,4 +972,38 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   ok('English beta is disclosed in the language picker', settingsUi.includes("label: 'English (beta)'") && settingsUi.includes('Some screens may remain in Turkish.'));
 }
 
+// Theme writes share settings and storage failures do not change the active appearance.
+{
+  let attribute = '', persisted = 'dark', shouldFail = false, writes = 0;
+  const context = {
+    window: { matchMedia: () => ({ matches: false, addEventListener() {} }),
+      YakitSettings: { get: () => ({ theme: persisted }), set: (_key, value) => { writes++; if (shouldFail) return false; persisted = value; return true; } },
+      dispatchEvent() {} },
+    localStorage: { getItem: () => '{"theme":"dark"}', setItem: () => { throw Error('unexpected theme write'); } },
+    document: { documentElement: { setAttribute: (_key, value) => { attribute = value; } }, querySelector: () => null, addEventListener() {} },
+    CustomEvent: function () {}
+  };
+  runInNewContext(readFileSync(join(root, 'theme.js'), 'utf8'), context);
+  const theme = context.window.YakitTheme;
+  ok('theme uses stored preference at startup', attribute === 'dark');
+  ok('theme delegates writes to settings', theme.set('light') && persisted === 'light' && attribute === 'light' && writes === 1);
+  shouldFail = true;
+  ok('theme failure keeps prior appearance', theme.set('dark') === false && attribute === 'light' && persisted === 'light');
+  ok('theme rejects invalid choices', theme.set('invalid') === false && writes === 2);
+}
+{
+  const before = settingsApi.get();
+  failSettingsWrite = true;
+  let rejected = false;
+  try { await settingsApi.resetAllData(); } catch { rejected = true; }
+  ok('reset settings rejects and restores memory on storage failure', rejected && settingsApi.get().distanceUnit === before.distanceUnit);
+  failSettingsWrite = false;
+}
+{
+  const source = readFileSync(join(root, 'index.html'), 'utf8');
+  const stationsSource = readFileSync(join(root, 'stations.js'), 'utf8');
+  ok('stats tabs expose linked ARIA semantics and keyboard handling', /role="tablist"/.test(source) && /onkeydown="statsTabKeydown\(event\)"/.test(source) && /aria-labelledby="stats-tab-refuels"/.test(source));
+  ok('navigation exposes current page and station headers have column scope', source.includes("setAttribute('aria-current', 'page')") && /<th scope="col"/.test(stationsSource));
+}
+
 process.exit(fail ? 1 : 0);

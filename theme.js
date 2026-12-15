@@ -7,6 +7,10 @@
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function pref() {
+    if (window.YakitSettings && window.YakitSettings.get) {
+      var saved = window.YakitSettings.get().theme;
+      return saved === 'dark' || saved === 'light' ? saved : 'system';
+    }
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || '{}');
       return s.theme === 'dark' || s.theme === 'light' ? s.theme : 'system';
@@ -26,12 +30,13 @@
     return t;
   }
   function set(p) {
-    if (window.YakitSettings && window.YakitSettings.set) window.YakitSettings.set('theme', p);
-    else {
-      try { var s = JSON.parse(localStorage.getItem(KEY) || '{}'); s.theme = p; localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+    if (['system', 'dark', 'light'].indexOf(p) === -1 || !window.YakitSettings || !window.YakitSettings.set || !window.YakitSettings.set('theme', p)) {
+      if (window.showToast) window.showToast('Tema kaydedilemedi. Lütfen tekrar deneyin.');
+      return false;
     }
-    apply(p);
+    apply(pref());
     if (window.YakitSettingsUI && window.YakitSettingsUI.render) window.YakitSettingsUI.render();
+    return true;
   }
   function label(p) {
     p = p || pref();

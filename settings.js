@@ -96,6 +96,7 @@
   }
 
   function validate() {
+    if (['system', 'light', 'dark'].indexOf(settings.theme) < 0) settings.theme = 'system';
     if (['km', 'mi'].indexOf(settings.distanceUnit) < 0) settings.distanceUnit = 'km';
     if (['L', 'galUS', 'galUK'].indexOf(settings.volumeUnit) < 0) settings.volumeUnit = 'L';
     if (['L/100km', 'km/L', 'MPG-US', 'MPG-UK'].indexOf(settings.consumptionUnit) < 0) settings.consumptionUnit = 'L/100km';
@@ -703,9 +704,10 @@
   }
 
   async function resetAllData() {
+    var previous = Object.assign({}, settings);
     Object.keys(DEFAULTS).forEach(function (k) { settings[k] = DEFAULTS[k]; });
     validate();
-    save();
+    if (!save()) { restoreSettingsSnapshot(previous); throw new Error('Ayarlar sıfırlanamadı'); }
     try { localStorage.removeItem(AUTO_STATUS_KEY); } catch (e) {}
     await clearLocalBackups();
     return true;
