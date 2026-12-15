@@ -5,7 +5,7 @@
  * Üçüncü taraf API/harita/Google istekleri önbelleğe ALINMAZ (gizlilik + tazelik).
  * Kullanıcı verileri localStorage/IndexedDB'dedir; SW bunlara dokunmaz.
  */
-const CACHE_VERSION = '12.9.39-settings-nav1';
+const CACHE_VERSION = '12.9.39-summary-stats1';
 const SHELL_CACHE = `yakit-takip-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `yakit-takip-runtime-${CACHE_VERSION}`;
 // OCR motor dosyaları v6'dan beri değişmedi. Önbellek adı sürümden BAĞIMSIZ;
@@ -47,6 +47,7 @@ const APP_SHELL = [
   './map-refuels.js',
   './map-browse.js',
   './stats-charts.js',
+  './statistics-summary.js',
   './advanced-reports.js',
   './theme.js',
   './theme.css',

@@ -49,6 +49,7 @@
     <script src="./map-refuels.js" defer></script>
     <script src="./map-browse.js" defer></script>
     <script src="./stats-charts.js" defer></script>
+    <script src="./statistics-summary.js" defer></script>
     <script src="./advanced-reports.js" defer></script>
     <script src="./oktanote-ui.js" defer></script>
     <script src="./map-loader.js" defer></script>
@@ -376,6 +377,16 @@
             </div>
         </section>
 
+        <section id="view-summary" class="hidden space-y-3 pt-1" aria-label="İstatistikler">
+            <div class="summary-tabs" role="tablist" aria-label="İstatistik kategorileri">
+                <button type="button" role="tab" id="summary-tab-refuel" data-summary-tab="refuel" aria-controls="summary-content">Dolum</button>
+                <button type="button" role="tab" id="summary-tab-cost" data-summary-tab="cost" aria-controls="summary-content">Maliyet</button>
+                <button type="button" role="tab" id="summary-tab-distance" data-summary-tab="distance" aria-controls="summary-content">Mesafe</button>
+                <button type="button" role="tab" id="summary-tab-compare" data-summary-tab="compare" aria-controls="summary-content">Karşılaştırma</button>
+            </div>
+            <div id="summary-content" role="tabpanel" class="summary-content"></div>
+        </section>
+
         <!-- 7. TAŞITLAR GÖRÜNÜMÜ -->
         <section id="view-vehicles" class="hidden space-y-3 pt-1">
             <h2 class="font-bold text-slate-800 text-base px-1">Araçlar</h2>
@@ -486,6 +497,7 @@
             <button type="button" data-app-action="switchview-15" class="drawer-menu-item"><i class="fa-solid fa-calculator drawer-menu-icon" aria-hidden="true"></i><span>Yolculuk Hesaplama</span></button>
             <button type="button" data-app-action="switchview-13" class="drawer-menu-item"><i class="fa-solid fa-gas-pump drawer-menu-icon" aria-hidden="true"></i><span>Dolumlar</span></button>
             <button type="button" data-app-action="switchview-17" class="drawer-menu-item"><i class="fa-solid fa-file-lines drawer-menu-icon" aria-hidden="true"></i><span>Raporlar</span></button>
+            <button type="button" data-app-action="drawer-summary" class="drawer-menu-item"><i class="fa-solid fa-chart-pie drawer-menu-icon" aria-hidden="true"></i><span>İstatistikler</span></button>
             <button type="button" data-app-action="drawer-charts" class="drawer-menu-item"><i class="fa-solid fa-chart-column drawer-menu-icon" aria-hidden="true"></i><span>Grafikler</span></button>
             <button type="button" data-app-action="drawer-map" class="drawer-menu-item"><i class="fa-solid fa-map-location-dot drawer-menu-icon" aria-hidden="true"></i><span>Harita</span></button>
             <button type="button" data-app-action="switchview-12" class="drawer-menu-item"><i class="fa-solid fa-coins drawer-menu-icon" aria-hidden="true"></i><span>Maliyet</span></button>

@@ -862,10 +862,10 @@
             }
         }
         const title = document.getElementById('compact-view-title');
-        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Araçlar', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Maliyetler'};
+        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', summary:'İstatistikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Araçlar', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Maliyetler'};
         const submenuTitle = document.getElementById('drawer-submenu-title');
         if (title) title.textContent = viewName === 'drawer-submenu' && submenuTitle ? submenuTitle.textContent : (titles[viewName] || 'Menü');
-        const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
+        const views = ['home', 'timeline', 'calculator', 'stats', 'summary', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
         views.forEach(v => {
             const el = document.getElementById('view-' + v);
             if (el) el.classList.toggle('hidden', v !== viewName);
@@ -907,7 +907,7 @@
         const defs = {
             timeline: ['Dolumlar','gas-pump'],
             calculator: ['Hesap Makinesi','turkish-lira-sign'],
-            stats: ['İstatistikler','chart-pie'],
+            stats: ['Grafikler','chart-pie'],
             trips: ['Gezi Kayıtları','route'],
             reports: ['Raporlar','file-lines'],
             expenses: ['Maliyetler','coins'],
@@ -953,7 +953,7 @@
             ['Gezi Kayıtları','route',function(){switchView('trips');}]
         ]},
         analysis: { title: 'Analiz', items: [
-            ['İstatistikler','chart-column',function(){switchView('stats');}],
+            ['İstatistikler','chart-column',function(){switchView('summary');}],
             ['Rapor oluştur','file-lines',function(){switchView('reports');}]
         ]},
     };

@@ -1,6 +1,6 @@
 /* Oktanote v12.9.39 — Görünür ekranları hedefli çiz */
     // renderAll adı diğer modüller için uyumluluk köprüsüdür: gizli ekranları çizmez.
-    const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
+    const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'summary', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
     function currentRenderView() {
         return renderViewNames.find(name => {
             const view = document.getElementById('view-' + name);
@@ -52,14 +52,15 @@
         if (name === 'vehicles') { renderNewVehicleIconBtn(); renderVehiclesSection(vehicle); return true; }
         if (name === 'expenses') { renderExpensesList(); return true; }
         if (name === 'maintenance') { if (window.YakitMaintenance) window.YakitMaintenance.renderView(); return true; }
-        if (!['home', 'timeline', 'stats', 'trips', 'reports'].includes(name)) return true;
+        if (!['home', 'timeline', 'stats', 'summary', 'trips', 'reports'].includes(name)) return true;
         const vRefuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
         if (name === 'timeline') { renderTimelineSection(vRefuels, analyzeConsumption(vRefuels)); return true; }
         if (name === 'trips') { renderTripsSection(state.trips.filter(t => t.vehicleId === vehicle.id)); return true; }
         const vExpenses = state.expenses.filter(e => e.vehicleId === vehicle.id);
         if (name === 'home') { renderHomeSection(vehicle, vRefuels, vExpenses); return true; }
         const analysis = analyzeConsumption(vRefuels);
-        if (name === 'stats') renderStatsSection(vehicle, vRefuels, vExpenses, state.trips.filter(t => t.vehicleId === vehicle.id), analysis);
+        if (name === 'summary') { if(window.OktanoteSummary) window.OktanoteSummary.render({vehicle:vehicle,refuels:vRefuels,expenses:vExpenses,intervals:analysis.intervals}); }
+        else if (name === 'stats') renderStatsSection(vehicle, vRefuels, vExpenses, state.trips.filter(t => t.vehicleId === vehicle.id), analysis);
         else renderReportsSection(vehicle, vRefuels, vExpenses, analysis);
         return true;
     }

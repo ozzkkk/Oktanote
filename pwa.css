@@ -361,3 +361,28 @@ html[data-theme="dark"] .expense-due-panel { background:#422f12; color:#fef3c7; 
 html[data-theme="dark"] .vehicle-field input { background:#0f172a; border-color:#475569; color:#f1f5f9; }
 html[data-theme="dark"] .vehicle-field,html[data-theme="dark"] .vehicle-photo-editor { color:#cbd5e1; }
 html[data-theme="dark"] .vehicle-detail-row { border-color:#475569; }
+/* Araç istatistikleri: uygulamanın kart ve koyu tema diliyle uyumlu. */
+.summary-tabs { display:flex; gap:6px; overflow-x:auto; padding:2px 1px 6px; scrollbar-width:thin; }
+.summary-tabs button { flex:none; border:1px solid #cbd5e1; border-radius:999px; background:#fff; color:#475569; padding:8px 12px; font-size:11px; font-weight:700; }
+.summary-tabs button[aria-selected="true"] { background:#1e293b; border-color:#1e293b; color:#fff; }
+.summary-content { display:grid; gap:10px; }
+.summary-card { min-width:0; padding:14px; border:1px solid #e2e8f0; border-radius:16px; background:#fff; box-shadow:0 1px 2px #0f172a0a; }
+.summary-card h3 { color:#1e293b; font-size:13px; font-weight:700; margin:0 0 10px; }
+.summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.summary-divider { border-top:1px solid #e2e8f0; padding-top:12px; }
+.summary-stat { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.summary-stat span { color:#64748b; font-size:11px; }
+.summary-stat strong { color:#0f172a; font-size:16px; overflow-wrap:anywhere; }
+.summary-stat small,.summary-note { color:#64748b; font-size:10px; line-height:1.5; }
+.summary-note { margin:12px 0 0; }
+.summary-months { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.summary-months label { font-size:11px; color:#64748b; font-weight:600; }
+.summary-months input { display:block; width:100%; min-width:0; box-sizing:border-box; margin-top:4px; padding:8px; background:#fff; color:#1e293b; border:1px solid #cbd5e1; border-radius:10px; font-size:12px; }
+.summary-compare-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:center; border-top:1px solid #e2e8f0; padding:9px 0; font-size:11px; color:#64748b; }
+.summary-compare-row strong { color:#1e293b; text-align:right; overflow-wrap:anywhere; }
+.summary-compare-head { border:0; font-size:10px; }
+html[data-theme="dark"] .summary-card,html[data-theme="dark"] .summary-tabs button,html[data-theme="dark"] .summary-months input { background:#1e293b; border-color:#475569; color:#e2e8f0; }
+html[data-theme="dark"] .summary-tabs button[aria-selected="true"] { background:#e2e8f0; color:#0f172a; }
+html[data-theme="dark"] .summary-card h3,html[data-theme="dark"] .summary-stat strong,html[data-theme="dark"] .summary-compare-row strong { color:#f1f5f9; }
+html[data-theme="dark"] .summary-stat span,html[data-theme="dark"] .summary-note,html[data-theme="dark"] .summary-months label,html[data-theme="dark"] .summary-compare-row { color:#cbd5e1; }
+html[data-theme="dark"] .summary-divider,html[data-theme="dark"] .summary-compare-row { border-color:#475569; }
