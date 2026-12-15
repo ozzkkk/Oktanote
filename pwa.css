@@ -143,3 +143,15 @@ html[data-theme="dark"] .stats-card { background:#1e293b; border-color:#475569; 
 html[data-theme="dark"] .stats-card h3,html[data-theme="dark"] .stats-filter-label,html[data-theme="dark"] .stats-dates label,html[data-theme="dark"] .stats-navigation,html[data-theme="dark"] .stats-bar-item { color:#e2e8f0; }
 html[data-theme="dark"] .stats-card select,html[data-theme="dark"] .stats-card input { background:#0f172a; color:#f1f5f9; border-color:#64748b; }
 html[data-theme="dark"] .stats-hint,html[data-theme="dark"] .stats-note,html[data-theme="dark"] .stats-status { color:#cbd5e1; }
+
+/* Çizgi grafik: her noktanın tarih ve değeri altta erişilebilir biçimde yer alır. */
+.stats-line-chart { flex:none; max-width:none; }
+.stats-line-svg { display:block; max-width:none; overflow:visible; }
+.stats-line-axis { stroke:#cbd5e1; stroke-width:1; }
+.stats-line-path { fill:none; stroke:#2563eb; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.stats-line-dot { fill:#2563eb; stroke:#fff; stroke-width:1.5; }
+.stats-line-labels { display:flex; }
+.stats-line-item { width:92px; flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; color:#475569; font-size:10px; text-align:center; overflow-wrap:anywhere; }
+html[data-theme="dark"] .stats-line-item { color:#e2e8f0; }
+html[data-theme="dark"] .stats-line-dot { fill:#60a5fa; stroke:#1e293b; }
+html[data-theme="dark"] .stats-line-path { stroke:#60a5fa; }

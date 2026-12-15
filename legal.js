@@ -580,9 +580,9 @@
       'Liste ilk 50 kaydı gösterir; alttaki "Daha fazla yükle" ile devamı gelir. Sayaçta kaç kaydın eşleştiği yazar.'
     ] },
     { h: 'İstatistikler ve grafikler', p: [
-      'Grafikler ekranında tüketim, aylık maliyet, yakıt fiyatı, dolum maliyeti, toplam mesafe, mesafe başına maliyet ve aylık mesafe sütunları bulunur.',
+      'Grafikler ekranında tüketim, yakıt fiyatı, dolum maliyeti, toplam mesafe ve mesafe başına maliyet çizgileri; aylık maliyet ve aylık mesafe sütunları bulunur.',
       'Grafikler arasında yatay kaydırın veya ok düğmelerini kullanın. Her grafiğin dönem filtresi ayrıdır; özel tarih aralığı da seçilebilir.',
-      'Sütunların üzerinde tarih ve değerler yazılır. Grafikler seçilen araca ve birimlere göre hesaplanır; hesaplama kapsamı her kartın altında açıklanır.',
+      'Nokta ve sütunlarda tarih ve değerler yazılır. Grafikler seçilen araca ve birimlere göre hesaplanır; hesaplama kapsamı her kartın altında açıklanır.',
       'Rapor oluştur ekranından yazdırabilir/PDF alabilir ve istasyon fiyat karşılaştırmasını görebilirsiniz.'
     ] },
     { h: 'Yedekleme ve geri yükleme', p: [

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 export function runStatsChartsChecks(){
-  const ctx={window:{}};
+  const ctx={window:{OktanoteEscape:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}};
   runInNewContext(readFileSync(new URL('../stats-charts.js',import.meta.url),'utf8'),ctx);
-  const {range,build}=ctx.window.OktanoteStatsCharts, checks=[];
+  const {range,build,isBar,lineMarkup}=ctx.window.OktanoteStatsCharts, checks=[];
   const check=(name,passed)=>checks.push({name,passed:!!passed});
   const now=new Date(2026,2,31);
   check('stats calendar presets use local dates and handle month end',range('last-month',now).start==='2026-02-01'&&range('last-month',now).end==='2026-02-28'&&range('months3',now).start==='2025-12-31'&&range('months12',now).start==='2025-03-31');
@@ -18,5 +18,13 @@ export function runStatsChartsChecks(){
   check('monthly distance assigns each delta to ending fill-up month',build(data,all,'monthly-distance').map(p=>p.value).join(',')==='500,400');
   check('missing or negative odometer never creates a distance',build({refuels:[{date:'2026-01-01',odometer:null},{date:'2026-01-02',odometer:100},{date:'2026-01-03',odometer:90}]},jan,'distance').length===0);
   check('empty and invalid ranges do not invent values',build({refuels:[]},jan,'price').length===0&&build(data,null,'monthly-cost').length===0);
+  check('only monthly totals retain bar charts',isBar('monthly-cost')&&isBar('monthly-distance')&&['consumption','price','refuel-cost','distance','cost-km'].every(t=>!isBar(t)));
+  const line=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price');
+  check('line charts connect each point and display its date and value',line.includes('<polyline')&&(line.match(/class="stats-line-dot"/g)||[]).length===2&&line.includes('2026-01-01')&&line.includes('40.00 TL/L'));
+  const single=lineMarkup([{date:'2026-01-01',value:20}],'price');
+  check('single datum is shown as a dot without inventing a connecting line',single.includes('stats-line-dot')&&!single.includes('<polyline')&&!single.includes('NaN'));
+  ctx.window.YakitSettings={consumptionFromL100:v=>100/v,consumption:v=>String(100/v),formatDate:v=>v};
+  const inverse=lineMarkup([{date:'2026-01-01',value:5},{date:'2026-02-01',value:10}],'consumption');
+  check('line geometry follows displayed consumption unit when scale is inverted',inverse.includes('points="46,12.00 138,112.00"'));
   return checks;
 }
