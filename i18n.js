@@ -37,6 +37,11 @@
     'Bu gezi için kayıtlı GPS rotası yok. Önceki GPS kayıtlarında rota verisi saklanmamış olabilir.': 'There is no saved GPS route for this trip. Older GPS trips may not have route data.',
     'Harita internet gerektirir. Harita görüntülenirken konum alanına ait harita istekleri OpenStreetMap sunucularına gönderilir.': 'The map requires internet. Viewing it sends map area requests to OpenStreetMap servers.',
     'Bu gezi kaydı ve varsa kayıtlı rotası silinecek. Emin misiniz?': 'This trip and any saved route will be deleted. Are you sure?',
+    'Seçili aracın ortalama tüketimi ve son kayıtlı yakıt fiyatı kullanıldı. Değerleri değiştirebilirsiniz.': 'The selected vehicle’s average consumption and latest recorded fuel price are used. You can change these values.',
+    'Ortalama tüketim ve yakıt fiyatı için yeterli kayıt yok. Değerleri elle girebilirsiniz.': 'Not enough records for average consumption or fuel price. You can enter values manually.',
+    'Ortalama tüketim için en az iki geçerli tam depo dolumu gerekir. Tüketimi elle girebilirsiniz.': 'Average consumption requires at least two valid full-tank fill-ups. You can enter consumption manually.',
+    'Kayıtlı yakıt fiyatı yok. Fiyatı elle girebilirsiniz.': 'No fuel price is recorded. You can enter one manually.',
+    'Yakıt fiyatı girin': 'Enter fuel price', 'Tüketim girin': 'Enter consumption',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',

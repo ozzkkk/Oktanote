@@ -34,7 +34,7 @@
         if (name !== currentRenderView() && !(options && options.forPrint && name === 'reports')) return false;
         const vehicle = getActiveVehicle();
         if (!vehicle) return false;
-        if (name === 'calculator') { calculateTrip(); return true; }
+        if (name === 'calculator') { seedTripCalculator(vehicle); calculateTrip(); return true; }
         if (name === 'vehicles') { renderNewVehicleIconBtn(); renderVehiclesSection(vehicle); return true; }
         if (name === 'expenses') { renderExpensesList(); return true; }
         if (name === 'maintenance') { if (window.YakitMaintenance) window.YakitMaintenance.renderView(); return true; }
