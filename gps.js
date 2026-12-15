@@ -26,9 +26,7 @@
   }
   // Yerel takvim tarihi (UTC kayması yok): YYYY-MM-DD.
   // startTime/endTime zaten yerel (toTimeString); tarih de yerel olmalı.
-  function localKey(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
+  function localKey(d) { return window.OktanoteDate.toDateKey(d); }
   function supported() { return 'geolocation' in navigator; }
   function renderPanel() {
     var host = document.getElementById('gps-panel'); if (!host) return;

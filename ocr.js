@@ -1900,9 +1900,7 @@
     }
   }
 
-  function escapeHtml(v) {
-    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
+  function escapeHtml(v) { return window.OktanoteEscape(v); }
   function escapeAttr(v) { return escapeHtml(v); }
 
   function renderResult(parsed) {

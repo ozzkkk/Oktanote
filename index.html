@@ -31,6 +31,8 @@
     <link rel="stylesheet" href="./print.css">
     <script src="./pwa.js" defer></script>
     <script src="./ocr.js" defer></script>
+    <script src="./oktanote-date.js"></script>
+    <script src="./oktanote-escape.js"></script>
     <script src="./guards.js"></script>
     <script src="./settings.js"></script>
     <script src="./data-safety.js"></script>
@@ -1847,28 +1849,17 @@
     }
 
     // --- Güvenlik: HTML kaçışı (XSS önleme) ---
-    function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>"']/g, c => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
-    }
+    function escapeHtml(value) { return window.OktanoteEscape(value); }
 
     // --- Yerel saat dilimine göre tarih anahtarları (UTC kaymasını önler) ---
-    function toDateKey(d) {
-        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-    function todayKey() { return toDateKey(new Date()); }
+    function toDateKey(d) { return window.OktanoteDate.toDateKey(d); }
+    function todayKey() { return window.OktanoteDate.todayKey(); }
     function thisMonthKey() { return todayKey().slice(0, 7); }
     function lastMonthKey() {
         const n = new Date();
         return toDateKey(new Date(n.getFullYear(), n.getMonth() - 1, 1)).slice(0, 7);
     }
-    // 'YYYY-AA-GG' metnini UTC yerine yerel tarihe çevirir
-    function parseDateKey(key) {
-        const [y, m, d] = String(key || '').split('-').map(Number);
-        if (!y || !m || !d) return new Date(NaN);
-        return new Date(y, m - 1, d);
-    }
+    function parseDateKey(key) { return window.OktanoteDate.parseDateKey(key); }
 
     // --- Sıralama yardımcıları (tarih metni ISO olduğu için sözlük sıralaması yeterli) ---
     function compareRefuelsDesc(a, b) {

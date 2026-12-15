@@ -14,7 +14,7 @@ const cacheVersion = `${appVersion}-${cacheRevision}`;
 const headers = [
   'a11y.js', 'advanced-reports.js', 'auth.js', 'browse.js', 'budget.js', 'charts.js',
   'contact.js', 'csv-import.js', 'data-safety.js', 'gps.js', 'guards.js', 'i18n.js',
-  'legal.js', 'maintenance.js', 'map-loader.js', 'notify.js', 'ocr.js', 'oktanote-ui.js',
+  'legal.js', 'maintenance.js', 'map-loader.js', 'notify.js', 'ocr.js', 'oktanote-date.js', 'oktanote-escape.js', 'oktanote-ui.js',
   'pwa.js', 'settings-ui.js', 'settings.js', 'stations.js', 'sw.js', 'sync.js', 'theme.js',
   'weather.js', 'pwa.css'
 ];

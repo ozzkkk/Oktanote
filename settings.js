@@ -230,12 +230,11 @@
     var w = v === undefined ? settings.weekStart : Number(v);
     return w === 0 ? 'Pazar' : 'Pazartesi';
   }
-  function dateKeyLocal(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
+  function dateKeyLocal(d) { return window.OktanoteDate.toDateKey(d); }
   // Seçilen haftanın ilk gününe göre [başlangıç, bitiş] (yerel tarih, DST güvenli)
   function weekRange(date, firstDay) {
-    var d = date ? new Date(date) : new Date();
+    var d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? window.OktanoteDate.parseDateKey(date) : (date ? new Date(date) : new Date());
     if (isNaN(d.getTime())) d = new Date();
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
     var fd = Number(firstDay === undefined ? settings.weekStart : firstDay) === 0 ? 0 : 1;

@@ -39,11 +39,7 @@
     try { localStorage.setItem(conflictKey(uid), JSON.stringify({ createdAt: new Date().toISOString(), items: items || [], choices: choices })); }
     catch (_) { throw new Error('Çakışma bilgisi bu cihazda saklanamadı; kayıtlar korunuyor. Yerel depolama alanını kontrol edin.'); }
   }
-  function escapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-    });
-  }
+  function escapeHtml(value) { return window.OktanoteEscape(value); }
   function conflictValue(value) {
     return value === undefined ? 'Bu sürümde kayıt silinmiş.' : JSON.stringify(value, null, 2);
   }

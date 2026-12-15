@@ -19,11 +19,7 @@
       .replace(/İ/g, 'i').trim();
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
 
   function inRange(date, from, to) {
     var d = String(date || '');

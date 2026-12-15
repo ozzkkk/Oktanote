@@ -4,7 +4,7 @@
   function st() { return window.YakitApp && YakitApp.getState(); }
   function save() { return window.saveState && window.saveState(); }
   function toast(m) { if (window.OktanoteUI) OktanoteUI.toast(m); else if (window.showToast) window.showToast(m); }
-  function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
+  function esc(s) { return window.OktanoteEscape(s); }
   function num(v) {
     if (v == null || v === '') return NaN;
     var s = String(v).trim().replace(/\s/g, '').replace(/[₺$€]/g, '');
@@ -19,7 +19,7 @@
     var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
     m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/); if (m) return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0');
-    var d = new Date(s); if (!isNaN(d)) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    var d = new Date(s); if (!isNaN(d)) return window.OktanoteDate.toDateKey(d);
     return '';
   }
   function detectDelim(line) {

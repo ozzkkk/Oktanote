@@ -7,11 +7,7 @@
   var S = window.YakitSettings;
   var pendingBackup = null;   // okunmuş ama henüz uygulanmamış yedek
 
-  function esc(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(v) { return window.OktanoteEscape(v); }
   function toast(msg) { if (window.showToast) window.showToast(msg); }
   function saveSetting(key, value, successMessage, refresh) {
     if (!S.set(key, value)) { toast('Ayar kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin.'); return false; }

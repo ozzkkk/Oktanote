@@ -17,12 +17,7 @@
   var busy = false;
 
   function ui() { return window.OktanoteUI; }
-  function esc(value) {
-    if (ui()) return ui().esc(value);
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
-  }
+  function esc(value) { return window.OktanoteEscape(value); }
   function status(message, isError) {
     var el = document.getElementById('oktanote-auth-status');
     if (!el) return;

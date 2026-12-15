@@ -4,7 +4,7 @@
   function st() { return window.YakitApp && YakitApp.getState(); }
   function S() { return window.YakitSettings; }
   function money(n) { return S() ? S().money(n) : String(n); }
-  function esc(s) { return window.OktanoteUI ? OktanoteUI.esc(s) : String(s); }
+  function esc(s) { return window.OktanoteEscape(s); }
   function active() { var s = st(); return s ? (s.vehicles.find(function (v) { return v.id === s.activeVehicleId; }) || s.vehicles[0]) : null; }
   function compare(vehicleId) {
     var s = st(); if (!s) return [];

@@ -3,10 +3,10 @@
   'use strict';
   var latest = null;
   function pad(n){return String(n).padStart(2,'0');}
-  function localKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-  function today(){return localKey(new Date());}
+  function localKey(d){return window.OktanoteDate.toDateKey(d);}
+  function today(){return window.OktanoteDate.todayKey();}
   function monthKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1);}
-  function addDays(key,days){var d=new Date(key+'T12:00:00');d.setDate(d.getDate()+days);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+  function addDays(key,days){var d=window.OktanoteDate.parseDateKey(key);d.setDate(d.getDate()+days);return window.OktanoteDate.toDateKey(d);}
   function rangeFor(mode){
     var now=new Date(),start='',end='';
     if(mode==='year'){var y=Number(document.getElementById('report-year').value)||now.getFullYear();start=y+'-01-01';end=y+'-12-31';}
@@ -17,9 +17,9 @@
   }
   function previousRange(r,mode){
     if(!r.start||!r.end)return {start:'',end:''};
-    if(mode==='month'){var d=new Date(r.start+'T12:00:00');d.setMonth(d.getMonth()-1);var y=d.getFullYear(),m=d.getMonth()+1,last=new Date(y,m,0).getDate();return {start:y+'-'+pad(m)+'-01',end:y+'-'+pad(m)+'-'+pad(last)};}
+    if(mode==='month'){var d=window.OktanoteDate.parseDateKey(window.OktanoteDate.addMonths(r.start,-1));var y=d.getFullYear(),m=d.getMonth()+1,last=new Date(y,m,0).getDate();return {start:y+'-'+pad(m)+'-01',end:y+'-'+pad(m)+'-'+pad(last)};}
     if(mode==='year'){var y=Number(r.start.slice(0,4))-1;return {start:y+'-01-01',end:y+'-12-31'};}
-    var days=Math.round((new Date(r.end+'T12:00:00')-new Date(r.start+'T12:00:00'))/86400000)+1;
+    var days=window.OktanoteDate.daysBetween(r.start,r.end)+1;
     var end=addDays(r.start,-1);return {start:addDays(end,-days+1),end:end};
   }
   function sum(a,fn){return a.reduce(function(s,x){return s+(Number(fn(x))||0);},0);}
@@ -77,8 +77,7 @@
     if(consEl)consEl.innerHTML=charts.lineChart({id:'report-svg-consumption',points:intervals,color:'#059669',unit:window.YakitSettings&&window.YakitSettings.consumptionLabel?window.YakitSettings.consumptionLabel():'L/100km',title:'Yakıt tüketimi',fmt:charts.consFmt,emptyText:'Bu dönemde tüketim grafiği için yeterli tam depo aralığı yok.'});
     if(priceEl)priceEl.innerHTML=charts.lineChart({id:'report-svg-price',points:price,color:'#2563eb',unit:(window.YakitSettings&&window.YakitSettings.currencySymbol?window.YakitSettings.currencySymbol():'₺')+'/'+(window.YakitSettings&&window.YakitSettings.volumeLabel?window.YakitSettings.volumeLabel():'L'),title:'Yakıt fiyatı',fmt:charts.priceFmt,emptyText:'Bu dönemde fiyat grafiği için en az iki dolum gerekir.'});
     if(costsEl){
-      var start=new Date(range.start+'T12:00:00'),end=new Date(range.end+'T12:00:00');
-      var dayCount=Math.round((end-start)/86400000)+1,daily=mode==='month'||(mode==='custom'&&dayCount<=62),buckets=new Map();
+      var dayCount=window.OktanoteDate.daysBetween(range.start,range.end)+1,daily=mode==='month'||(mode==='custom'&&dayCount<=62),buckets=new Map();
       function bucketKey(date){return daily?date:String(date||'').slice(0,7);}
       function ensure(key){
         if(!buckets.has(key)){var label=daily?key.slice(8,10)+'/'+key.slice(5,7):key.slice(5,7);buckets.set(key,{key:key,label:label,fuel:0,other:0});}

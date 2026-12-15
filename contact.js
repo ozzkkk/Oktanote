@@ -85,11 +85,7 @@
     return title + '\n' + ver + '\n\n' + rows.map(function (r, i) { return (i + 1) + '. ' + r[0] + '\n' + r[1]; }).join('\n\n') + '\n';
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
 
   // ------------------------------------------------------------------
   // Doğrulama

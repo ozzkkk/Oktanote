@@ -9,11 +9,7 @@
   var W = 320, H = 130, PAD_L = 6, PAD_R = 6, PAD_T = 14, PAD_B = 22;
 
   function S() { return window.YakitSettings || null; }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  function esc(s) { return window.OktanoteEscape(s); }
   function nf(v, dec) {
     var s = window.YakitSettings;
     if (s && s.num) return s.num(v, dec);

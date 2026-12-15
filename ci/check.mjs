@@ -86,6 +86,41 @@ ok('settings.setMany persists related values atomically',
   settingsApi.setMany({ weatherCityId: '06', weatherCityName: 'Ankara', weatherLat: 39.9, weatherLon: 32.8 }) === true &&
   settingsApi.get().weatherCityName === 'Ankara' && settingsApi.get().weatherLat === 39.9);
 
+// Shared local calendar helpers used by browser modules.
+const dateContext = { window: {}, Date, Object, Number, String, Math, isNaN };
+runInNewContext(readFileSync(join(root, 'oktanote-date.js'), 'utf8'), dateContext);
+const sharedDate = dateContext.window.OktanoteDate;
+
+// Calendar calculations are shared and independent of local UTC offsets and DST.
+{
+  const before = process.env.TZ;
+  try {
+    for (const tz of ['Europe/Istanbul', 'America/New_York', 'Pacific/Kiritimati']) {
+      process.env.TZ = tz;
+      ok('shared date-only parsing stays local in ' + tz, sharedDate.toDateKey('2026-12-01') === '2026-12-01');
+      ok('shared calendar spans DST and leap days in ' + tz,
+        sharedDate.daysBetween('2024-03-09', '2024-03-11') === 2 && sharedDate.daysBetween('2024-02-28', '2024-03-01') === 2);
+      ok('shared month addition clamps and preserves year transitions in ' + tz,
+        sharedDate.addMonths('2024-01-31', 1) === '2024-02-29' && sharedDate.addMonths('2026-12-31', 1) === '2027-01-31' && sharedDate.addMonths('2026-03-31', -1) === '2026-02-28');
+    }
+    ok('shared date rejects malformed and impossible dates', isNaN(sharedDate.parseDateKey('2026-02-31').getTime()) && sharedDate.toDateKey('2026-02-31') === '' && sharedDate.addMonths('2026-02-31', 1) === '');
+    ok('adding zero months preserves the date', sharedDate.addMonths('2026-01-31', 0) === '2026-01-31');
+    process.env.TZ = 'America/New_York';
+    ok('shared datetime conversion uses actual local day', sharedDate.toDateKey('2026-12-01T02:30:00Z') === '2026-11-30');
+  } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
+  const maintenanceContext = { window: { OktanoteDate: sharedDate }, document: { readyState: 'loading', addEventListener: () => {} }, Date, Number, String, Math, isNaN };
+  runInNewContext(readFileSync(join(root, 'maintenance.js'), 'utf8'), maintenanceContext);
+  const maintenanceApi = maintenanceContext.window.YakitMaintenance;
+  ok('maintenance uses shared date arithmetic', maintenanceApi.addMonths('2024-01-31', 1) === '2024-02-29' && maintenanceApi.daysBetween('2024-03-09', '2024-03-11') === 2);
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  const worker = readFileSync(join(root, 'sw.js'), 'utf8');
+  ok('shared date helper loads before consumers and is available offline', html.indexOf('src="./oktanote-date.js"') < html.indexOf('src="./maintenance.js"') && html.includes('src="./oktanote-date.js"') && worker.includes("'./oktanote-date.js'"));
+  const firstParty = readdirSync(root).filter(f => f.endsWith('.js') && !f.startsWith('tesseract') && !f.startsWith('supabase-js-') && f !== 'leaflet.js');
+  const utcSlice = /\.toISOString\s*\(\s*\)\s*\.\s*(?:slice|substring|substr)\s*\(\s*0\s*,\s*10\s*\)/;
+  const violations = [...firstParty, 'index.html'].filter(f => utcSlice.test(readFileSync(join(root, f), 'utf8')));
+  ok('first-party date-only keys do not use UTC ISO slicing', violations.length === 0, violations.join(', '));
+}
+
 // Notification delivery is recorded only after successful delivery.
 let notifyLogRaw = null;
 let notificationPermission = 'denied';
@@ -114,6 +149,7 @@ const notifyContext = {
 };
 Object.defineProperty(notifyContext.Notification, 'permission', { get: () => notificationPermission });
 notifyContext.window.Notification = notifyContext.Notification;
+notifyContext.window.OktanoteDate = sharedDate;
 runInNewContext(readFileSync(join(root, 'notify.js'), 'utf8'), notifyContext, { timeout: 3000 });
 const notifyApi = notifyContext.window.YakitNotify;
 ok('notification failure does not mark alert as sent', await notifyApi.once('test-denied', 'Test', 'Denied') === false && !notifyLogRaw);
@@ -262,11 +298,19 @@ ok('no third-party product refs', fuelio.length === 0, fuelio.join(', '));
 
 // Backup schema regression checks run against the real settings module.
 const settingsContext = {
-  window: {},
+  window: { OktanoteDate: sharedDate },
   localStorage: { getItem: () => null, setItem: () => true, removeItem: () => true },
   console, Date, Intl, Blob, URL, TextEncoder, TextDecoder, atob, setTimeout, clearTimeout
 };
 runInNewContext(settings, settingsContext, { timeout: 3000 });
+{
+  const previousTz = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const range = settingsContext.window.YakitSettings.weekRange('2026-11-01', 1);
+    ok('week selection parses date-only strings locally in negative UTC offsets', range.startKey === '2026-10-26' && range.endKey === '2026-11-01');
+  } finally { if (previousTz === undefined) delete process.env.TZ; else process.env.TZ = previousTz; }
+}
 const validateBackup = settingsContext.window.YakitSettings.validateBackup;
 const validBackup = {
   format: 'yakit-takip-backup',
@@ -635,7 +679,7 @@ ok('time input uses minute precision', /key === 'time' \? '60'/.test(readFileSyn
   try {
     // Türkiye UTC+3: eski kod burada her zaman yanlış sonuç verirdi.
     process.env.TZ = 'Europe/Istanbul';
-    const b = new Function(helperSrc + '; return { today, addMonths };')();
+    const b = new Function('window', helperSrc + '; return { today, addMonths };')({ OktanoteDate: sharedDate });
     ok('budget addMonths rolls Dec 1 plus one month to Jan 1 (no UTC drift)',
       b.addMonths('2026-12-01', 1) === '2027-01-01');
     ok('budget addMonths keeps the day of month (Jan 15 + 1 = Feb 15)',
@@ -665,6 +709,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
     document: { addEventListener: () => {} },
     console, Math, Date, setTimeout, clearTimeout
   };
+  csvContext.window.OktanoteDate = sharedDate;
   runInNewContext(csvSource, csvContext, { timeout: 3000 });
   const csvApi = csvContext.window.YakitCSV;
   const tzPrev = process.env.TZ;
@@ -758,10 +803,21 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   ok('pinned Supabase SDK is local and included in the offline shell',
     authDeletionSource.includes("'./supabase-js-2.117.2.js'") &&
     existsSync(join(root, 'supabase-js-2.117.2.js')) && sw.includes("'./supabase-js-2.117.2.js'"));
-  const escSource = authDeletionSource.match(/function esc\(value\) \{[\s\S]*?\n  \}/)[0];
-  const escapeFallback = runInNewContext('(function(){ function ui(){ return null; } ' + escSource + '; return esc; })()');
-  ok('auth fallback HTML-escapes untrusted text without discarding characters',
-    escapeFallback(`<x a="b">&'</x>`) === '&lt;x a=&quot;b&quot;&gt;&amp;&#39;&lt;/x&gt;');
+  const escapeContext = { window: {} };
+  runInNewContext(readFileSync(join(root, 'oktanote-escape.js'), 'utf8'), escapeContext);
+  const sharedEscape = escapeContext.window.OktanoteEscape;
+  const escapeInput = `<x a="b">&'</x>`;
+  const escapedExpected = '&lt;x a=&quot;b&quot;&gt;&amp;&#39;&lt;/x&gt;';
+  ok('shared HTML escape preserves text while preventing markup injection', sharedEscape(escapeInput) === escapedExpected && sharedEscape(null) === '' && sharedEscape(0) === '0');
+  for (const [file, name] of [['auth.js', 'esc'], ['budget.js', 'esc'], ['stations.js', 'esc'], ['csv-import.js', 'esc'], ['maintenance.js', 'esc'], ['charts.js', 'esc'], ['browse.js', 'esc'], ['contact.js', 'esc'], ['legal.js', 'esc'], ['settings-ui.js', 'esc'], ['oktanote-ui.js', 'esc'], ['sync.js', 'escapeHtml'], ['ocr.js', 'escapeHtml'], ['index.html', 'escapeHtml']]) {
+    const source = readFileSync(join(root, file), 'utf8');
+    const pattern = new RegExp('function ' + name + String.raw`\((\w+)\) \{ return window\.OktanoteEscape\(\1\); \}`);
+    const match = source.match(pattern);
+    const wrapper = match && runInNewContext('(' + match[0] + ')', { window: { OktanoteEscape: sharedEscape } });
+    ok('shared escaping is used by ' + file, !!wrapper && wrapper(escapeInput) === escapedExpected);
+  }
+  const appHtmlForEscape = readFileSync(join(root, 'index.html'), 'utf8');
+  ok('shared escaping loads before consumers and is available offline', appHtmlForEscape.indexOf('src="./oktanote-escape.js"') >= 0 && appHtmlForEscape.indexOf('src="./oktanote-escape.js"') < appHtmlForEscape.indexOf('src="./settings-ui.js"') && sw.includes("'./oktanote-escape.js'"));
   let handler;
   let configured = 'https://allowed.example,https://other.example';
   const mockDeno = { env: { get: key => key === 'ALLOWED_ORIGINS' ? configured : '' }, serve: fn => { handler = fn; } };
