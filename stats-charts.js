@@ -70,6 +70,25 @@
     if(type==='cost-km')return (s?s.money(value*s.displayToKm(1)):value.toFixed(2)+' TL')+' / '+(s?s.distanceLabel():'km');
     return s?s.money(value):value.toFixed(2)+' TL';
   }
+  // Sadece aylık toplamlar sütun; diğer tüm seriler çizgidir.
+  function isBar(type){return type==='monthly-cost'||type==='monthly-distance';}
+  function displayValue(value,type){
+    var s=window.YakitSettings;
+    if(type==='consumption'&&s&&s.consumptionFromL100)return s.consumptionFromL100(value);
+    if(type==='distance'&&s&&s.kmToDisplay)return s.kmToDisplay(value);
+    if(type==='cost-km'&&s&&s.displayToKm)return value*s.displayToKm(1);
+    return value;
+  }
+  function lineMarkup(points,type){
+    var vals=points.map(function(p){return displayValue(p.value,type);});
+    var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),span=max-min;
+    // Eşit değerlerde (tek nokta dahil) nokta dikey olarak ortalanır.
+    var width=Math.max(260,points.length*92), coords=vals.map(function(v,i){return {x:46+i*92,y:span?12+(max-v)/span*100:62};});
+    var lines=coords.map(function(p){return p.x+','+p.y.toFixed(2);}).join(' ');
+    var svg='<svg class="stats-line-svg" width="'+width+'" height="125" viewBox="0 0 '+width+' 125" aria-hidden="true"><line x1="0" y1="112" x2="'+width+'" y2="112" class="stats-line-axis"/>'+(points.length>1?'<polyline class="stats-line-path" points="'+lines+'"/>':'')+coords.map(function(p){return '<circle class="stats-line-dot" cx="'+p.x+'" cy="'+p.y.toFixed(2)+'" r="4"/>';}).join('')+'</svg>';
+    var labels=points.map(function(p){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
+    return '<div class="stats-line-chart" style="width:'+width+'px">'+svg+'<div class="stats-line-labels">'+labels+'</div></div>';
+  }
   function draw(card){
     if(!data)return;
     var type=card.dataset.chart, mode=card.querySelector('select').value, dates=card.querySelector('.stats-dates');
@@ -79,6 +98,7 @@
     if(!rg){graph.innerHTML='';status.textContent='Geçerli başlangıç ve bitiş tarihlerini seçin.';return;}
     var points=build(data,rg,type);status.textContent=points.length?points.length+' veri noktası':'Seçili dönemde grafik için yeterli veri yok.';
     if(!points.length){graph.innerHTML='';return;}
+    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type);return;}
     var max=Math.max.apply(null,points.map(function(p){return p.value;}))||1;
     graph.innerHTML=points.map(function(p){var label=p.date.length===7?p.date:(window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date);var value=format(p.value,type);return '<div class="stats-bar-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><span class="stats-bar-value">'+esc(value)+'</span><div class="stats-bar-track"><span class="stats-bar-fill" style="height:'+Math.max(2,p.value/max*100).toFixed(2)+'%"></span></div><span class="stats-bar-label">'+esc(label)+'</span></div>';}).join('');
   }
@@ -86,11 +106,11 @@
   function updatePosition(){var pos=document.getElementById('stats-position');if(pos)pos.textContent=(index+1)+' / '+definitions.length+' · '+definitions[index].title;var prev=document.getElementById('stats-prev'),next=document.getElementById('stats-next');if(prev)prev.disabled=index===0;if(next)next.disabled=index===definitions.length-1;}
   function mount(){
     var carousel=document.getElementById('stats-carousel');if(!carousel||mounted)return;
-    carousel.innerHTML=definitions.map(function(d){return '<article class="stats-card" data-chart="'+d.id+'" aria-label="'+esc(d.title)+'"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p><div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' sütunları"></div><p class="stats-note">'+esc(d.note)+'</p></article>';}).join('');
+    carousel.innerHTML=definitions.map(function(d){return '<article class="stats-card" data-chart="'+d.id+'" aria-label="'+esc(d.title)+'"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p><div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' grafiği"></div><p class="stats-note">'+esc(d.note)+'</p></article>';}).join('');
     carousel.addEventListener('change',function(e){var card=e.target.closest('.stats-card');if(card)draw(card);});
     carousel.addEventListener('scroll',function(){var cards=Array.from(carousel.children),left=carousel.getBoundingClientRect().left;var best=0,dist=Infinity;cards.forEach(function(c,i){var n=Math.abs(c.getBoundingClientRect().left-left);if(n<dist){dist=n;best=i;}});if(index!==best){index=best;updatePosition();}},{passive:true});
     document.getElementById('stats-prev').addEventListener('click',function(){goTo(index-1);});document.getElementById('stats-next').addEventListener('click',function(){goTo(index+1);});mounted=true;updatePosition();
   }
   function render(input){data=input;mount();var c=document.getElementById('stats-carousel');if(c)Array.from(c.children).forEach(draw);}
-  window.OktanoteStatsCharts={render:render,goTo:goTo,range:range,build:build};
+  window.OktanoteStatsCharts={render:render,goTo:goTo,range:range,build:build,isBar:isBar,lineMarkup:lineMarkup};
 })();
