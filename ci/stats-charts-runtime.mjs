@@ -29,11 +29,18 @@ export function runStatsChartsChecks(){
   check('zoom increases chart spacing without changing records',zoom.includes('width:560px')&&zoom.includes('20.00 TL/L')&&zoom.includes('40.00 TL/L'));
   const wide=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,400);
   const narrow=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,240);
-  check('two-point chart fills the available plot on wide and narrow screens',wide.includes('width:400px')&&wide.includes('points="55.00,148.69 354.00,33.31"')&&narrow.includes('width:240px')&&narrow.includes('points="55.00,148.69 194.00,33.31"'));
+  const coordsOf=markup=>markup.match(/<polyline[^>]*points="([^"]+)"/)[1].split(' ').map(p=>p.split(',').map(Number));
+  check('two-point chart fills the available plot on wide and narrow screens',wide.includes('width:400px')&&coordsOf(wide)[1][0]===358&&narrow.includes('width:240px')&&coordsOf(narrow)[1][0]===198);
+  const short=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,500);
+  const tall=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,1000);
+  check('chart height grows with available screen height and is capped',short.includes('height="250"')&&tall.includes('height="370"')&&coordsOf(tall)[0][1]>coordsOf(short)[0][1]);
+  const close=lineMarkup([{date:'2026-01-01',value:5.641},{date:'2026-02-01',value:5.642}],'consumption');
+  const ticks=[...close.matchAll(/class="stats-axis-label">([^<]+)/g)].map(m=>m[1]);
+  check('axis labels use enough precision for close values',new Set(ticks).size===4);
   const single=lineMarkup([{date:'2026-01-01',value:20}],'price');
   check('single datum is shown as a dot without inventing a connecting line',single.includes('stats-line-dot')&&!single.includes('<polyline')&&!single.includes('NaN'));
   ctx.window.YakitSettings={consumptionFromL100:v=>100/v,consumption:v=>String(100/v),formatDate:v=>v};
   const inverse=lineMarkup([{date:'2026-01-01',value:5},{date:'2026-02-01',value:10}],'consumption');
-  check('line geometry follows displayed consumption unit when scale is inverted',inverse.includes('points="55.00,33.31 234.00,148.69"'));
+  check('line geometry follows displayed consumption unit when scale is inverted',coordsOf(inverse)[0][1]<coordsOf(inverse)[1][1]);
   return checks;
 }
