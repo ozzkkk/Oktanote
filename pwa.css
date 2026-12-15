@@ -186,3 +186,8 @@ html[data-theme="dark"] .stats-toolbar button[aria-pressed="true"] { background:
 html[data-theme="dark"] .stats-grid { stroke:#64748b; }
 html[data-theme="dark"] .stats-axis-label { fill:#cbd5e1; }
 html[data-theme="dark"] .stats-line-area { fill:#93c5fd; }
+
+/* Seyrek seriler grafiğin genişliğine yayılır; etiketler noktalarla hizalanır. */
+.stats-plot { justify-content:space-around; }
+.stats-line-labels { display:block; position:relative; height:48px; }
+.stats-line-item { position:absolute; width:92px; transform:translateX(-50%); }
