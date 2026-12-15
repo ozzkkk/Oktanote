@@ -844,7 +844,15 @@
     function switchView(viewName) {
         openTimelineMenuId = null;
         const appShell = document.getElementById('app');
-        if (appShell) { appShell.dataset.compactView = String(viewName !== 'home'); appShell.dataset.currentView = viewName; }
+        if (appShell) {
+            const previousView = appShell.dataset.currentView || 'home';
+            appShell.dataset.compactView = String(viewName !== 'home');
+            appShell.dataset.currentView = viewName;
+            if (previousView !== viewName) {
+                const main = appShell.querySelector('main');
+                if (main) main.scrollTop = 0;
+            }
+        }
         const title = document.getElementById('compact-view-title');
         const titles = {timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Diğer Maliyetler'};
         const submenuTitle = document.getElementById('drawer-submenu-title');

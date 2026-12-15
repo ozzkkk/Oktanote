@@ -163,7 +163,7 @@
         '<button type="button" onclick="YakitBrowse.reset(\'' + view + '\')" ' +
           'class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 rounded-xl">Filtreleri temizle</button>' +
       '</div>' +
-      '<div id="browse-summary-' + view + '" class="text-[11px] text-slate-500"></div>' +
+      (isTrip ? '<div id="browse-summary-' + view + '" class="text-[11px] text-slate-500"></div>' : '') +
     '</div>';
   }
 
@@ -179,7 +179,7 @@
     var left = res.filtered - res.shown;
     return '<button type="button" onclick="YakitBrowse.more(\'' + view + '\')" ' +
       'class="w-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold py-3 rounded-2xl shadow-sm">' +
-      'Daha fazla yükle (' + left + ' kayıt kaldı)</button>';
+      (view === 'timeline' ? 'Daha fazla yükle' : 'Daha fazla yükle (' + left + ' kayıt kaldı)') + '</button>';
   }
 
   var timer = null;

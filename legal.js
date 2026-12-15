@@ -577,7 +577,7 @@
     { h: 'Listelerde arama, filtre ve sıralama', p: [
       'Dolumlar ve Gezi kaydı ekranlarının üstündeki arama kutusuna istasyon, not, yer veya tarih yazabilirsiniz; arama Türkçe harflere duyarsızdır.',
       'Yanındaki filtre düğmesiyle tarih aralığı, yakıt türü (veya gezi kategorisi) ve sıralama seçilir. "Filtreleri temizle" hepsini sıfırlar.',
-      'Liste ilk 50 kaydı gösterir; alttaki "Daha fazla yükle" ile devamı gelir. Sayaçta kaç kaydın eşleştiği yazar.'
+      'Liste ilk 50 kaydı gösterir; alttaki "Daha fazla yükle" ile devamı gelir.'
     ] },
     { h: 'İstatistikler ve grafikler', p: [
       'Grafikler ekranında tüketim, yakıt fiyatı, dolum maliyeti, toplam mesafe ve mesafe başına maliyet çizgileri; aylık maliyet ve aylık mesafe sütunları bulunur.',
