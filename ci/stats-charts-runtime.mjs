@@ -21,6 +21,7 @@ export function runStatsChartsChecks(){
   check('only monthly totals retain bar charts',isBar('monthly-cost')&&isBar('monthly-distance')&&['consumption','price','refuel-cost','distance','cost-km'].every(t=>!isBar(t)));
   const line=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price');
   check('line charts connect each point and display its date and value',line.includes('<polyline')&&(line.match(/class="stats-line-dot"/g)||[]).length===2&&line.includes('2026-01-01')&&line.includes('40.00 TL/L'));
+  check('last label aligns at the right edge without losing its text',line.includes('stats-line-item-end') && line.includes('40.00 TL/L'));
   const area=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','area',1);
   const smooth=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','smooth',1);
   const zoom=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',2);
@@ -30,13 +31,13 @@ export function runStatsChartsChecks(){
   const wide=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,400);
   const narrow=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,240);
   const coordsOf=markup=>markup.match(/<polyline[^>]*points="([^"]+)"/)[1].split(' ').map(p=>p.split(',').map(Number));
-  check('two-point chart fills the available plot on wide and narrow screens',wide.includes('width:400px')&&coordsOf(wide)[1][0]===358&&narrow.includes('width:240px')&&coordsOf(narrow)[1][0]===198);
+  check('two-point chart fills the available plot on wide and narrow screens',wide.includes('width:400px')&&coordsOf(wide)[1][0]===392&&narrow.includes('width:240px')&&coordsOf(narrow)[1][0]===232);
   const short=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,500);
   const tall=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,1000);
   check('chart height grows with available screen height and is capped',short.includes('height="250"')&&tall.includes('height="370"')&&coordsOf(tall)[0][1]>coordsOf(short)[0][1]);
   const fitting=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,640,509);
   const fittingCustom=lineMarkup([{date:'2026-01-01',value:20},{date:'2026-02-01',value:40}],'price','points',1,300,560,365,60);
-  check('chart adapts to usable content height including expanded date filters',fitting.includes('height="199"')&&fittingCustom.includes('height="90"'));
+  check('chart adapts to usable content height including expanded date filters',fitting.includes('height="247"')&&fittingCustom.includes('height="103"'));
   const close=lineMarkup([{date:'2026-01-01',value:5.641},{date:'2026-02-01',value:5.642}],'consumption');
   const ticks=[...close.matchAll(/class="stats-axis-label">([^<]+)/g)].map(m=>m[1]);
   check('axis labels use enough precision for close values',new Set(ticks).size===4);

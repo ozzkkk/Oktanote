@@ -87,13 +87,13 @@
     var padValue=spread?spread*.15:Math.max(Math.abs(max)*.05,.1);
     var lower=Math.max(0,min-padValue),upper=max+padValue,span=upper-lower;
     // Use the available screen height while retaining scrolling on small displays.
-    var plotHeight=Number(availableHeight)>0 ? Math.max(Number(minHeight)||110,Math.min(340,Math.round(Number(availableHeight)-340))) : Math.max(220,Math.min(340,Math.round((Number(screenHeight)||735)*0.34)));
+    var plotHeight=Number(availableHeight)>0 ? Math.max(Number(minHeight)||110,Math.min(420,Math.round(Number(availableHeight)-292))) : Math.max(220,Math.min(340,Math.round((Number(screenHeight)||735)*0.34)));
     var top=16,bottom=top+plotHeight,svgHeight=bottom+14;
     function numericLabel(v,digits){return window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,digits):v.toFixed(digits);}
     var ticks=[upper,upper-span/3,upper-span*2/3,lower],digits=2,labels;
     do {labels=ticks.map(function(v){return numericLabel(v,digits);});digits++;} while(new Set(labels).size<labels.length && digits<=7);
     // Leave room for readable axis labels and endpoint dates, then fill the remaining width.
-    var left=Math.max(44,Math.max.apply(null,labels.map(function(v){return v.length;}))*5.5+9),right=42;
+    var left=Math.max(44,Math.max.apply(null,labels.map(function(v){return v.length;}))*5.5+9),right=8;
     var visible=Number(viewport)>0?Number(viewport):280;
     var baseWidth=Math.max(visible,left+right+Math.max(1,points.length-1)*84);
     var width=Math.max(visible,Math.round(baseWidth*zoom));
@@ -110,7 +110,7 @@
     var stroke=points.length>1?(style==='smooth'?'<path class="stats-line-path" d="'+path+'"/>':'<polyline class="stats-line-path" points="'+lines+'"/>'):'';
     var dots=style==='points'||points.length===1?coords.map(function(p){return '<circle class="stats-line-dot" cx="'+p.x+'" cy="'+p.y.toFixed(2)+'" r="4"/>';}).join(''):'';
     var svg='<svg class="stats-line-svg" width="'+width+'" height="'+svgHeight+'" viewBox="0 0 '+width+' '+svgHeight+'" aria-hidden="true">'+yGrid+xGrid+area+avg+stroke+dots+'</svg>';
-    var labels=points.map(function(p,i){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item" style="left:'+coords[i].x+'px" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
+    var labels=points.map(function(p,i){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item'+(i===points.length-1 && points.length>1?' stats-line-item-end':'')+'" style="left:'+coords[i].x+'px" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
     return '<div class="stats-line-chart" style="width:'+width+'px">'+svg+'<div class="stats-line-labels">'+labels+'</div></div>';
   }
   function draw(card){
@@ -127,7 +127,7 @@
     var minHeight=dates.hidden?110:60;
     if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth,window.innerHeight,available,minHeight);return;}
     graph.style.setProperty('--stats-zoom',card.dataset.zoom||'1');
-    graph.style.setProperty('--stats-height',(available>0 ? Math.max(minHeight,Math.min(340,available-340)) : 220)+'px');
+    graph.style.setProperty('--stats-height',(available>0 ? Math.max(minHeight,Math.min(420,available-292)) : 220)+'px');
     var max=Math.max.apply(null,points.map(function(p){return p.value;}))||1;
     graph.innerHTML=points.map(function(p){var label=p.date.length===7?p.date:(window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date);var value=format(p.value,type);return '<div class="stats-bar-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><span class="stats-bar-value">'+esc(value)+'</span><div class="stats-bar-track"><span class="stats-bar-fill" style="height:'+Math.max(2,p.value/max*100).toFixed(2)+'%"></span></div><span class="stats-bar-label">'+esc(label)+'</span></div>';}).join('');
   }
