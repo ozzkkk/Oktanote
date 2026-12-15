@@ -120,3 +120,26 @@ html[data-theme="dark"] .refuel-detail-row, html[data-theme="dark"] .refuel-stat
 html[data-theme="dark"] .report-widget { background:#1e293b; border-color:#475569; }
 html[data-theme="dark"] .report-widget h3, html[data-theme="dark"] .report-widget-line strong { color:#f1f5f9; }
 html[data-theme="dark"] .report-widget p, html[data-theme="dark"] .report-widget-line { color:#cbd5e1; }
+
+/* İstatistik grafik kartları: yatay kaydırma, her grafikte ayrı filtre */
+.stats-hint,.stats-note,.stats-status { color:#64748b; font-size:11px; line-height:1.5; }
+.stats-navigation { display:flex; justify-content:space-between; align-items:center; gap:8px; color:#475569; font-size:12px; font-weight:600; }
+.stats-navigation button { width:36px; height:32px; border-radius:10px; background:#e2e8f0; font-size:24px; line-height:1; }
+.stats-navigation button:disabled { opacity:.35; }
+.stats-carousel { display:flex; overflow-x:auto; gap:12px; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:thin; padding-bottom:8px; }
+.stats-card { flex:0 0 100%; min-width:0; scroll-snap-align:start; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; }
+.stats-card h3 { color:#1e293b; font-size:15px; font-weight:700; margin-bottom:12px; }
+.stats-filter-label,.stats-dates label { display:flex; flex-direction:column; gap:4px; color:#475569; font-size:11px; font-weight:600; }
+.stats-card select,.stats-card input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:9px; padding:8px; background:#f8fafc; color:#1e293b; font-size:13px; }
+.stats-dates:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.stats-status { margin-top:12px; }
+.stats-plot { display:flex; overflow-x:auto; gap:6px; align-items:end; min-height:160px; padding:12px 0 4px; }
+.stats-bar-item { flex:0 0 76px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:#475569; text-align:center; }
+.stats-bar-value { max-width:100%; overflow-wrap:anywhere; font-weight:600; }
+.stats-bar-track { height:100px; width:35px; display:flex; align-items:end; border-bottom:1px solid #cbd5e1; }
+.stats-bar-fill { display:block; width:100%; background:#2563eb; border-radius:5px 5px 0 0; }
+.stats-bar-label { white-space:nowrap; }
+html[data-theme="dark"] .stats-card { background:#1e293b; border-color:#475569; }
+html[data-theme="dark"] .stats-card h3,html[data-theme="dark"] .stats-filter-label,html[data-theme="dark"] .stats-dates label,html[data-theme="dark"] .stats-navigation,html[data-theme="dark"] .stats-bar-item { color:#e2e8f0; }
+html[data-theme="dark"] .stats-card select,html[data-theme="dark"] .stats-card input { background:#0f172a; color:#f1f5f9; border-color:#64748b; }
+html[data-theme="dark"] .stats-hint,html[data-theme="dark"] .stats-note,html[data-theme="dark"] .stats-status { color:#cbd5e1; }

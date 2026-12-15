@@ -580,9 +580,9 @@
       'Liste ilk 50 kaydı gösterir; alttaki "Daha fazla yükle" ile devamı gelir. Sayaçta kaç kaydın eşleştiği yazar.'
     ] },
     { h: 'İstatistikler ve grafikler', p: [
-      'İstatistikler ekranında tüketim eğrisi (tam depo aralıkları), yakıt fiyatı eğrisi ve son 12 ayın maliyet sütunları bulunur.',
-      'Grafikte bir noktaya dokununca değeri ve tarihi altta yazılır. Klavyeyle ok tuşları, Home ve End tuşları da noktalar arasında gezinir.',
-      'Tüketim, fiyat ve maliyet kartları seçtiğiniz birimlere göre hesaplanır.',
+      'Grafikler ekranında tüketim, aylık maliyet, yakıt fiyatı, dolum maliyeti, toplam mesafe, mesafe başına maliyet ve aylık mesafe sütunları bulunur.',
+      'Grafikler arasında yatay kaydırın veya ok düğmelerini kullanın. Her grafiğin dönem filtresi ayrıdır; özel tarih aralığı da seçilebilir.',
+      'Sütunların üzerinde tarih ve değerler yazılır. Grafikler seçilen araca ve birimlere göre hesaplanır; hesaplama kapsamı her kartın altında açıklanır.',
       'Rapor oluştur ekranından yazdırabilir/PDF alabilir ve istasyon fiyat karşılaştırmasını görebilirsiniz.'
     ] },
     { h: 'Yedekleme ve geri yükleme', p: [

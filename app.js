@@ -2381,37 +2381,6 @@
         a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast('Seçili dönem CSV raporu indirildi');
     }
-    function statsTabKeydown(event) {
-        const tabs = ['refuels', 'costs', 'distance'];
-        const current = tabs.indexOf(event.currentTarget.id.replace('stats-tab-', ''));
-        let next = current;
-        if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
-        else if (event.key === 'ArrowLeft') next = (current + tabs.length - 1) % tabs.length;
-        else if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = tabs.length - 1;
-        else return;
-        event.preventDefault();
-        switchStatsTab(tabs[next]);
-        document.getElementById('stats-tab-' + tabs[next]).focus();
-    }
-    function switchStatsTab(tabName) {
-        const panes = ['refuels', 'costs', 'distance'];
-        panes.forEach(pane => {
-            const el = document.getElementById('stats-pane-' + pane);
-            const btn = document.getElementById('stats-tab-' + pane);
-            if (el) el.classList.toggle('hidden', pane !== tabName);
-            if (btn) {
-                btn.setAttribute('aria-selected', String(pane === tabName));
-                btn.tabIndex = pane === tabName ? 0 : -1;
-                if (pane === tabName) {
-                    btn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-slate-800 shadow-sm transition';
-                } else {
-                    btn.className = 'py-2 rounded-xl text-xs font-semibold text-slate-600 transition';
-                }
-            }
-        });
-    }
-
     window.addEventListener('click', () => {
         if (openTimelineMenuId !== null) {
             openTimelineMenuId = null;
