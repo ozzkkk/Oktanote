@@ -80,27 +80,31 @@
     if(type==='cost-km'&&s&&s.displayToKm)return value*s.displayToKm(1);
     return value;
   }
-  function lineMarkup(points,type,style,zoom){
+  function lineMarkup(points,type,style,zoom,viewport){
     style=style||'points'; zoom=zoom||1;
     var vals=points.map(function(p){return displayValue(p.value,type);});
     var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),spread=max-min;
     var padValue=spread?spread*.15:Math.max(Math.abs(max)*.05,.1);
     var lower=Math.max(0,min-padValue),upper=max+padValue,span=upper-lower;
-    var step=92*zoom, left=Math.max(55,step/2+6), width=Math.max(280,left+Math.max(1,points.length-1)*step+step/2+6);
-    var coords=vals.map(function(v,i){return {x:left+i*step,y:16+(upper-v)/span*150};});
+    // Fit sparse datasets across the visible plot; zoom and larger datasets still scroll.
+    var left=55,right=46,visible=Number(viewport)>0?Number(viewport):280;
+    var baseWidth=Math.max(visible,left+right+Math.max(1,points.length-1)*92);
+    var width=Math.max(visible,Math.round(baseWidth*zoom));
+    var plotEnd=width-right,step=points.length>1?(plotEnd-left)/(points.length-1):0;
+    var coords=vals.map(function(v,i){return {x:points.length>1?left+i*step:(left+plotEnd)/2,y:16+(upper-v)/span*150};});
     var lines=coords.map(function(p){return p.x.toFixed(2)+','+p.y.toFixed(2);}).join(' ');
-    var yGrid='';for(var i=0;i<4;i++){var y=16+i*50, v=upper-span*i/3;var text=window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,2):v.toFixed(2);yGrid+='<line x1="'+left+'" y1="'+y+'" x2="'+(width-12)+'" y2="'+y+'" class="stats-grid"/><text x="'+(left-6)+'" y="'+(y+3)+'" text-anchor="end" class="stats-axis-label">'+esc(text)+'</text>';}
+    var yGrid='';for(var i=0;i<4;i++){var y=16+i*50, v=upper-span*i/3;var text=window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,2):v.toFixed(2);yGrid+='<line x1="'+left+'" y1="'+y+'" x2="'+plotEnd+'" y2="'+y+'" class="stats-grid"/><text x="'+(left-6)+'" y="'+(y+3)+'" text-anchor="end" class="stats-axis-label">'+esc(text)+'</text>';}
     var xGrid=coords.map(function(p){return '<line x1="'+p.x+'" y1="16" x2="'+p.x+'" y2="166" class="stats-grid"/>';}).join('');
     var mean=vals.reduce(function(a,b){return a+b;},0)/vals.length, meanY=16+(upper-mean)/span*150;
-    var avg=points.length>1?'<line x1="'+left+'" y1="'+meanY.toFixed(2)+'" x2="'+(width-12)+'" y2="'+meanY.toFixed(2)+'" class="stats-mean"><title>Ortalama: '+esc((window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(mean,2):mean.toFixed(2)))+'</title></line>':'';
+    var avg=points.length>1?'<line x1="'+left+'" y1="'+meanY.toFixed(2)+'" x2="'+plotEnd+'" y2="'+meanY.toFixed(2)+'" class="stats-mean"><title>Ortalama: '+esc((window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(mean,2):mean.toFixed(2)))+'</title></line>':'';
     var path='M '+coords[0].x+' '+coords[0].y.toFixed(2);
     for(var j=1;j<coords.length;j++){var p=coords[j-1],q=coords[j],mid=(p.x+q.x)/2;path+=' C '+mid.toFixed(2)+' '+p.y.toFixed(2)+' '+mid.toFixed(2)+' '+q.y.toFixed(2)+' '+q.x.toFixed(2)+' '+q.y.toFixed(2);}
     var area=style==='area'&&points.length>1?'<polygon class="stats-line-area" points="'+lines+' '+coords[coords.length-1].x+',166 '+coords[0].x+',166"/>':'';
     var stroke=points.length>1?(style==='smooth'?'<path class="stats-line-path" d="'+path+'"/>':'<polyline class="stats-line-path" points="'+lines+'"/>'):'';
     var dots=style==='points'||points.length===1?coords.map(function(p){return '<circle class="stats-line-dot" cx="'+p.x+'" cy="'+p.y.toFixed(2)+'" r="4"/>';}).join(''):'';
     var svg='<svg class="stats-line-svg" width="'+width+'" height="180" viewBox="0 0 '+width+' 180" aria-hidden="true">'+yGrid+xGrid+area+avg+stroke+dots+'</svg>';
-    var labels=points.map(function(p){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item" style="width:'+step+'px" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
-    return '<div class="stats-line-chart" style="width:'+width+'px">'+svg+'<div class="stats-line-labels" style="margin-left:'+(left-step/2)+'px">'+labels+'</div></div>';
+    var labels=points.map(function(p,i){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item" style="left:'+coords[i].x+'px" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
+    return '<div class="stats-line-chart" style="width:'+width+'px">'+svg+'<div class="stats-line-labels">'+labels+'</div></div>';
   }
   function draw(card){
     if(!data)return;
@@ -111,7 +115,7 @@
     if(!rg){graph.innerHTML='';status.textContent='Geçerli başlangıç ve bitiş tarihlerini seçin.';return;}
     var points=build(data,rg,type);status.textContent=points.length?points.length+' veri noktası':'Seçili dönemde grafik için yeterli veri yok.';
     if(!points.length){graph.innerHTML='';return;}
-    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom));return;}
+    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth);return;}
     graph.style.setProperty('--stats-zoom',card.dataset.zoom||'1');
     var max=Math.max.apply(null,points.map(function(p){return p.value;}))||1;
     graph.innerHTML=points.map(function(p){var label=p.date.length===7?p.date:(window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date);var value=format(p.value,type);return '<div class="stats-bar-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><span class="stats-bar-value">'+esc(value)+'</span><div class="stats-bar-track"><span class="stats-bar-fill" style="height:'+Math.max(2,p.value/max*100).toFixed(2)+'%"></span></div><span class="stats-bar-label">'+esc(label)+'</span></div>';}).join('');
@@ -129,7 +133,7 @@
   function mount(){
     var carousel=document.getElementById('stats-carousel'),tabs=document.getElementById('stats-tabs');if(!carousel||!tabs||mounted)return;
     tabs.innerHTML=definitions.map(function(d,i){return '<button type="button" id="stats-tab-'+d.id+'" role="tab" aria-controls="stats-panel-'+d.id+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" data-index="'+i+'">'+esc(d.title)+'</button>';}).join('');
-    carousel.innerHTML=definitions.map(function(d){return '<article id="stats-panel-'+d.id+'" role="tabpanel" aria-labelledby="stats-tab-'+d.id+'" class="stats-card" data-chart="'+d.id+'" data-style="points" data-zoom="1"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p>'+toolbar(d)+'<div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' grafiği"></div><p class="stats-note">'+esc(d.note)+'</p><p class="stats-note">'+(isBar(d.id)?'':'Noktalar kayıt sırasına göre eşit aralıklarla gösterilir. Kesik çizgi verilerin aritmetik ortalamasıdır.')+'</p></article>';}).join('');
+    carousel.innerHTML=definitions.map(function(d){return '<article id="stats-panel-'+d.id+'" role="tabpanel" aria-labelledby="stats-tab-'+d.id+'" class="stats-card" data-chart="'+d.id+'" data-style="points" data-zoom="1"><h3>'+esc(d.title)+'</h3><label class="stats-filter-label">Dönem <select aria-label="'+esc(d.title)+' dönemi">'+opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('')+'</select></label><div class="stats-dates" hidden><label>Başlangıç<input class="stats-start" type="date"></label><label>Bitiş<input class="stats-end" type="date"></label></div><p class="stats-status" aria-live="polite"></p><div class="stats-plot" tabindex="0" aria-label="'+esc(d.title)+' grafiği"></div><p class="stats-note">'+esc(d.note)+'</p><p class="stats-note">'+(isBar(d.id)?'':'Noktalar kayıt sırasına göre eşit aralıklarla gösterilir. Kesik çizgi verilerin aritmetik ortalamasıdır.')+'</p>'+toolbar(d)+'</article>';}).join('');
     tabs.addEventListener('click',function(e){var t=e.target.closest('[role="tab"]');if(t)goTo(Number(t.dataset.index));});
     tabs.addEventListener('keydown',function(e){if(!e.target.matches('[role="tab"]'))return;var n=Number(e.target.dataset.index);if(e.key==='ArrowRight')n=Math.min(n+1,definitions.length-1);else if(e.key==='ArrowLeft')n=Math.max(n-1,0);else if(e.key==='Home')n=0;else if(e.key==='End')n=definitions.length-1;else return;e.preventDefault();goTo(n);tabs.children[n].focus();});
     carousel.addEventListener('change',function(e){var card=e.target.closest('.stats-card');if(card)draw(card);});
@@ -138,6 +142,7 @@
       if(button.dataset.zoom){var z=Number(card.dataset.zoom)||1;z=button.dataset.zoom==='reset'?1:button.dataset.zoom==='in'?Math.min(2,z+.25):Math.max(.75,z-.25);card.dataset.zoom=String(z);draw(card);}
     });
     carousel.addEventListener('scroll',function(){var cards=Array.from(carousel.children),left=carousel.getBoundingClientRect().left;var best=0,dist=Infinity;cards.forEach(function(c,i){var n=Math.abs(c.getBoundingClientRect().left-left);if(n<dist){dist=n;best=i;}});if(index!==best){index=best;updatePosition();}},{passive:true});
+    window.addEventListener('resize',function(){if(data)Array.from(carousel.children).forEach(draw);});
     mounted=true;updatePosition();
   }
   function render(input){data=input;mount();var c=document.getElementById('stats-carousel');if(c)Array.from(c.children).forEach(draw);}
