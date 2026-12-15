@@ -1669,4 +1669,8 @@ for (const result of await runPhotoMigrationCommitChecks()) ok(result.name, resu
 const { runSyncMergeChecks } = await import('./sync-merge-runtime.mjs');
 for (const result of runSyncMergeChecks()) ok(result.name, result.passed);
 
+// Calculator defaults, missing history and per-vehicle isolation.
+const { runCalculatorChecks } = await import('./calculator-runtime.mjs');
+for (const result of runCalculatorChecks()) ok(result.name, result.passed);
+
 process.exit(fail ? 1 : 0);

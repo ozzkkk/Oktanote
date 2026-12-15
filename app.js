@@ -469,7 +469,7 @@
             writeDistInput('calc-distance', lastCalcCanonical.distance, 3);
             writePriceInput('calc-price', lastCalcCanonical.pricePerLiter);
             const ce = document.getElementById('calc-consumption');
-            if (ce) ce.value = +S.consumptionFromL100(lastCalcCanonical.consumptionL100).toFixed(4);
+            if (ce) ce.value = lastCalcCanonical.consumptionL100 == null ? '' : +S.consumptionFromL100(lastCalcCanonical.consumptionL100).toFixed(4);
         }
         lastCalcSig = sig;
     }
@@ -1427,27 +1427,54 @@
         }
     }
 
+    // Araca ait geçerli tam depo aralıklarının ortalaması ana sayfa/istatistik ile aynıdır.
+    // Manuel değişiklikler, araç veya ilgili dolum verileri değişene kadar korunur.
+    let tripCalcSourceKey = null;
+    function seedTripCalculator(vehicle) {
+        if (!vehicle) return;
+        const refuels = state.refuels.filter(r => r.vehicleId === vehicle.id);
+        const key = JSON.stringify([vehicle.id, refuels.map(r => [r.id, r.date, r.odometer, r.liters, r.totalCost, r.pricePerLiter, r.fullTank])]);
+        if (key === tripCalcSourceKey) return;
+        tripCalcSourceKey = key;
+        const intervals = analyzeConsumption(refuels).intervals.filter(iv => Number.isFinite(iv.l100) && iv.l100 > 0);
+        const average = intervals.length ? intervals.reduce((sum, iv) => sum + iv.l100, 0) / intervals.length : null;
+        const latest = [...refuels].sort(compareRefuelsDesc).find(r => Number.isFinite(Number(r.pricePerLiter)) && Number(r.pricePerLiter) > 0);
+        const priceEl = document.getElementById('calc-price');
+        const consEl = document.getElementById('calc-consumption');
+        if (priceEl) writePriceInput('calc-price', latest ? Number(latest.pricePerLiter) : null);
+        if (consEl) {
+            const S = window.YakitSettings;
+            consEl.value = average === null ? '' : +(S ? S.consumptionFromL100(average) : average).toFixed(4);
+        }
+        const hint = document.getElementById('calc-data-hint');
+        if (hint) {
+            if (average !== null && latest) hint.textContent = 'Seçili aracın ortalama tüketimi ve son kayıtlı yakıt fiyatı kullanıldı. Değerleri değiştirebilirsiniz.';
+            else if (average === null && !latest) hint.textContent = 'Ortalama tüketim ve yakıt fiyatı için yeterli kayıt yok. Değerleri elle girebilirsiniz.';
+            else if (average === null) hint.textContent = 'Ortalama tüketim için en az iki geçerli tam depo dolumu gerekir. Tüketimi elle girebilirsiniz.';
+            else hint.textContent = 'Kayıtlı yakıt fiyatı yok. Fiyatı elle girebilirsiniz.';
+        }
+    }
     function calculateTrip() {
         const distEl = document.getElementById('calc-distance');
         const priceEl = document.getElementById('calc-price');
         const consEl = document.getElementById('calc-consumption');
         const costEl = document.getElementById('calc-result-cost');
         const litersEl = document.getElementById('calc-result-liters');
-
         if (!distEl || !priceEl || !consEl) return;
-
+        function inputNumber(el, allowZero) {
+            if (el.value === '') return null;
+            const value = Number(el.value);
+            return Number.isFinite(value) && (allowZero ? value >= 0 : value > 0) ? value : null;
+        }
         const S = window.YakitSettings;
-        const distance = S ? S.displayToKm(parseFloat(distEl.value) || 0) : (parseFloat(distEl.value) || 0);
-        const price = S ? priceLiterFromDisplay(parseFloat(priceEl.value) || 0) : (parseFloat(priceEl.value) || 0);
-        const consVal = parseFloat(consEl.value) || 0;
-        const consumption = S ? S.consumptionToL100(consVal) : consVal;
+        const distVal = inputNumber(distEl, true), priceVal = inputNumber(priceEl, false), consVal = inputNumber(consEl, false);
+        const distance = distVal === null ? null : (S ? S.displayToKm(distVal) : distVal);
+        const price = priceVal === null ? null : (S ? priceLiterFromDisplay(priceVal) : priceVal);
+        const consumption = consVal === null ? null : (S ? S.consumptionToL100(consVal) : consVal);
         lastCalcCanonical = { distance: distance, pricePerLiter: price, consumptionL100: consumption };
-
-        const neededLiters = (distance * consumption) / 100;
-        const totalCost = neededLiters * price;
-
-        if (costEl) costEl.textContent = formatCurrency(totalCost);
-        if (litersEl) litersEl.textContent = fmtVolume(neededLiters, 2);
+        const neededLiters = distance !== null && consumption !== null && Number.isFinite(consumption) && consumption > 0 ? (distance * consumption) / 100 : null;
+        if (costEl) costEl.textContent = neededLiters !== null && price !== null ? formatCurrency(neededLiters * price) : '—';
+        if (litersEl) litersEl.textContent = neededLiters !== null ? fmtVolume(neededLiters, 2) : '—';
     }
 
     // ============================================================
