@@ -80,29 +80,36 @@
     if(type==='cost-km'&&s&&s.displayToKm)return value*s.displayToKm(1);
     return value;
   }
-  function lineMarkup(points,type,style,zoom,viewport){
+  function lineMarkup(points,type,style,zoom,viewport,screenHeight){
     style=style||'points'; zoom=zoom||1;
     var vals=points.map(function(p){return displayValue(p.value,type);});
     var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),spread=max-min;
     var padValue=spread?spread*.15:Math.max(Math.abs(max)*.05,.1);
     var lower=Math.max(0,min-padValue),upper=max+padValue,span=upper-lower;
-    // Fit sparse datasets across the visible plot; zoom and larger datasets still scroll.
-    var left=55,right=46,visible=Number(viewport)>0?Number(viewport):280;
-    var baseWidth=Math.max(visible,left+right+Math.max(1,points.length-1)*92);
+    // Use the available screen height while retaining scrolling on small displays.
+    var plotHeight=Math.max(220,Math.min(340,Math.round((Number(screenHeight)||735)*0.34)));
+    var top=16,bottom=top+plotHeight,svgHeight=bottom+14;
+    function numericLabel(v,digits){return window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,digits):v.toFixed(digits);}
+    var ticks=[upper,upper-span/3,upper-span*2/3,lower],digits=2,labels;
+    do {labels=ticks.map(function(v){return numericLabel(v,digits);});digits++;} while(new Set(labels).size<labels.length && digits<=7);
+    // Leave room for readable axis labels and endpoint dates, then fill the remaining width.
+    var left=Math.max(44,Math.max.apply(null,labels.map(function(v){return v.length;}))*5.5+9),right=42;
+    var visible=Number(viewport)>0?Number(viewport):280;
+    var baseWidth=Math.max(visible,left+right+Math.max(1,points.length-1)*84);
     var width=Math.max(visible,Math.round(baseWidth*zoom));
     var plotEnd=width-right,step=points.length>1?(plotEnd-left)/(points.length-1):0;
-    var coords=vals.map(function(v,i){return {x:points.length>1?left+i*step:(left+plotEnd)/2,y:16+(upper-v)/span*150};});
+    var coords=vals.map(function(v,i){return {x:points.length>1?left+i*step:(left+plotEnd)/2,y:top+(upper-v)/span*plotHeight};});
     var lines=coords.map(function(p){return p.x.toFixed(2)+','+p.y.toFixed(2);}).join(' ');
-    var yGrid='';for(var i=0;i<4;i++){var y=16+i*50, v=upper-span*i/3;var text=window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(v,2):v.toFixed(2);yGrid+='<line x1="'+left+'" y1="'+y+'" x2="'+plotEnd+'" y2="'+y+'" class="stats-grid"/><text x="'+(left-6)+'" y="'+(y+3)+'" text-anchor="end" class="stats-axis-label">'+esc(text)+'</text>';}
-    var xGrid=coords.map(function(p){return '<line x1="'+p.x+'" y1="16" x2="'+p.x+'" y2="166" class="stats-grid"/>';}).join('');
-    var mean=vals.reduce(function(a,b){return a+b;},0)/vals.length, meanY=16+(upper-mean)/span*150;
-    var avg=points.length>1?'<line x1="'+left+'" y1="'+meanY.toFixed(2)+'" x2="'+plotEnd+'" y2="'+meanY.toFixed(2)+'" class="stats-mean"><title>Ortalama: '+esc((window.YakitSettings&&window.YakitSettings.num?window.YakitSettings.num(mean,2):mean.toFixed(2)))+'</title></line>':'';
+    var yGrid='';for(var i=0;i<4;i++){var y=top+i*plotHeight/3;yGrid+='<line x1="'+left+'" y1="'+y.toFixed(2)+'" x2="'+plotEnd+'" y2="'+y.toFixed(2)+'" class="stats-grid"/><text x="'+(left-6)+'" y="'+(y+3).toFixed(2)+'" text-anchor="end" class="stats-axis-label">'+esc(labels[i])+'</text>';}
+    var xGrid=coords.map(function(p){return '<line x1="'+p.x+'" y1="'+top+'" x2="'+p.x+'" y2="'+bottom+'" class="stats-grid"/>';}).join('');
+    var mean=vals.reduce(function(a,b){return a+b;},0)/vals.length, meanY=top+(upper-mean)/span*plotHeight;
+    var avg=points.length>1?'<line x1="'+left+'" y1="'+meanY.toFixed(2)+'" x2="'+plotEnd+'" y2="'+meanY.toFixed(2)+'" class="stats-mean"><title>Ortalama: '+esc(numericLabel(mean,2))+'</title></line>':'';
     var path='M '+coords[0].x+' '+coords[0].y.toFixed(2);
     for(var j=1;j<coords.length;j++){var p=coords[j-1],q=coords[j],mid=(p.x+q.x)/2;path+=' C '+mid.toFixed(2)+' '+p.y.toFixed(2)+' '+mid.toFixed(2)+' '+q.y.toFixed(2)+' '+q.x.toFixed(2)+' '+q.y.toFixed(2);}
-    var area=style==='area'&&points.length>1?'<polygon class="stats-line-area" points="'+lines+' '+coords[coords.length-1].x+',166 '+coords[0].x+',166"/>':'';
+    var area=style==='area'&&points.length>1?'<polygon class="stats-line-area" points="'+lines+' '+coords[coords.length-1].x+','+bottom+' '+coords[0].x+','+bottom+'"/>':'';
     var stroke=points.length>1?(style==='smooth'?'<path class="stats-line-path" d="'+path+'"/>':'<polyline class="stats-line-path" points="'+lines+'"/>'):'';
     var dots=style==='points'||points.length===1?coords.map(function(p){return '<circle class="stats-line-dot" cx="'+p.x+'" cy="'+p.y.toFixed(2)+'" r="4"/>';}).join(''):'';
-    var svg='<svg class="stats-line-svg" width="'+width+'" height="180" viewBox="0 0 '+width+' 180" aria-hidden="true">'+yGrid+xGrid+area+avg+stroke+dots+'</svg>';
+    var svg='<svg class="stats-line-svg" width="'+width+'" height="'+svgHeight+'" viewBox="0 0 '+width+' '+svgHeight+'" aria-hidden="true">'+yGrid+xGrid+area+avg+stroke+dots+'</svg>';
     var labels=points.map(function(p,i){var label=window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date;var value=format(p.value,type);return '<div class="stats-line-item" style="left:'+coords[i].x+'px" tabindex="0" aria-label="'+esc(label+': '+value)+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}).join('');
     return '<div class="stats-line-chart" style="width:'+width+'px">'+svg+'<div class="stats-line-labels">'+labels+'</div></div>';
   }
@@ -115,7 +122,7 @@
     if(!rg){graph.innerHTML='';status.textContent='Geçerli başlangıç ve bitiş tarihlerini seçin.';return;}
     var points=build(data,rg,type);status.textContent=points.length?points.length+' veri noktası':'Seçili dönemde grafik için yeterli veri yok.';
     if(!points.length){graph.innerHTML='';return;}
-    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth);return;}
+    if(!isBar(type)){graph.innerHTML=lineMarkup(points,type,card.dataset.style,Number(card.dataset.zoom),graph.clientWidth,window.innerHeight);return;}
     graph.style.setProperty('--stats-zoom',card.dataset.zoom||'1');
     var max=Math.max.apply(null,points.map(function(p){return p.value;}))||1;
     graph.innerHTML=points.map(function(p){var label=p.date.length===7?p.date:(window.YakitSettings?window.YakitSettings.formatDate(p.date):p.date);var value=format(p.value,type);return '<div class="stats-bar-item" tabindex="0" aria-label="'+esc(label+': '+value)+'"><span class="stats-bar-value">'+esc(value)+'</span><div class="stats-bar-track"><span class="stats-bar-fill" style="height:'+Math.max(2,p.value/max*100).toFixed(2)+'%"></span></div><span class="stats-bar-label">'+esc(label)+'</span></div>';}).join('');

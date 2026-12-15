@@ -191,3 +191,8 @@ html[data-theme="dark"] .stats-line-area { fill:#93c5fd; }
 .stats-plot { justify-content:space-around; }
 .stats-line-labels { display:block; position:relative; height:48px; }
 .stats-line-item { position:absolute; width:92px; transform:translateX(-50%); }
+
+/* Grafikler kartın iç kenarlarına yaklaşır; aylık sütunlar ekran boyuna uyum sağlar. */
+.stats-plot { width:calc(100% + 24px); margin-left:-12px; }
+.stats-line-item { width:84px; }
+.stats-bar-track { height:clamp(220px, 34dvh, 340px); }
