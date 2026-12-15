@@ -10,7 +10,7 @@ KULLANIM
 - Hesap açılması zorunlu değildir. Bulut senkronizasyonu varsayılan olarak kapalıdır; etkinleştirilirse yerel kayıtlar hesabınızla eşitlenebilir.
 
 YEDEK VE VERİ
-- Güncelleme öncesinde Ayarlar > Yedekler üzerinden yedek alın ve güvenli yerde saklayın. Dışa aktarılan yedekler şifreli değildir.
+- Güncelleme öncesinde Ana menü > Yedekleme üzerinden yedek alın ve güvenli yerde saklayın. Dışa aktarılan yedekler şifreli değildir.
 - Sıfırlama, yerel kayıtları, fotoğrafları, tercihleri ve uygulama içi yedekleri siler; boş bir başlangıç aracı bırakır. Dışarı kaydedilmiş dosyalar silinmez.
 - Cihazın tarayıcı verileri temizlenirse yalnızca o cihazdaki veriler kaybolabilir. Tarayıcı izinleri uygulama sıfırlanarak geri alınmaz.
 

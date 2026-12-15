@@ -26,7 +26,7 @@
     'opendrawersubmenu-1': function (event) { openDrawerSubmenu('settings'); },
     'switchview-8': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Genel tercihler'); toggleDrawer(false); },
     'switchview-9': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Hava durumu'); toggleDrawer(false); },
-    'switchview-10': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Yedekler'); toggleDrawer(false); },
+    'switchview-10': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Yedekler', 'drawer'); toggleDrawer(false); },
     'switchview-11': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Fiş okuma (OCR)'); toggleDrawer(false); },
     'opendrawersubmenu-2': function (event) { openDrawerSubmenu('records'); },
     'openrefuelmodal-1': function (event) { openRefuelModal(); toggleDrawer(false); },
