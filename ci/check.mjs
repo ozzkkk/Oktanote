@@ -1081,6 +1081,7 @@ ok('gps trip dates use the local calendar, not UTC', !/toISOString\(\)\.slice/.t
   ok('CSP is applied before application scripts on GitHub Pages', html.indexOf('http-equiv="Content-Security-Policy"') > 0 && html.indexOf('http-equiv="Content-Security-Policy"') < html.indexOf('<script'));
   ok('CSP blocks foreign scripts and objects while supporting OCR workers', html.includes("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'") && html.includes("object-src 'none'") && html.includes("worker-src 'self' blob:"));
   ok('Netlify supplies frame-ancestors and security headers', headers.includes("frame-ancestors 'none'") && headers.includes('X-Frame-Options = "DENY"') && headers.includes('Strict-Transport-Security') && headers.includes('Permissions-Policy'));
+  ok('CSP restricts script elements independently of legacy inline event handlers on both hosts', [html, headers].every(policy => policy.includes("script-src-elem 'self'; script-src-attr 'unsafe-inline'")));
 }
 
 // Service worker installs safely with optional failures, and expires stale shares.

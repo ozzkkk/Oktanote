@@ -8,7 +8,7 @@ Oktanote, tablet ve masaüstünde de ortalanmış, en fazla 480 piksel genişli�
 
 ## Güvenlik politikası ve barındırma
 
-GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek olarak HTTP başlığı ve frame-ancestors, HSTS, Permissions-Policy ve X-Frame-Options başlıkları tanımlıdır. GitHub Pages bu HTTP başlıklarını yapılandırmaya izin vermez; meta CSP, frame-ancestors veya HSTS yerine geçmez. Uygulamadaki mevcut satır içi kod için CSP `unsafe-inline` kullanır ve kullanıcı tanımlı Photon sunucusu için HTTPS bağlantılarına izin verir; bu nedenle tam bir XSS veya veri sızdırma engeli değildir.
+GitHub Pages'te CSP, HTML içindeki meta etiketiyle uygulanır; Netlify'da ek olarak HTTP başlığı ve frame-ancestors, HSTS, Permissions-Policy ve X-Frame-Options başlıkları tanımlıdır. GitHub Pages bu HTTP başlıklarını yapılandırmaya izin vermez; meta CSP, frame-ancestors veya HSTS yerine geçmez. CSP, `script-src-elem 'self'` ile destekleyen tarayıcılarda satır içi script öğelerini engeller; mevcut olay işleyicileri için `script-src-attr 'unsafe-inline'` ve eski tarayıcı uyumluluğu için `script-src 'unsafe-inline'` korunur. Satır içi stillere ve kullanıcı tanımlı Photon sunucusu için HTTPS bağlantılarına da izin verilir. Bu nedenle tam bir XSS veya veri sızdırma engeli değildir; eski tarayıcılarda script öğesi kısıtlaması da uygulanmayabilir.
 
 ## Uygulama güncellemeleri
 
@@ -36,7 +36,7 @@ Değerlendirmede izlenen dosyaların toplamı yaklaşık 8,34 MB (Git geçmişi 
 
 ## Sürüm yönetimi
 
-Ana uygulama kodu `app.js` (durum ve başlatma), `app-refuel.js`, `app-vehicles.js` ve `app-render.js` dosyalarına ayrılmıştır. Bunlar `index.html` sonunda belirtilen sırayla yüklenen klasik scriptlerdir ve mevcut ortak uygulama kapsamını paylaşır. Ana sayfanın tıklama eylemleri `app-actions.js` içindeki açık eylem listesine ve `data-app-action` niteliklerine bağlıdır; değişiklik yaparken yeni eylemi listeye ve çevrimdışı kabuğa dahil edilen ilgili dosyaya ekleyin. Diğer modüllerde ve tıklama dışı olaylarda satır içi işlemler bulunabileceğinden bu değişiklik tek başına CSP'yi sıkılaştırmaz.
+Ana uygulama kodu `app.js` (durum ve başlatma), `app-refuel.js`, `app-vehicles.js` ve `app-render.js` dosyalarına ayrılmıştır. Bunlar `index.html` sonunda belirtilen sırayla yüklenen klasik scriptlerdir ve mevcut ortak uygulama kapsamını paylaşır. Ana sayfanın tıklama eylemleri `app-actions.js` içindeki açık eylem listesine ve `data-app-action` niteliklerine bağlıdır; değişiklik yaparken yeni eylemi listeye ve çevrimdışı kabuğa dahil edilen ilgili dosyaya ekleyin. Diğer modüllerde ve tıklama dışı olaylarda satır içi işlemler bulunduğundan bunlar kaldırılana kadar CSP olay işleyicilerine izin vermeye devam eder.
 
 Ekran çiziminde `renderAll()` eski çağrılarla uyumlu bir köprüdür: ortak üst bilgi ve birim etiketlerini, ardından yalnızca görünür ana ekran bölümünü yeniler. `renderSection(name)` gizli bölümleri çizmez; ekran açıldığında güncel verilerden oluşturulur. Yazdırma öncesi, görünür olmasa bile rapor özel olarak güncellenir. Liste filtreleri yalnız ilgili görünümü yeniler.
 
