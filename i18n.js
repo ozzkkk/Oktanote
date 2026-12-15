@@ -82,6 +82,10 @@
     'Aktif araç seç': 'Select active vehicle',
     'Ana sayfada ana sayfa düğmesi ve en fazla 4 seçili kısayol gösterilir. Diğer ekranlardan ana sayfaya yan menüden geçilir.': 'The home button and up to four shortcuts appear on the home screen. Use the side menu to return home from other screens.',
     'En fazla 4 alt menü kısayolu seçin': 'Choose up to four navigation shortcuts',
+    'Dolumlarınız': 'Your fill-ups', 'Dolum kartları; kaydırın veya ok tuşlarını kullanın': 'Fill-up cards; swipe or use arrow keys',
+    'Seçili araç için dolum kaydı yok.': 'There are no fill-ups for the selected vehicle.', 'Ziyaret sayısı bilinmiyor': 'Visit count unknown',
+    'Konum kaydedilmemiş; haritada gösterilemiyor.': 'No location was saved; it cannot be shown on the map.', 'İstasyon adı yok': 'Station name unavailable',
+    'Harita ve gizlilik bilgisi': 'Map and privacy information',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',

@@ -1698,4 +1698,6 @@ const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
 for (const result of runReportWidgetChecks()) ok(result.name, result.passed);
 const { runStatsChartsChecks } = await import('./stats-charts-runtime.mjs');
 for (const result of runStatsChartsChecks()) ok(result.name, result.passed);
+const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
+for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
 process.exit(fail ? 1 : 0);

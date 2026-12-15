@@ -46,6 +46,7 @@
     <script src="./a11y.js" defer></script>
     <script src="./browse.js" defer></script>
     <script src="./charts.js" defer></script>
+    <script src="./map-refuels.js" defer></script>
     <script src="./stats-charts.js" defer></script>
     <script src="./advanced-reports.js" defer></script>
     <script src="./oktanote-ui.js" defer></script>
@@ -698,7 +699,7 @@
             <button type="button" data-app-action="closestationpicker-1" aria-label="Kapat" class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700">
                 <i class="fa-solid fa-xmark"></i>
             </button>
-            <span class="font-bold text-slate-800 text-sm">İstasyon / Konum Seç</span>
+            <span id="station-modal-title" class="font-bold text-slate-800 text-sm">İstasyon / Konum Seç</span>
             <div class="w-9"></div>
         </div>
         <div class="p-3 bg-white border-b border-slate-100 flex gap-2 shrink-0">
@@ -706,6 +707,7 @@
             <button type="button" id="tab-station-map" data-app-action="switchstationtab-2" class="flex-1 py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200">Harita</button>
         </div>
 
+        <details id="station-compact-credits" class="hidden station-compact-credits"><summary>Harita ve gizlilik bilgisi</summary><p>Harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap katkıda bulunanlar</a>. Arama: <a href="https://photon.komoot.io" target="_blank" rel="noopener noreferrer">Photon</a> / Komoot (ODbL). Harita karoları görüntülenen alanı harita sunucusuna iletir. Konum veya alan araması yalnızca isteğinizle Photon’a gönderilir; arama yaptığınızda arama metni gönderilir.</p></details>
         <div id="station-address-pane" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
             <div class="flex gap-2">
                 <input type="text" id="station-search-input" aria-label="İstasyon, adres veya semt ara" placeholder="İstasyon, adres veya semt ara..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium focus:outline-none focus:border-slate-800">
@@ -749,9 +751,14 @@
                 </div>
             </div>
             <div id="station-map-list" class="max-h-36 overflow-y-auto space-y-2 shrink-0"></div>
+            <div id="map-refuel-section" class="hidden shrink-0">
+                <div class="map-refuel-top"><span>Dolumlarınız</span><span id="map-refuel-count" aria-live="polite"></span></div>
+                <p id="map-refuel-empty" class="map-refuel-empty" hidden></p>
+                <div id="map-refuel-carousel" class="map-refuel-carousel" tabindex="0" aria-label="Dolum kartları; kaydırın veya ok tuşlarını kullanın"></div>
+            </div>
         </div>
 
-        <div class="px-4 py-2 bg-white border-t border-slate-100 text-[9px] leading-relaxed text-slate-400 shrink-0">
+        <div id="station-map-attribution" class="px-4 py-2 bg-white border-t border-slate-100 text-[9px] leading-relaxed text-slate-400 shrink-0">
             Harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline">© OpenStreetMap katkıda bulunanlar</a> · Arama/istasyon: <a href="https://photon.komoot.io" target="_blank" rel="noopener noreferrer" class="underline">Photon</a> / <a href="https://www.komoot.com" target="_blank" rel="noopener noreferrer" class="underline">Komoot</a> (ODbL).
             Konumunuz yalnızca “Konumum” veya “Bu alanda ara” dediğinizde istasyon bulmak için Photon'a gönderilir. Adres araması arama sorgusunu gönderir.
         </div>

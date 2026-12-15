@@ -243,3 +243,32 @@ html[data-theme="dark"] .stats-details { color:#cbd5e1; }
 /* Ekle menüsü yalnızca ana sayfada; son tarih etiketi taşmadan sağ kenara yaslanır. */
 #app[data-compact-view="true"] #global-add-button { display:none !important; }
 .stats-line-item-end { transform:translateX(-100%); align-items:flex-end; text-align:right; }
+
+/* Harita menüsündeki yatay dolum kartları; istasyon seçicisi aynı kalır. */
+#station-modal[data-browse-only="true"] #station-map-list,
+#station-modal[data-browse-only="true"] #station-map-attribution { display:none !important; }
+#station-modal[data-browse-only="true"] #station-compact-credits { display:block; }
+#station-modal[data-browse-only="true"] #station-point-bar { display:none !important; }
+.map-refuel-top { display:flex; justify-content:space-between; color:#475569; font-size:11px; font-weight:700; padding:0 3px 4px; }
+.map-refuel-empty { padding:10px; color:#64748b; font-size:11px; }
+.map-refuel-carousel { display:flex; overflow-x:auto; gap:10px; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:thin; padding-bottom:4px; }
+.map-refuel-card { flex:0 0 100%; min-width:0; scroll-snap-align:start; border:1px solid #dbe4f3; border-radius:16px; padding:12px; color:#1e3154; background:#edf2ff; }
+.map-refuel-head { display:flex; align-items:center; gap:9px; padding-bottom:8px; border-bottom:1px solid #d7e0f1; }
+.map-refuel-icon { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; background:#fff; color:#1e3154; }
+.map-refuel-date { display:flex; flex:1; min-width:0; flex-direction:column; font-size:11px; color:#596b87; }
+.map-refuel-date strong,.map-refuel-cost strong { color:#152b50; font-size:14px; }
+.map-refuel-cost { display:flex; flex-direction:column; align-items:end; flex:none; font-size:12px; }
+.map-refuel-body { display:grid; gap:5px; padding-top:8px; font-size:11px; color:#526681; }
+.map-refuel-body > div { display:flex; align-items:start; gap:8px; min-width:0; }
+.map-refuel-body i { width:13px; flex:none; color:#39547e; text-align:center; margin-top:2px; }
+.map-refuel-body span { min-width:0; overflow-wrap:anywhere; }
+.map-refuel-missing { color:#9a3412; font-size:10px; }
+.station-compact-credits { color:#64748b; font-size:10px; }
+.station-compact-credits summary { cursor:pointer; }
+.station-compact-credits a { text-decoration:underline; }
+html[data-theme="dark"] .map-refuel-card { background:#1e293b; border-color:#475569; color:#e2e8f0; }
+html[data-theme="dark"] .map-refuel-date,html[data-theme="dark"] .map-refuel-body,html[data-theme="dark"] .map-refuel-top,html[data-theme="dark"] .map-refuel-empty,html[data-theme="dark"] .station-compact-credits { color:#cbd5e1; }
+html[data-theme="dark"] .map-refuel-date strong,html[data-theme="dark"] .map-refuel-cost strong { color:#f1f5f9; }
+html[data-theme="dark"] .map-refuel-missing { color:#fdba74; }
+/* Kısa ekranlarda harita ve uzun notlar dikey kaydırılarak erişilebilir kalır. */
+#station-modal[data-browse-only="true"] #station-map-pane { overflow-y:auto; }
