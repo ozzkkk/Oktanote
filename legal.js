@@ -581,7 +581,7 @@
     ] },
     { h: 'İstatistikler ve grafikler', p: [
       'Grafikler ekranında tüketim, yakıt fiyatı, dolum maliyeti, toplam mesafe ve mesafe başına maliyet çizgileri; aylık maliyet ve aylık mesafe sütunları bulunur.',
-      'Grafikler arasında yatay kaydırın veya ok düğmelerini kullanın. Her grafiğin dönem filtresi ayrıdır; özel tarih aralığı da seçilebilir.',
+      'Grafikler arasında yatay kaydırın veya üstteki grafik adına dokunun. Her grafiğin dönem filtresi ayrıdır; özel tarih aralığı da seçilebilir. Çizgi görünümü ve yakınlaştırma grafik araçlarından seçilir.',
       'Nokta ve sütunlarda tarih ve değerler yazılır. Grafikler seçilen araca ve birimlere göre hesaplanır; hesaplama kapsamı her kartın altında açıklanır.',
       'Rapor oluştur ekranından yazdırabilir/PDF alabilir ve istasyon fiyat karşılaştırmasını görebilirsiniz.'
     ] },
