@@ -1681,6 +1681,17 @@ settingsApi.set('dateFormat', 'YYYY-MM-DD');
 ok('display date uses day/month/year even for legacy preferences', settingsApi.get().dateFormat === 'DD/MM/YYYY' && settingsApi.formatDate('2026-12-05') === '05/12/2026');
 ok('trip dates and report date ranges use the common formatter', appSource.includes("fmtDate(t.startDate || t.date || '')") && readFileSync(join(root, 'advanced-reports.js'), 'utf8').includes('displayDate(r.start)'));
 ok('refuel cards expose details and safe asynchronous thumbnails', appSource.includes('data-app-action=\"refuel-details\"') && appSource.includes('loadRefuelImages(timelineListEl)') && appSource.includes('!img.isConnected'));
+// Compact secondary screens retain accessible long content and remove the refuel counter.
+{
+  const css = readFileSync(join(root, 'pwa.css'), 'utf8');
+  const context = { window: { OktanoteEscape: value => String(value) } };
+  runInNewContext(readFileSync(join(root, 'browse.js'), 'utf8'), context);
+  const browse = context.window.YakitBrowse;
+  const result = { hasMore: true, filtered: 55, shown: 50, total: 55 };
+  ok('all secondary views reduce top spacing without disabling scrolling', css.includes('main > section:not(.hidden) { margin-top:0; padding-top:0; }') && !css.includes('main > section:not(.hidden) { overflow:hidden'));
+  ok('refuel view removes the badge and count summary while preserving pagination', !indexMarkup.includes('id="timeline-count"') && !browse.barHtml('timeline', [], []).includes('browse-summary-timeline') && browse.moreHtml('timeline', result).includes('Daha fazla yükle') && !browse.moreHtml('timeline', result).includes('5 kayıt'));
+  ok('trip filtering summary and pagination count remain available', browse.barHtml('trips', [], []).includes('browse-summary-trips') && browse.moreHtml('trips', result).includes('5 kayıt kaldı'));
+}
 // Report cards use explicit categories, complete intervals, and selected periods.
 const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
 for (const result of runReportWidgetChecks()) ok(result.name, result.passed);

@@ -119,7 +119,6 @@
     }
     function renderTimelineSection(vRefuels, consumptionAnalysis) {
         const consByEndId = new Map(consumptionAnalysis.intervals.map(iv => [iv.endId, iv]));
-        const timelineCountEl = document.getElementById('timeline-count');
         const timelineListEl = document.getElementById('timeline-list');
         // v11.1: arama / filtre / sıralama / sayfalama
         const sortedAllTimeline = [...vRefuels].sort(compareRefuelsDesc);
@@ -127,7 +126,6 @@
         const tlBrowse = window.YakitBrowse
             ? window.YakitBrowse.applyRefuels(sortedAllTimeline)
             : { items: sortedAllTimeline, shown: sortedAllTimeline.length, filtered: sortedAllTimeline.length, total: sortedAllTimeline.length, hasMore: false, active: false };
-        if (timelineCountEl) timelineCountEl.textContent = tlBrowse.active ? `${tlBrowse.filtered} / ${vRefuels.length} kayıt` : `${vRefuels.length} kayıt`;
         if (window.YakitBrowse) {
             const fuels = [...new Set(vRefuels.map(r => r.fuelType).filter(Boolean))].sort();
             window.YakitBrowse.render('timeline', tlBrowse, fuels, []);

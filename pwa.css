@@ -210,13 +210,11 @@ html[data-theme="dark"] .stats-line-area { fill:#93c5fd; }
 #app[data-compact-view="true"] #view-calculator > h2,
 #app[data-compact-view="true"] #view-reports > h2,
 #app[data-compact-view="true"] #view-vehicles > h2,
-#app[data-compact-view="true"] #view-timeline > div:first-child > h2,
 #app[data-compact-view="true"] #view-trips > div:first-child,
 #app[data-compact-view="true"] #view-maintenance > div:first-child,
 #app[data-compact-view="true"] #view-settings > div:first-child,
 #app[data-compact-view="true"] #view-expenses > div:first-child h2,
 #app[data-compact-view="true"] #drawer-submenu-title { display:none; }
-#app[data-compact-view="true"] #view-timeline > div:first-child { justify-content:flex-end; }
 html[data-theme="dark"] #app[data-compact-view="true"] .compact-view-title { color:#f1f5f9; }
 
 /* Grafik menüsünde kullanılabilir alanı büyüt; dar ekranlarda dikey kaydırmayı azalt. */
@@ -242,3 +240,8 @@ html[data-theme="dark"] .stats-details { color:#cbd5e1; }
   #app[data-current-view="stats"] #app-header { padding-right:58px; }
   #app[data-current-view="stats"] #global-add-button { top:calc(max(0.75rem, env(safe-area-inset-top)) + 2px); right:16px; bottom:auto; width:36px; height:36px; border-radius:11px; }
 }
+
+/* Tüm alt ekranlarda başlık ile içerik arasındaki boşluk aynı ve dar olsun. */
+#app[data-compact-view="true"] main > section:not(.hidden) { margin-top:0; padding-top:0; }
+#app[data-compact-view="true"] :is(#timeline-browse, #view-calculator > div, #view-trips > .trip-create-actions, #view-reports > h2 + div, #vehicles-list, #maintenance-body, #settings-body, #drawer-submenu-body) { margin-top:0; }
+#app[data-compact-view="true"]:not([data-current-view="stats"]) > main { padding-bottom:72px; }
