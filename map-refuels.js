@@ -33,18 +33,60 @@
       '<div class="map-refuel-head"><span class="map-refuel-icon" aria-hidden="true"><i class="fa-solid fa-gas-pump"></i></span><div class="map-refuel-date"><strong>'+esc(fmtDate||'—')+'</strong><span>'+esc(visits)+'</span></div><div class="map-refuel-cost"><strong>'+esc(distance)+'</strong><span>'+esc(cost)+'</span></div></div>'+
       '<div class="map-refuel-body"><div><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>'+esc(station)+(address?' · '+esc(address):'')+'</span></div><div><i class="fa-solid fa-droplet" aria-hidden="true"></i><span>'+esc(volume)+' → '+esc(price)+(r.fuelType?' ('+esc(r.fuelType)+')':'')+'</span></div><div><i class="fa-solid fa-calendar" aria-hidden="true"></i><span>'+esc(r.note||'—')+'</span></div>'+position+'</div></article>';
   }
+  // İki aşamalı uçuş yakın istasyonlarda bile uzaklaşma ve yeniden yakınlaşmayı görünür kılar.
+  function createNavigator(map){
+    var nextLeg=null, targetZoom=null;
+    function cancel(){
+      if(nextLeg){map.off('moveend',nextLeg);nextLeg=null;}
+      map.stop();
+    }
+    function go(position,initial){
+      var previousTarget=targetZoom, zoom=Math.max(13,previousTarget===null?map.getZoom():previousTarget);
+      cancel();
+      if(!position){targetZoom=null;return;}
+      var destination=window.L.latLng(position.lat,position.lon);
+      var reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(initial || reduced || map.distance(map.getCenter(),destination)<2){
+        targetZoom=null;map.setView(destination,zoom,{animate:false});return;
+      }
+      targetZoom=zoom;
+      var start=map.project(map.getCenter(),0), end=map.project(destination,0);
+      var world=map.getPixelWorldBounds(0), width=world && world.getSize().x;
+      if(width && Math.abs(end.x-start.x)>width/2)end.x+=end.x>start.x?-width:width;
+      var middle=map.unproject(start.add(end).divideBy(2),0);
+      var bounds=window.L.latLngBounds(map.getCenter(),destination);
+      var fit=map.getBoundsZoom(bounds.pad(0.25));
+      var cruise=Math.max(map.getMinZoom(),Math.min(zoom-2,Number.isFinite(fit)?fit:zoom-2));
+      nextLeg=function(){
+        nextLeg=null;
+        nextLeg=function(){nextLeg=null;targetZoom=null;};
+        map.once('moveend',nextLeg);
+        map.flyTo(destination,zoom,{duration:0.9});
+      };
+      map.once('moveend',nextLeg);
+      map.flyTo(middle,cruise,{duration:0.9});
+    }
+    function interrupt(){if(nextLeg){cancel();targetZoom=null;}}
+    map.on('dragstart',interrupt);
+    return {go:go,dispose:function(){cancel();targetZoom=null;map.off('dragstart',interrupt);}};
+  }
   var active=null;
   function destroy(){
     if(!active)return;
     active.container.removeEventListener('scroll',active.onScroll);
     active.container.removeEventListener('keydown',active.onKey);
+    active.container.removeEventListener('touchstart',active.cancelScroll);
+    active.container.removeEventListener('wheel',active.cancelScroll);
+    active.container.removeEventListener('pointerdown',active.cancelScroll);
+    active.cancelScroll();
+    active.navigator.dispose();
     if(active.map && active.onMove)active.map.off('moveend',active.onMove);
     if(active.map && active.layer)active.map.removeLayer(active.layer);
     active=null;
   }
   function mount(opts){
     destroy();
-    var host=opts.container,map=opts.map,items=build(opts.refuels,opts.vehicleId),layer=window.L.layerGroup().addTo(map),markers=new Map(),index=-1;
+    var host=opts.container,map=opts.map,items=build(opts.refuels,opts.vehicleId),layer=window.L.layerGroup().addTo(map),markers=new Map(),index=-1,navigator=createNavigator(map),scrollTarget=null,scrollTimer=null;
     host.innerHTML=items.map(function(item,i){return cardHtml(item,i,items.length);}).join('');
     opts.empty.textContent=items.length?'':'Seçili araç için dolum kaydı yok.';
     opts.empty.hidden=!!items.length;
@@ -74,20 +116,28 @@
     }
     function select(i,scroll){
       i=Math.max(0,Math.min(items.length-1,i));if(!items.length)return;
-      var changed=index!==i;index=i;
+      var indexWasEmpty=index<0,changed=index!==i;index=i;
       Array.from(host.children).forEach(function(el,n){el.setAttribute('aria-current',n===i?'true':'false');});
       opts.count.textContent=(i+1)+' / '+items.length;
       markers.forEach(function(marker,k){marker.setIcon(opts.icon(items[i].key===k?'selected':'visited'));});
-      if(changed && items[i].position){var p=items[i].position;map.setView([p.lat,p.lon],Math.max(map.getZoom(),13),{animate:false});}
-      if(scroll){var child=host.children[i];if(child)host.scrollTo({left:child.offsetLeft-host.offsetLeft,behavior:'smooth'});}
+      if(changed) navigator.go(items[i].position,indexWasEmpty);
+      if(scroll){
+        var child=host.children[i];
+        if(child){
+          scrollTarget=i;clearTimeout(scrollTimer);
+          host.scrollTo({left:child.offsetLeft-host.offsetLeft,behavior:window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+          scrollTimer=setTimeout(function(){scrollTarget=null;onScroll();},1400);
+        }
+      }
     }
-    function onScroll(){var left=host.getBoundingClientRect().left,best=0,dist=Infinity;Array.from(host.children).forEach(function(c,i){var v=Math.abs(c.getBoundingClientRect().left-left);if(v<dist){dist=v;best=i;}});if(best!==index)select(best,false);}
+    function onScroll(){var left=host.getBoundingClientRect().left,best=0,dist=Infinity;Array.from(host.children).forEach(function(c,i){var v=Math.abs(c.getBoundingClientRect().left-left);if(v<dist){dist=v;best=i;}});if(scrollTarget!==null){if(best===scrollTarget){scrollTarget=null;clearTimeout(scrollTimer);}else return;}if(best!==index)select(best,false);}
     function onKey(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(index+(e.key==='ArrowRight'?1:-1),true);var el=host.children[index];if(el)el.focus({preventScroll:true});}}
-    host.addEventListener('scroll',onScroll,{passive:true});host.addEventListener('keydown',onKey);
+    function cancelScroll(){scrollTarget=null;clearTimeout(scrollTimer);}
+    host.addEventListener('scroll',onScroll,{passive:true});host.addEventListener('keydown',onKey);host.addEventListener('touchstart',cancelScroll,{passive:true});host.addEventListener('wheel',cancelScroll,{passive:true});host.addEventListener('pointerdown',cancelScroll,{passive:true});
     map.on('moveend',drawMarkers);
-    active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey,onMove:drawMarkers};
+    active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey,onMove:drawMarkers,navigator:navigator,cancelScroll:cancelScroll};
     drawMarkers();select(0,false);
     return {items:items,select:select,setGrouping:function(value){grouping=!!value;drawMarkers();}};
   }
-  window.OktanoteMapRefuels={build:build,coords:coords,stationKey:stationKey,mount:mount,destroy:destroy};
+  window.OktanoteMapRefuels={build:build,coords:coords,stationKey:stationKey,mount:mount,destroy:destroy,createNavigator:createNavigator};
 })();
