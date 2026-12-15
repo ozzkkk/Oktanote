@@ -26,6 +26,9 @@
     'Grafikler': 'Charts', 'Maliyet': 'Cost', 'Maliyet İstatistik': 'Cost statistics', 'Yedekleme': 'Backup',
     'Hesap bilgileri': 'Account details', 'Hesap bilgisi yükleniyor…': 'Loading account details…',
     'Hesap bilgisi alınamadı': 'Account details unavailable', 'Henüz giriş yapılmadı': 'Not signed in yet', 'E-posta bilgisi yok': 'No email address',
+    'Servis': 'Service', 'Bakım': 'Maintenance', 'Ceza / Geçiş ücreti': 'Fine / Toll',
+    'Sigorta': 'Insurance', 'Kasko': 'Comprehensive insurance', 'MTV': 'Vehicle tax',
+    'Hatırlatıcı için tarih veya km hedefi ekleyin.': 'Add a date or distance target for the reminder.',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',
