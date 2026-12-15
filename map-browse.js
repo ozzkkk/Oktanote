@@ -17,13 +17,34 @@
     if(name==='hybrid'){var labels=L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Labels © Esri'}).addTo(map);layers.push(labels);}
     document.querySelectorAll('[data-map-layer]').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.mapLayer===name));});
   }
-  function showInfo(title,html){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('browse-map-info-title').textContent=title;el('browse-map-info-content').innerHTML=html;el('browse-map-info').classList.remove('hidden');el('browse-map-info-close').focus();}
+  function buildStats(items){
+    var groups=new Map(), known=0;
+    items.forEach(function(item){
+      if(!item.position)return;
+      known++;
+      var r=item.record, name=String(r.station||r.stationAddress||'İsimsiz konum').trim()||'İsimsiz konum';
+      var key=item.key;
+      if(!key)return;
+      if(!groups.has(key))groups.set(key,{name:name,count:0});
+      groups.get(key).count++;
+    });
+    return {known:known,missing:items.length-known,total:items.length,places:Array.from(groups.values()).sort(function(a,b){return b.count-a.count || a.name.localeCompare(b.name,'tr');})};
+  }
+  function statisticsHtml(items){
+    var stats=buildStats(items),escape=window.OktanoteEscape;
+    function row(name,value){return '<div class="map-stat-row"><span>'+escape(name)+'</span><strong>'+value+'</strong></div>';}
+    var places=stats.places.map(function(place){return row(place.name,place.count);}).join('');
+    return '<h3>Genel</h3><div class="map-stat-box">'+row('Konum ile dolum',stats.known)+row('Konum olmadan dolum',stats.missing)+row('Toplam dolum',stats.total)+'</div>'+
+      '<h3>Popüler şehirler</h3><div class="map-stat-box">'+(places||'<p class="map-stat-empty">Konum adı bulunan dolum yok.</p>')+'</div>'+
+      '<p class="map-stat-note">Kayıtlı konum adlarına göre gruplanır; şehir bilgisi ayrıca saklanmıyor.</p>';
+  }
+  function showInfo(title,html,kind){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('browse-map-info-title').textContent=title;el('browse-map-info-content').innerHTML=html;el('browse-map-info').dataset.kind=kind||'';el('browse-map-info').classList.remove('hidden');el('browse-map-info-close').focus();}
   function init(){
     map=L.map('browse-map',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView([39,35],6);setStyle(style);
     el('map-menu-toggle').addEventListener('click',function(){var menu=el('map-options');menu.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));});
     el('map-grouping').addEventListener('click',function(){grouping=!grouping;this.setAttribute('aria-checked',String(grouping));if(cards)cards.setGrouping(grouping);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
     document.querySelectorAll('[data-map-layer]').forEach(function(b){b.addEventListener('click',function(){setStyle(this.dataset.mapLayer);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});});
-    el('map-statistics').addEventListener('click',function(){var items=cards?cards.items:[], keys=new Set(items.filter(function(i){return i.position&&i.key;}).map(function(i){return i.key;})),known=items.filter(function(i){return !!i.position;}).length;showInfo('Konum istatistikleri','<p>Dolum sayısı: <strong>'+items.length+'</strong></p><p>Konumu bilinen dolum: <strong>'+known+'</strong></p><p>Farklı istasyon / konum: <strong>'+keys.size+'</strong></p><p>Konumu kaydedilmemiş dolum: <strong>'+(items.length-known)+'</strong></p>');});
+    el('map-statistics').addEventListener('click',function(){showInfo('Konum istatistikleri',statisticsHtml(cards?cards.items:[]),'statistics');});
     el('map-privacy').addEventListener('click',function(){showInfo('Harita ve gizlilik bilgisi','<p>Normal harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap katkıda bulunanlar</a>. Uydu, arazi ve hibrit haritalar: Esri ve veri sağlayıcıları.</p><p>Harita görüntülenirken görünen alanın koordinatları seçilen harita sağlayıcısına iletilir. Konumunuz yalnızca konum düğmesine basıp izin verdiğinizde cihazınızdan alınır.</p>');});
     el('browse-map-info-close').addEventListener('click',function(){el('browse-map-info').classList.add('hidden');el('map-menu-toggle').focus();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape' && !el('view-map').classList.contains('hidden')){if(!el('browse-map-info').classList.contains('hidden'))el('browse-map-info-close').click();else if(!el('map-options').classList.contains('hidden')){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('map-menu-toggle').focus();}}});
@@ -35,5 +56,5 @@
     if(!pending)pending=window.YakitMapLoader.load().then(function(){init();}).catch(function(){pending=null;el('browse-map-status').textContent='Harita yüklenemedi.';});
     pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon});cards.setGrouping(grouping);setTimeout(function(){map.invalidateSize();},80);});
   }
-  window.OktanoteBrowseMap={render:render};
+  window.OktanoteBrowseMap={render:render,buildStats:buildStats};
 })();

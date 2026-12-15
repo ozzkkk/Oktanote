@@ -46,5 +46,16 @@ export function runMapRefuelChecks(){
   reduced=true;calls.length=0;nav.go({lat:39,lon:32},false);
   check('reduced motion places map immediately without flying',calls.some(x=>x[0]==='set')&&!calls.some(x=>x[0]==='fly'));
   nav.dispose();check('camera cleanup removes interaction handlers',!handlers.has('dragstart')&&!handlers.has('moveend'));
+  runInNewContext(readFileSync(new URL('../map-browse.js',import.meta.url),'utf8'),c);
+  const stats=c.window.OktanoteBrowseMap.buildStats([
+    {record:{station:'Edirne'},key:'a',position:{lat:1,lon:1}},
+    {record:{station:'Edirne'},key:'a',position:{lat:1,lon:1}},
+    {record:{station:'Ankara'},key:'b',position:{lat:2,lon:2}},
+    {record:{station:'Eksik'},key:null,position:null}
+  ]);
+  check('location statistics count known missing and total refuels',stats.known===3&&stats.missing===1&&stats.total===4);
+  check('popular saved locations group by station identity and sort by visits',stats.places.length===2&&stats.places[0].name==='Edirne'&&stats.places[0].count===2&&stats.places[1].count===1);
+  const emptyStats=c.window.OktanoteBrowseMap.buildStats([]);
+  check('empty location statistics do not invent cities or counts',emptyStats.total===0&&emptyStats.places.length===0);
   return checks;
 }

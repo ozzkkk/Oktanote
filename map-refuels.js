@@ -40,6 +40,22 @@
       if(nextLeg){map.off('moveend',nextLeg);nextLeg=null;}
       map.stop();
     }
+    // Leaflet, 3B dönüşüm algılamayan tarayıcılarda flyTo'yu anında setView'a
+    // düşürür. Aynı kare kare geçişi bu cihazlarda da uygula.
+    function fly(destination,zoom){
+      if(!window.L.Browser || window.L.Browser.any3d){map.flyTo(destination,zoom,{duration:1.15});return;}
+      var from=map.project(map.getCenter(),0),to=map.project(destination,0),startZoom=map.getZoom();
+      var start=Date.now(), duration=1150;
+      map._moveStart(true);
+      function frame(){
+        var t=Math.min(1,(Date.now()-start)/duration),eased=t*t*(3-2*t);
+        var point=from.add(to.subtract(from).multiplyBy(eased));
+        map._move(map.unproject(point,0),startZoom+(zoom-startZoom)*eased,{flyTo:true});
+        if(t<1)map._flyToFrame=window.L.Util.requestAnimFrame(frame);
+        else {map._flyToFrame=null;map._move(destination,zoom)._moveEnd(true);}
+      }
+      frame();
+    }
     function go(position,initial){
       var previousTarget=targetZoom, zoom=Math.max(13,previousTarget===null?map.getZoom():previousTarget);
       cancel();
@@ -61,10 +77,10 @@
         nextLeg=null;
         nextLeg=function(){nextLeg=null;targetZoom=null;};
         map.once('moveend',nextLeg);
-        map.flyTo(destination,zoom,{duration:0.9});
+        fly(destination,zoom);
       };
       map.once('moveend',nextLeg);
-      map.flyTo(middle,cruise,{duration:0.9});
+      fly(middle,cruise);
     }
     function interrupt(){if(nextLeg){cancel();targetZoom=null;}}
     map.on('dragstart',interrupt);
