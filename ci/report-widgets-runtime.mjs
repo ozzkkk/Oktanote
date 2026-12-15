@@ -28,6 +28,10 @@ export function runReportWidgetChecks() {
   check('2026 assumptions never apply to other years',otherYear.taxCount===0);
   const mixed=metric({...data,refuels:[data.refuels[0],{...data.refuels[1],fuelType:'Dizel'},data.refuels[2]]},{start:'2026-01-01',end:'2026-01-31'});
   check('other fuels are excluded and mixed fuel distances do not misattribute taxes',mixed.taxCount===2&&mixed.otherFuelCount===1&&mixed.distance===null);
+  const diesel=metric({...data,refuels:[{...data.refuels[0],fuelType:'Motorin (Dizel)'},{...data.refuels[1],fuelType:'Motorin (Dizel)'}]},{start:'2026-01-01',end:'2026-01-31'});
+  check('diesel fuel uses selected 12 TL/L excise plus each actual purchase VAT',diesel.taxCount===2&&Math.abs(diesel.taxTotal-(30*12+1220/6))<1e-8&&diesel.distance===200);
+  const both=metric({...data,refuels:[data.refuels[0],{...data.refuels[1],fuelType:'Motorin (Dizel)'},data.refuels[2]]},{start:'2026-01-01',end:'2026-01-31'});
+  check('gasoline and diesel purchases both contribute to whole vehicle distance',both.taxCount===3&&both.distance===500&&Math.abs(both.taxTotal-(40*14.8277+10*12+2220/6))<1e-8);
   const bad=metric({...data,refuels:[data.refuels[0],{...data.refuels[1],totalCost:0},data.refuels[2]]},{start:'2026-01-01',end:'2026-01-31'});
   check('incomplete gasoline entries prevent a misleading tax per distance',bad.taxCount===2&&bad.missingTaxCount===1&&bad.distance===null);
   check('non-TRY currency is flagged as incompatible with fixed TL tax',metric(data,{start:'2026-01-01',end:'2026-01-31'},'USD').taxCurrencyOk===false);

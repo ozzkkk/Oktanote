@@ -61,6 +61,12 @@
     'Mesafe için 2026 içinde artan sayaç değerli en az iki 95 oktan dolumu gerekir.': 'Distance requires at least two 95-octane fill-ups in 2026 with increasing odometer readings.',
     'Mesafe: 2026 içindeki ilk ve son 95 oktan dolumu sayaç farkı. İlk dolumun vergisi de toplama dahildir.': 'Distance is the odometer difference between the first and last 95-octane fill-ups in 2026. Tax on the first fill-up is included.',
     '2026 Kurşunsuz 95 için tahmin: 14,8277 TL/L ÖTV ve pompa fiyatına dahil %20 KDV. Aralık oranı yılın tamamına uygulanır; gerçek tutarlar değişmiş olabilir. MTV dahil değildir.': '2026 unleaded 95 estimate: TRY 14.8277/L excise tax and 20% VAT included in the pump price. The December rate is applied to the whole year; actual amounts may differ. Vehicle tax is excluded.',
+    'Tahmini vergi / mesafe': 'Estimated tax / distance',
+    'Seçili dönemde hesaplanabilir 2026 benzin 95 veya motorin dolumu yok.': 'No calculable 2026 unleaded 95 or diesel fill-ups in the selected period.',
+    'Eksik veya geçersiz litre/tutar, desteklenmeyen veya bilinmeyen yakıt türü var; sonuç hesaplanmadı.': 'Missing or invalid volume or cost, unsupported or unknown fuel type; result unavailable.',
+    'En az iki dolum ve artan, geçerli sayaç değerleri gerekir.': 'At least two fill-ups and valid increasing odometer readings are required.',
+    'Mesafe, seçili dönemdeki 2026 dolumlarının ilk ve son sayaç farkıdır; ilk dolumun vergisi dahildir.': 'Distance is the odometer difference between the first and last 2026 fill-ups in the selected period; tax on the first fill-up is included.',
+    '2026 tahmini: Kurşunsuz 95 için 14,8277 TL/L, motorin için 12 TL/L ÖTV ve pompa fiyatına dahil %20 KDV. Bu sabit değerler tüm 2026 için kullanılır, otomatik güncellenmez; gerçek tutarlar değişmiş olabilir. MTV dahil değildir.': '2026 estimate: TRY 14.8277/L excise for unleaded 95, TRY 12/L for diesel, and 20% VAT included in the pump price. These fixed rates apply to all of 2026 and are not automatically updated; actual rates may vary. Vehicle tax is excluded.',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',

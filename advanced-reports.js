@@ -62,21 +62,22 @@
     var refuels=Array.isArray(data.refuels)?data.refuels:[], expenses=Array.isArray(data.expenses)?data.expenses:[];
     var reminders=Array.isArray(data.reminders)?data.reminders:[];
     function inRange(date,rg){return typeof date==='string' && date>=rg.start && date<=rg.end;}
-    // Kullanıcının belirlediği 2026 tahmini: yalnızca Kurşunsuz 95,
-    // Aralık ÖTV'si yıl boyunca sabit varsayılır; KDV fiyata dahildir.
+    // 2026 tahminleri: görseldeki 95 oktan ÖTV ve kullanıcının seçtiği
+    // Vergiler.tr motorin değeri. Bunlar canlı olarak güncellenmez.
+    var rates={'Kurşunsuz 95':14.8277,'Motorin (Dizel)':12};
     var fuel2026=refuels.filter(function(x){return inRange(x.date,range) && String(x.date).slice(0,4)==='2026';});
-    var gasoline=fuel2026.filter(function(x){return x.fuelType==='Kurşunsuz 95';});
-    var otherFuelCount=fuel2026.length-gasoline.length;
-    var taxRecords=gasoline.filter(function(x){
+    var supported=fuel2026.filter(function(x){return Object.prototype.hasOwnProperty.call(rates,x.fuelType);});
+    var otherFuelCount=fuel2026.length-supported.length;
+    var taxRecords=supported.filter(function(x){
       var liters=Number(x.liters),total=Number(x.totalCost);
-      return Number.isFinite(liters) && liters>0 && Number.isFinite(total) && total>0 && total/liters>=14.8277*1.20;
+      return Number.isFinite(liters) && liters>0 && Number.isFinite(total) && total>0 && total/liters>=rates[x.fuelType]*1.20;
     });
-    var missingTaxCount=gasoline.length-taxRecords.length;
-    var taxTotal=taxRecords.reduce(function(total,r){return total+Number(r.liters)*14.8277+Number(r.totalCost)/6;},0);
-    var selected=gasoline.filter(function(x){return x.odometer!==null && x.odometer!=='' && x.odometer!==undefined && Number.isFinite(Number(x.odometer)) && Number(x.odometer)>=0;})
+    var missingTaxCount=supported.length-taxRecords.length;
+    var taxTotal=taxRecords.reduce(function(total,r){return total+Number(r.liters)*rates[r.fuelType]+Number(r.totalCost)/6;},0);
+    var selected=supported.filter(function(x){return x.odometer!==null && x.odometer!=='' && x.odometer!==undefined && Number.isFinite(Number(x.odometer)) && Number(x.odometer)>=0;})
       .slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || Number(a.odometer)-Number(b.odometer);});
     var distance=null;
-    if(!otherFuelCount && !missingTaxCount && selected.length===gasoline.length && selected.length>=2 && selected.every(function(r,i){return i===0 || Number(r.odometer)>=Number(selected[i-1].odometer);})) {
+    if(!otherFuelCount && !missingTaxCount && selected.length===supported.length && selected.length>=2 && selected.every(function(r,i){return i===0 || Number(r.odometer)>=Number(selected[i-1].odometer);})) {
       var delta=Number(selected[selected.length-1].odometer)-Number(selected[0].odometer);
       if(delta>0) distance=delta;
     }
@@ -108,8 +109,8 @@
     function line(label,value){return '<div class="report-widget-line"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';}
     function box(title,content){return '<article class="report-widget"><h3>'+esc(title)+'</h3>'+content+'</article>';}
     var taxValue=m.taxCurrencyOk && m.taxCount && m.distance ? money(m.taxTotal/(S ? S.kmToDisplay(m.distance) : m.distance))+' / '+(S ? S.distanceLabel() : 'km') : '—';
-    var taxNote=!m.taxCurrencyOk ? 'Hesaplama için para birimi TL olmalıdır.' : !m.taxCount ? 'Seçili dönemde hesaplanabilir 2026 Kurşunsuz 95 dolumu yok.' : m.missingTaxCount || m.otherFuelCount ? 'Eksik veya geçersiz litre/tutar içeren kayıtlar ile diğer veya bilinmeyen yakıt türleri dışlandı; mesafe başına sonuç hesaplanmadı.' : !m.distance ? 'Mesafe için 2026 içinde artan sayaç değerli en az iki 95 oktan dolumu gerekir.' : 'Mesafe: 2026 içindeki ilk ve son 95 oktan dolumu sayaç farkı. İlk dolumun vergisi de toplama dahildir.';
-    var tax=box('Yakıt vergisi / '+(S ? S.distanceLabel() : 'km'),line('Tahmini yakıt vergisi',m.taxCurrencyOk && m.taxCount ? money(m.taxTotal) : '—')+line('Hesaplanan yakıt',m.taxCurrencyOk && m.taxCount ? volume(m.taxLiters) : '—')+line('Mesafe başına',taxValue)+'<p>'+esc(taxNote)+'</p><p>2026 Kurşunsuz 95 için tahmin: 14,8277 TL/L ÖTV ve pompa fiyatına dahil %20 KDV. Aralık oranı yılın tamamına uygulanır; gerçek tutarlar değişmiş olabilir. MTV dahil değildir.</p>');
+    var taxNote=!m.taxCurrencyOk ? 'Hesaplama için para birimi TL olmalıdır.' : !m.taxCount ? 'Seçili dönemde hesaplanabilir 2026 benzin 95 veya motorin dolumu yok.' : m.missingTaxCount || m.otherFuelCount ? 'Eksik veya geçersiz litre/tutar, desteklenmeyen veya bilinmeyen yakıt türü var; sonuç hesaplanmadı.' : !m.distance ? 'En az iki dolum ve artan, geçerli sayaç değerleri gerekir.' : 'Mesafe, seçili dönemdeki 2026 dolumlarının ilk ve son sayaç farkıdır; ilk dolumun vergisi dahildir.';
+    var tax=box('Yakıt vergisi / '+(S ? S.distanceLabel() : 'km'),line('Tahmini vergi / mesafe',taxValue)+'<p>'+esc(taxNote)+'</p><p>2026 tahmini: Kurşunsuz 95 için 14,8277 TL/L, motorin için 12 TL/L ÖTV ve pompa fiyatına dahil %20 KDV. Bu sabit değerler tüm 2026 için kullanılır, otomatik güncellenmez; gerçek tutarlar değişmiş olabilir. MTV dahil değildir.</p><p>Motorin kaynağı: <a href="https://vergiler.tr/akaryakit-vergi-payi" target="_blank" rel="noopener noreferrer">Vergiler.tr</a> (12 TL/L, 12.12.2026 tarihinde kontrol edildi).</p>');
     var annual=box('Yıllık özet', '<p>'+esc(m.year)+' · seçili dönemin bitiş yılı</p>'+line('Yakıt',money(m.annualFuelCost))+line('Diğer giderler',money(m.annualOtherCost))+line('Toplam',money(m.annualFuelCost+m.annualOtherCost))+line('Alınan yakıt',volume(m.annualLiters))+'<p>'+m.annualFuel.length+' dolum · '+m.annualOther.length+' diğer gider kaydı</p>');
     var efficiency=box('Yakıt verimliliği',line('Ortalama tüketim',m.efficiency===null ? '—' : (S ? S.consumption(m.efficiency,1) : m.efficiency.toFixed(1)+' L/100km'))+'<p>'+(m.intervalCount ? esc(String(m.intervalCount)+' tam depo aralığı · '+distance(m.efficiencyKm)) : 'Seçili dönemin tamamında geçerli tam depo aralığı yok.')+'</p><p>Mesafeye göre ağırlıklı; başlangıcı ve bitişi dönem içinde olan tam depo aralıkları kullanılır.</p>');
     var details=m.maintenanceExpenses.slice(0,5).map(function(x){return line(displayDate(x.date),money(Number(x.amount)||0));}).join('');
