@@ -729,9 +729,10 @@
 
     function collectIdbPhotoIds(refuels) {
         const ids = [];
-        refuels.forEach(r => (Array.isArray(r.photos) ? r.photos : []).forEach(p => {
-            if (isIdbRef(p)) ids.push(refToId(p));
-        }));
+        refuels.forEach(r => {
+            (Array.isArray(r.photos) ? r.photos : []).forEach(p => { if (isIdbRef(p)) ids.push(refToId(p)); });
+            if (isIdbRef(r.profilePhoto)) ids.push(refToId(r.profilePhoto));
+        });
         return ids;
     }
 
@@ -804,7 +805,7 @@
     // Hiçbir kaydın referans vermediği fotoğrafları temizle
     async function cleanupOrphanPhotos() {
         try {
-            const referenced = new Set(collectIdbPhotoIds(state.refuels.concat(state.expenses || [])));
+            const referenced = new Set(collectIdbPhotoIds(state.refuels.concat(state.expenses || [], state.vehicles || [])));
             sessionAddedPhotoIds.forEach(id => referenced.add(id)); // açık modal oturumundakileri koru
             const allIds = await idbGetAllPhotoIds();
             const orphans = allIds.filter(id => !referenced.has(id));
@@ -855,12 +856,13 @@
             appShell.dataset.compactView = String(viewName !== 'home');
             appShell.dataset.currentView = viewName;
             if (previousView !== viewName) {
+                if (previousView === 'vehicles' && typeof resetNewVehicleForm === 'function') resetNewVehicleForm();
                 const main = appShell.querySelector('main');
                 if (main) main.scrollTop = 0;
             }
         }
         const title = document.getElementById('compact-view-title');
-        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Taşıtlarım', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Maliyetler'};
+        const titles = {map:'Harita', timeline:'Dolumlar', calculator:'Yolculuk Hesaplama', stats:'Grafikler', trips:'Gezi Kayıtları', reports:'Raporlar', vehicles:'Araçlar', maintenance:'Bakım Hatırlatıcıları', settings:'Ayarlar', expenses:'Maliyetler'};
         const submenuTitle = document.getElementById('drawer-submenu-title');
         if (title) title.textContent = viewName === 'drawer-submenu' && submenuTitle ? submenuTitle.textContent : (titles[viewName] || 'Menü');
         const views = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
@@ -956,12 +958,6 @@
             ['İstatistikler','chart-column',function(){switchView('stats');}],
             ['Rapor oluştur','file-lines',function(){switchView('reports');}]
         ]},
-        vehicles: { title: 'Araç Yönetimi', items: [
-            ['Taşıtlar','car-side',function(){switchView('vehicles');}],
-            ['Bakım hatırlatıcıları','gears',function(){switchView('maintenance');}],
-            ['Tekrarlayan giderler','clock-rotate-left',function(){if(window.YakitBudget)YakitBudget.openRecurring();}],
-            ['Aylık yakıt bütçesi','coins',function(){if(window.YakitBudget)YakitBudget.openSettings();}]
-        ]}
     };
     function openDrawerSubmenu(name) {
         var config = drawerSubmenus[name]; if (!config) return;

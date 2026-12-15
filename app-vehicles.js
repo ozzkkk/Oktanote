@@ -1,21 +1,34 @@
 /* Oktanote v12.9.39 — Araç işlemleri; klasik scriptler ortak uygulama kapsamını paylaşır. */
     function addVehicle() {
-        const name = document.getElementById('new-vehicle-name')?.value.trim();
-        const odo = readDistInput('new-vehicle-odo') || 0;
-        const tank = readVolInput('new-vehicle-tank') || 50;
+        const nameInput = document.getElementById('new-vehicle-name')?.value.trim() || '';
+        const brand = document.getElementById('new-vehicle-brand')?.value.trim() || '';
+        const model = document.getElementById('new-vehicle-model')?.value.trim() || '';
+        const yearText = document.getElementById('new-vehicle-year')?.value || '';
+        const year = yearText ? Number(yearText) : null;
+        const name = nameInput || [brand, model].filter(Boolean).join(' ');
+        if (yearText && (!Number.isInteger(year) || year < 1886 || year > 2100)) { showToast('Geçerli model yılı girin'); return; }
+        if (window.OktanoteVehiclePhotos && window.OktanoteVehiclePhotos.busy('new')) { showToast('Fotoğrafın işlenmesini bekleyin'); return; }
+        const enteredOdo = readDistInput('new-vehicle-odo'), enteredTank = readVolInput('new-vehicle-tank');
+        const odo = Number.isFinite(enteredOdo) ? enteredOdo : 0;
+        const tank = Number.isFinite(enteredTank) ? enteredTank : 50;
         const fuel = document.getElementById('new-vehicle-fuel')?.value || 'Benzin';
+        if (!Number.isFinite(odo) || odo < 0 || !Number.isFinite(tank) || tank <= 0) { showToast('Sayaç ve tank kapasitesini kontrol edin'); return; }
         if (!name) { showToast('Lütfen araç adı girin'); return; }
         const result = stateCommit.commit(draft => {
             const addedVehicle = {
                 id: window.YakitDataSafety.createId('v', draft.vehicles),
                 name, odometer: odo, fuelType: fuel, tankCapacity: tank,
-                icon: newVehicleIcon, color: newVehicleColor
+                icon: newVehicleIcon, color: newVehicleColor, brand, model, modelYear: year,
+                profilePhoto: window.OktanoteVehiclePhotos ? window.OktanoteVehiclePhotos.reference('new') : null
             };
             draft.vehicles.push(addedVehicle);
             draft.activeVehicleId = addedVehicle.id;
         }, {
             afterCommit: () => {
                 try {
+                    if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.saved('new');
+                    ['new-vehicle-brand','new-vehicle-model','new-vehicle-year'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+                    const form = document.getElementById('new-vehicle-form'); if(form) form.classList.add('hidden');
                     document.getElementById('new-vehicle-name').value = '';
                     document.getElementById('new-vehicle-odo').value = '';
                     document.getElementById('new-vehicle-tank').value = '';
@@ -50,6 +63,13 @@
         if (el && window.YakitSettings) {
             el.innerHTML = window.YakitSettings.vehicleAvatarHtml({ icon: editVehicleIcon, color: editVehicleColor }, 'w-12 h-12 text-lg');
         }
+    }
+    function resetNewVehicleForm() {
+        if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.cancel('new');
+        ['new-vehicle-name','new-vehicle-brand','new-vehicle-model','new-vehicle-year','new-vehicle-odo','new-vehicle-tank'].forEach(id => { const input=document.getElementById(id); if(input) input.value=''; });
+        const fuel=document.getElementById('new-vehicle-fuel'); if(fuel) fuel.value='Benzin';
+        const form=document.getElementById('new-vehicle-form'); if(form) form.classList.add('hidden');
+        newVehicleIcon='car'; newVehicleColor='slate'; renderNewVehicleIconBtn();
     }
     function pickNewVehicleIcon() {
         if (!window.YakitSettingsUI) return;
@@ -89,15 +109,36 @@
         if (!v) return;
         document.getElementById('edit-vehicle-id').value = v.id;
         document.getElementById('edit-vehicle-name').value = v.name;
+        document.getElementById('edit-vehicle-brand').value = v.brand || '';
+        document.getElementById('edit-vehicle-model').value = v.model || '';
+        document.getElementById('edit-vehicle-year').value = v.modelYear || '';
+        if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.begin('edit',v.profilePhoto);
         writeDistInput('edit-vehicle-odo', v.odometer);
         writeVolInput('edit-vehicle-tank', v.tankCapacity || 50);
-        document.getElementById('edit-vehicle-fuel').value = v.fuelType;
+        const fuelSelect = document.getElementById('edit-vehicle-fuel');
+        fuelSelect.querySelectorAll('option[data-legacy-fuel]').forEach(option => option.remove());
+        if (v.fuelType && !Array.from(fuelSelect.options).some(option => option.value === v.fuelType)) {
+            const legacy = document.createElement('option'); legacy.value=v.fuelType; legacy.textContent=v.fuelType; legacy.dataset.legacyFuel='true'; fuelSelect.appendChild(legacy);
+        }
+        fuelSelect.value = v.fuelType;
         editVehicleIcon = v.icon || 'car';
         editVehicleColor = v.color || 'slate';
         renderEditVehicleIconBtn();
         const delBtn = document.getElementById('delete-vehicle-btn');
         if (delBtn) delBtn.style.display = 'block';
         document.getElementById('edit-vehicle-modal').classList.remove('hidden');
+    }
+
+    function showVehicleDetails(id) {
+        const v = state.vehicles.find(item => item.id === id);
+        if (!v || !window.OktanoteUI) return;
+        const row = (label,value) => '<div class="vehicle-detail-row"><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value || 'Belirtilmedi')+'</strong></div>';
+        const avatar = '<div class="vehicle-profile-wrap vehicle-detail-avatar">'+(window.YakitSettings ? window.YakitSettings.vehicleAvatarHtml(v,'w-16 h-16 text-xl') : '')+(v.profilePhoto ? '<img class="vehicle-profile-image hidden" data-vehicle-profile="'+escapeHtml(v.id)+'" alt="Araç profil fotoğrafı">' : '')+'</div>';
+        const html = avatar + row('Araç adı',v.name)+row('Marka',v.brand)+row('Model',v.model)+row('Model yılı',v.modelYear)+row('Yakıt tipi',v.fuelType)+row('Sayaç',fmtDistance(v.odometer,0))+row('Tank kapasitesi',fmtVolume(v.tankCapacity,1))+'<div class="vehicle-detail-actions"><button type="button" id="vehicle-detail-edit">Düzenle</button><button type="button" id="vehicle-detail-delete">Sil</button></div>';
+        const modal=window.OktanoteUI.open('vehicle-detail-modal','Araç detayı',html);
+        if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.hydrate(modal);
+        document.getElementById('vehicle-detail-edit').onclick = () => { window.OktanoteUI.close('vehicle-detail-modal'); openEditVehicleModal(id); };
+        document.getElementById('vehicle-detail-delete').onclick = () => { window.OktanoteUI.close('vehicle-detail-modal'); document.getElementById('edit-vehicle-id').value=id; deleteVehicle(); };
     }
 
     function saveVehicleEdit() {
@@ -108,17 +149,30 @@
         const odometer = readDistInput('edit-vehicle-odo');
         const tankCapacity = readVolInput('edit-vehicle-tank');
         const fuelType = document.getElementById('edit-vehicle-fuel').value;
+        if ((Number.isFinite(odometer) && odometer < 0) || (Number.isFinite(tankCapacity) && tankCapacity <= 0)) { showToast('Sayaç ve tank kapasitesini kontrol edin'); return; }
+        const brand = document.getElementById('edit-vehicle-brand')?.value.trim() || '';
+        const model = document.getElementById('edit-vehicle-model')?.value.trim() || '';
+        const yearText = document.getElementById('edit-vehicle-year')?.value || '';
+        const modelYear = yearText ? Number(yearText) : null;
+        if(yearText && (!Number.isInteger(modelYear) || modelYear < 1886 || modelYear > 2100)) { showToast('Geçerli model yılı girin'); return; }
+        if(window.OktanoteVehiclePhotos && window.OktanoteVehiclePhotos.busy('edit')) { showToast('Fotoğrafın işlenmesini bekleyin'); return; }
+        const newPhoto = window.OktanoteVehiclePhotos ? window.OktanoteVehiclePhotos.reference('edit') : existing.profilePhoto;
+        const oldPhoto = existing.profilePhoto;
         const result = stateCommit.commit(draft => {
             const vehicle = draft.vehicles.find(item => item.id === id);
             if (!vehicle) throw new Error('Düzenlenecek araç artık bulunamıyor.');
-            vehicle.name = name || vehicle.name;
-            vehicle.odometer = odometer || vehicle.odometer;
-            vehicle.tankCapacity = tankCapacity || vehicle.tankCapacity;
+            const previousAutoName=[vehicle.brand, vehicle.model].filter(Boolean).join(' ');
+            const updatedAutoName=[brand,model].filter(Boolean).join(' ');
+            vehicle.name = previousAutoName && name === previousAutoName && updatedAutoName ? updatedAutoName : (name || vehicle.name);
+            vehicle.odometer = Number.isFinite(odometer) ? odometer : vehicle.odometer;
+            vehicle.tankCapacity = Number.isFinite(tankCapacity) ? tankCapacity : vehicle.tankCapacity;
             vehicle.fuelType = fuelType;
             vehicle.icon = editVehicleIcon;
             vehicle.color = editVehicleColor;
+            vehicle.brand = brand; vehicle.model = model; vehicle.modelYear = modelYear; vehicle.profilePhoto = newPhoto || null;
         }, { afterCommit: () => {
             try {
+                if(window.OktanoteVehiclePhotos) { window.OktanoteVehiclePhotos.saved('edit'); if(oldPhoto !== newPhoto) window.OktanoteVehiclePhotos.removeUnreferenced(oldPhoto); }
                 document.getElementById('edit-vehicle-modal').classList.add('hidden');
                 renderAll(); showToast('Araç bilgileri güncellendi');
             } catch (error) {
@@ -167,7 +221,10 @@
                 try {
                     const removedRefuels = previous.refuels.filter(r => r.vehicleId === id);
                     const removedExpenses = previous.expenses.filter(e => e.vehicleId === id);
-                    const photoIds = collectIdbPhotoIds(removedRefuels.concat(removedExpenses));
+                    const removedVehicle = previous.vehicles.filter(v => v.id === id);
+                    const stillReferenced = new Set(collectIdbPhotoIds(state.vehicles.concat(state.refuels, state.expenses)));
+                    const photoIds = collectIdbPhotoIds(removedRefuels.concat(removedExpenses, removedVehicle)).filter(id => !stillReferenced.has(id));
+                    if(window.OktanoteVehiclePhotos) window.OktanoteVehiclePhotos.cancel('edit');
                     if (photoIds.length) {
                         photoIds.forEach(revokePhotoUrl);
                         idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));

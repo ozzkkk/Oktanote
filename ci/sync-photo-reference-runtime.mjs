@@ -31,10 +31,11 @@ export async function runSyncPhotoReferenceChecks() {
   const refs = api.referencedPhotoIdsFromMap({
     'refuels/r1': { id: 'r1', photos: ['idb:photo-a', 'https://example.invalid/legacy'] },
     'refuels/r2': { id: 'r2', photos: ['idb:photo-b'] },
-    'expenses/e1': { id: 'e1', photos: ['idb:not-a-refuel-photo'] }
+    'expenses/e1': { id: 'e1', photos: ['idb:not-a-refuel-photo'] },
+    'vehicles/v1': { id: 'v1', profilePhoto: 'idb:vehicle-picture' }
   });
-  check('merged refuel and expense records determine photo IDs to retain',
-    refs instanceof Set && refs.size === 3 && refs.has('photo-a') && refs.has('photo-b') && refs.has('not-a-refuel-photo'));
+  check('merged refuel, expense and vehicle records determine photo IDs to retain',
+    refs instanceof Set && refs.size === 4 && refs.has('photo-a') && refs.has('photo-b') && refs.has('not-a-refuel-photo') && refs.has('vehicle-picture'));
 
   let malformedRejected = false;
   try { api.referencedPhotoIdsFromMap({ 'refuels/r1': { photos: ['idb:'] } }); }

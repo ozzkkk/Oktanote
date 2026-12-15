@@ -9,7 +9,7 @@ function extractFunction(source, startMarker, endMarker) {
 }
 
 function baseState(oneVehicle = false) {
-  const vehicles = [{ id: 'v1', name: 'Araç 1', odometer: 1000, tankCapacity: 50, fuelType: 'Benzin' }];
+  const vehicles = [{ id: 'v1', name: 'Araç 1', odometer: 1000, tankCapacity: 50, fuelType: 'Benzin', profilePhoto: 'idb:vehicle-picture' }];
   if (!oneVehicle) vehicles.push({ id: 'v2', name: 'Araç 2', odometer: 2000, tankCapacity: 60, fuelType: 'Dizel' });
   return {
     activeVehicleId: 'v1', vehicles,
@@ -48,9 +48,7 @@ function createVehicleHarness(options = {}) {
     showToast(message) { events.toasts.push(message); },
     confirm() { return options.confirm !== false; },
     collectIdbPhotoIds(records) {
-      return records.flatMap(r => Array.isArray(r.photos)
-        ? r.photos.filter(p => typeof p === 'string' && p.startsWith('idb:')).map(p => p.slice(4))
-        : []);
+      return records.flatMap(r => (Array.isArray(r.photos) ? r.photos : []).concat(r.profilePhoto ? [r.profilePhoto] : []).filter(p => typeof p === 'string' && p.startsWith('idb:')).map(p => p.slice(4)));
     },
     revokePhotoUrl(id) { events.revokedPhotos.push(id); },
     idbDeletePhotos(ids) { events.deletedPhotos.push(...ids); return Promise.resolve(); },
@@ -95,6 +93,20 @@ export function runVehicleCommitChecks() {
     add.context.newVehicleIcon === 'car' && add.context.newVehicleColor === 'slate' &&
     add.events.toasts.includes('Araç eklendi'));
 
+  const detailedAdd = createVehicleHarness();
+  detailedAdd.context.testFields['new-vehicle-name'].value = '';
+  detailedAdd.context.testFields['new-vehicle-brand'] = {value:'Toyota'};
+  detailedAdd.context.testFields['new-vehicle-model'] = {value:'Corolla'};
+  detailedAdd.context.testFields['new-vehicle-year'] = {value:'2022'};
+  let photoSaved = false;
+  detailedAdd.context.window.OktanoteVehiclePhotos = {busy:()=>false,reference:()=> 'idb:car-photo',saved:()=>{photoSaved=true;}};
+  runInNewContext(addSource, detailedAdd.context, { timeout: 3000 });detailedAdd.context.addVehicle();
+  const detailedVehicle=detailedAdd.context.state.vehicles.at(-1);
+  check('new vehicle persists brand, model, year and selected profile photo',detailedVehicle.name==='Toyota Corolla'&&detailedVehicle.brand==='Toyota'&&detailedVehicle.model==='Corolla'&&detailedVehicle.modelYear===2022&&detailedVehicle.profilePhoto==='idb:car-photo'&&photoSaved);
+  const invalidYear = createVehicleHarness();invalidYear.context.testFields['new-vehicle-year']={value:'1800'};
+  runInNewContext(addSource,invalidYear.context,{timeout:3000});invalidYear.context.addVehicle();
+  check('invalid model year is rejected without changing vehicle records',invalidYear.context.state.vehicles.length===2);
+
   const failedAdd = createVehicleHarness({ failWrite: true });
   const beforeAdd = failedAdd.context.stateRaw();
   runInNewContext(addSource, failedAdd.context, { timeout: 3000 });
@@ -128,6 +140,13 @@ export function runVehicleCommitChecks() {
     edit.context.state.vehicles[0].fuelType === 'LPG' &&
     edit.context.state.vehicles[0].icon === 'car-side' &&
     edit.events.modalClosed === 1);
+  const detailedEdit = createVehicleHarness();
+  detailedEdit.context.state.vehicles[0].brand='Toyota';detailedEdit.context.state.vehicles[0].model='Corolla';detailedEdit.context.state.vehicles[0].name='Toyota Corolla';
+  detailedEdit.context.testFields['edit-vehicle-name'].value='Toyota Corolla';detailedEdit.context.testFields['edit-vehicle-brand']={value:'Toyota'};detailedEdit.context.testFields['edit-vehicle-model']={value:'Yaris'};detailedEdit.context.testFields['edit-vehicle-year']={value:'2021'};
+  let releasedOld=null;detailedEdit.context.window.OktanoteVehiclePhotos={busy:()=>false,reference:()=>null,saved:()=>{},removeUnreferenced:(ref)=>{releasedOld=ref;}};
+  runInNewContext(editSource,detailedEdit.context,{timeout:3000});detailedEdit.context.saveVehicleEdit();
+  check('editing vehicle updates auto-generated name and removes profile only after commit',detailedEdit.context.state.vehicles[0].name==='Toyota Yaris'&&detailedEdit.context.state.vehicles[0].modelYear===2021&&detailedEdit.context.state.vehicles[0].profilePhoto===null&&releasedOld==='idb:vehicle-picture');
+
   const failedEdit = createVehicleHarness({ failWrite: true });
   runInNewContext(editSource, failedEdit.context, { timeout: 3000 });
   failedEdit.context.saveVehicleEdit();
@@ -152,6 +171,7 @@ export function runVehicleCommitChecks() {
     !Object.prototype.hasOwnProperty.call(lastDelete.context.state.budgets, 'v1'));
   check('vehicle deletion cleans photos only after successful state commit',
     lastDelete.events.deletedPhotos.includes('photo1') &&
+    lastDelete.events.deletedPhotos.includes('vehicle-picture') &&
     lastDelete.events.revokedPhotos.includes('photo1') &&
     lastDelete.events.toasts.includes('Araç ve kayıtları silindi; boş araç oluşturuldu'));
 

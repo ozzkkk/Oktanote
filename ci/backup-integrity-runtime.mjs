@@ -62,6 +62,12 @@ check('backup rejects missing expense photos', !!api.validateBackup(expensePhoto
 expensePhotoRef.photos['expense-1'] = 'data:image/png;base64,AQ==';
 check('backup accepts an expense photo when its data is present', api.validateBackup(expensePhotoRef) === null);
 
+const vehiclePhotoRef = validBackup(7);
+vehiclePhotoRef.state.vehicles[0].profilePhoto = 'idb:vehicle-picture';
+check('backup rejects a missing vehicle profile photo', !!api.validateBackup(vehiclePhotoRef));
+vehiclePhotoRef.photos['vehicle-picture'] = 'data:image/png;base64,AQ==';
+check('backup retains vehicle profile photo references', api.validateBackup(vehiclePhotoRef) === null);
+
 // Build a real backup using the production builder and a deterministic fake photo store.
 let photoInitFinished = false;
 const photoBlob = new Blob(['synthetic-photo-bytes'], { type: 'image/jpeg' });
