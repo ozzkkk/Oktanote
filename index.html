@@ -543,6 +543,7 @@
                 <div id="report-period-label" class="text-[11px] font-semibold text-slate-500"></div>
                 <div id="report-period-summary" class="grid grid-cols-2 gap-2"></div>
                 <div id="report-period-comparison" class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-xs space-y-1.5"></div>
+                <div id="report-widgets" class="report-widgets" aria-label="Rapor özetleri"></div>
                 <div id="report-period-charts" class="space-y-3">
                     <div class="bg-white rounded-xl border border-slate-100 p-3 space-y-2"><div class="text-xs font-bold text-slate-700">Dönemsel yakıt tüketimi</div><div id="report-chart-consumption"></div></div>
                     <div class="bg-white rounded-xl border border-slate-100 p-3 space-y-2"><div class="text-xs font-bold text-slate-700">Dönemsel yakıt fiyatı</div><div id="report-chart-price"></div></div>
@@ -558,7 +559,7 @@
                 <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-1.5">
                     <label for="photon-base-input" class="text-[11px] font-semibold text-slate-600">İstasyon arama sunucusu (Photon)</label>
                     <div class="flex gap-2">
-                        <input id="photon-base-input" type="url" placeholder="https://photon.komoot.io" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-[11px] font-medium focus:outline-none focus:border-slate-800">
+                        <input id="photon-base-input" type="url" placeholder="https://photon.komoot.io" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-[11px] font-medium focus:outline-none focus:border-slate-800">
                         <button type="button" data-app-action="savephotonbasesetting-1" class="bg-slate-800 text-white px-3 py-2 rounded-xl text-[11px] font-semibold shrink-0">Kaydet</button>
                     </div>
                     <p class="text-[10px] text-slate-400 leading-relaxed">Boş bırakılırsa photon.komoot.io kullanılır. Kendi Photon sunucunuz için tam http(s) adresi girin.</p>
@@ -1200,6 +1201,7 @@
                 <label class="block text-xs font-medium text-slate-500 mb-1">Gider Türü</label>
                 <select id="expense-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
                     <option value="Bakım / Servis">Bakım / Servis</option>
+                    <option value="Vergi / MTV">Vergi / MTV</option>
                     <option value="Sigorta / Kasko">Sigorta / Kasko</option>
                     <option value="Araç Yıkama">Araç Yıkama</option>
                     <option value="Otopark / HGS">Otopark / HGS</option>

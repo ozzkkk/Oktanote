@@ -434,7 +434,7 @@
     }
     function renderReportsSection(vehicle, vRefuels, vExpenses, consumptionAnalysis) {
         if (window.YakitAdvancedReports) {
-            try { window.YakitAdvancedReports.render({ vehicle: vehicle, refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals }); }
+            try { window.YakitAdvancedReports.render({ vehicle: vehicle, refuels: vRefuels, expenses: vExpenses, intervals: consumptionAnalysis.intervals, reminders: state.reminders.filter(r => r.vehicleId === vehicle.id) }); }
             catch (e) { console.error('Gelişmiş rapor oluşturulamadı:', e); }
         }
         if (window.YakitStations) { try { window.YakitStations.renderReport(); } catch (e) { console.error('İstasyon raporu çizilemedi:', e); } }

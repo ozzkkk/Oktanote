@@ -55,7 +55,57 @@
     var trend=prevTotal>0?(diff>0?'artış':diff<0?'azalış':'değişim yok'):(total>0?'önceki dönemde kayıt yok':'harcama yok');
     document.getElementById('report-period-comparison').innerHTML='<div class="font-semibold text-slate-700">Önceki eşdeğer dönem karşılaştırması</div><div class="flex items-center justify-between gap-2"><span>Harcama farkı</span><strong>'+money(Math.abs(diff))+' '+(diff>0?'artış':diff<0?'azalış':'')+'</strong></div><div class="flex items-center justify-between gap-2"><span>Değişim</span><strong>'+(pct===null?trend:((pct>0?'+':'')+pct.toFixed(1).replace('.',',')+'% · '+trend))+'</strong></div><div class="text-[10px] text-slate-400">Karşılaştırma aralığı: '+displayDate(prev.start)+' – '+displayDate(prev.end)+'</div>';
     latest.filtered={refuels:fuel,expenses:other,range:r,previous:prev,totals:{fuel:fuelTotal,other:otherTotal,total:total,previous:prevTotal}};
+    renderWidgets(r);
     renderCharts(fuel,other,r,mode.value);
+  }
+  function widgetMetrics(data, range) {
+    var refuels=Array.isArray(data.refuels)?data.refuels:[], expenses=Array.isArray(data.expenses)?data.expenses:[];
+    var reminders=Array.isArray(data.reminders)?data.reminders:[];
+    function inRange(date,rg){return typeof date==='string' && date>=rg.start && date<=rg.end;}
+    var selected=refuels.filter(function(x){return inRange(x.date,range) && x.odometer !== null && x.odometer !== '' && x.odometer !== undefined && Number.isFinite(Number(x.odometer));})
+      .slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || Number(a.odometer)-Number(b.odometer);});
+    var distance=null;
+    if(selected.length>=2 && selected.every(function(r,i){return i===0 || Number(r.odometer)>=Number(selected[i-1].odometer);})) {
+      var delta=Number(selected[selected.length-1].odometer)-Number(selected[0].odometer);
+      if(delta>0) distance=delta;
+    }
+    var taxTypes=['Vergi / MTV','Vergi','MTV'];
+    var taxes=expenses.filter(function(x){return inRange(x.date,range) && taxTypes.indexOf(x.category)!==-1 && Number.isFinite(Number(x.amount)) && Number(x.amount)>=0;});
+    var taxTotal=sum(taxes,function(x){return x.amount;});
+    var year=String(range.end||'').slice(0,4), yearRange={start:year+'-01-01',end:year+'-12-31'};
+    var annualFuel=refuels.filter(function(x){return inRange(x.date,yearRange);});
+    var annualOther=expenses.filter(function(x){return inRange(x.date,yearRange);});
+    // Her aralığın başlangıç dolumu da dönemin içinde olmalı; kısmi dolumlar
+    // mevcut tam depo analizinde bir sonraki tam doluma dahildir.
+    var ordered=refuels.slice().sort(function(a,b){return Number(a.odometer)-Number(b.odometer) || String(a.date||'').localeCompare(String(b.date||''));});
+    var starts=new Map(), base=null;
+    ordered.forEach(function(r){if(r.fullTank!==false){if(base) starts.set(r.id,base);base=r;}});
+    var ends=new Map(refuels.map(function(r){return [r.id,r];}));
+    var valid=(data.intervals||[]).filter(function(iv){var start=starts.get(iv.endId),end=ends.get(iv.endId);return start && end && inRange(start.date,range) && inRange(end.date,range) && start.date <= end.date && Number.isFinite(iv.km) && iv.km>0 && Number.isFinite(iv.liters) && iv.liters>0;});
+    var totalKm=sum(valid,function(x){return x.km;}), totalLiters=sum(valid,function(x){return x.liters;});
+    var maintenanceExpenses=expenses.filter(function(x){return x.category==='Bakım / Servis' && inRange(x.date,range);}).slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
+    var completed=reminders.filter(function(x){return ['oil','service','maintenance'].indexOf(x.type)!==-1 && inRange(x.lastDoneDate,range);}).slice().sort(function(a,b){return String(b.lastDoneDate).localeCompare(String(a.lastDoneDate));});
+    return {distance:distance,taxTotal:taxTotal,taxCount:taxes.length,year:year,annualFuel:annualFuel,annualOther:annualOther,
+      annualFuelCost:sum(annualFuel,function(x){return x.totalCost;}),annualOtherCost:sum(annualOther,function(x){return x.amount;}),
+      annualLiters:sum(annualFuel,function(x){return x.liters;}),intervalCount:valid.length,efficiency:totalKm>0 ? totalLiters/totalKm*100 : null,
+      efficiencyKm:totalKm,maintenanceExpenses:maintenanceExpenses,completed:completed};
+  }
+  function renderWidgets(range) {
+    var host=document.getElementById('report-widgets'); if(!host || !latest)return;
+    var m=widgetMetrics(latest,range),S=window.YakitSettings,esc=window.OktanoteEscape;
+    function distance(v){return S ? S.distance(v,0) : Math.round(v)+' km';}
+    function volume(v){return S ? S.volume(v,2) : Number(v).toFixed(2)+' L';}
+    function line(label,value){return '<div class="report-widget-line"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';}
+    function box(title,content){return '<article class="report-widget"><h3>'+esc(title)+'</h3>'+content+'</article>';}
+    var taxValue=m.taxCount && m.distance ? money(m.taxTotal/(S ? S.kmToDisplay(m.distance) : m.distance))+' / '+(S ? S.distanceLabel() : 'km') : '—';
+    var taxNote=!m.taxCount ? 'Dönemde Vergi / MTV gideri kaydı yok.' : !m.distance ? 'Mesafe için dönemde artan sayaç değerli en az iki dolum gerekir.' : 'Mesafe: dönemdeki ilk ve son dolum sayacı arasındaki fark.';
+    var tax=box('Vergi / '+(S ? S.distanceLabel() : 'km'),line('Vergi gideri',m.taxCount ? money(m.taxTotal) : '—')+line('Mesafe başına',taxValue)+'<p>'+esc(taxNote)+'</p>');
+    var annual=box('Yıllık özet', '<p>'+esc(m.year)+' · seçili dönemin bitiş yılı</p>'+line('Yakıt',money(m.annualFuelCost))+line('Diğer giderler',money(m.annualOtherCost))+line('Toplam',money(m.annualFuelCost+m.annualOtherCost))+line('Alınan yakıt',volume(m.annualLiters))+'<p>'+m.annualFuel.length+' dolum · '+m.annualOther.length+' diğer gider kaydı</p>');
+    var efficiency=box('Yakıt verimliliği',line('Ortalama tüketim',m.efficiency===null ? '—' : (S ? S.consumption(m.efficiency,1) : m.efficiency.toFixed(1)+' L/100km'))+'<p>'+(m.intervalCount ? esc(String(m.intervalCount)+' tam depo aralığı · '+distance(m.efficiencyKm)) : 'Seçili dönemin tamamında geçerli tam depo aralığı yok.')+'</p><p>Mesafeye göre ağırlıklı; başlangıcı ve bitişi dönem içinde olan tam depo aralıkları kullanılır.</p>');
+    var details=m.maintenanceExpenses.slice(0,5).map(function(x){return line(displayDate(x.date),money(Number(x.amount)||0));}).join('');
+    var done=m.completed.slice(0,5).map(function(x){return line(displayDate(x.lastDoneDate),String(x.title||'Bakım'));}).join('');
+    var maintenance=box('Bakım geçmişi', '<p>Seçili dönemdeki bakım / servis giderleri</p>'+(details || '<p>Bakım gideri kaydı yok.</p>')+ (m.maintenanceExpenses.length>5 ? '<p>Son 5 kayıt gösteriliyor.</p>' : '') + '<p>Tamamlanan bakım hatırlatıcıları (son tamamlanma)</p>'+(done||'<p>Tamamlanan bakım hatırlatıcısı yok.</p>')+(m.completed.length>5 ? '<p>Son 5 kayıt gösteriliyor.</p>' : ''));
+    host.innerHTML=tax+annual+efficiency+maintenance;
   }
   function renderCharts(fuel,other,range,mode){
     var charts=window.YakitCharts;
@@ -92,6 +142,6 @@
     }
   }
   function getFiltered(){return latest&&latest.filtered?latest.filtered:null;}
-  window.YakitAdvancedReports={render:render,refresh:function(){render();},changeMode:setMode,getFiltered:getFiltered};
+  window.YakitAdvancedReports={widgetMetrics:widgetMetrics,render:render,refresh:function(){render();},changeMode:setMode,getFiltered:getFiltered};
   document.addEventListener('DOMContentLoaded',function(){var mode=document.getElementById('report-period-mode');if(mode)setMode(mode.value||'month');});
 })();

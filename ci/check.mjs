@@ -1678,4 +1678,7 @@ settingsApi.set('dateFormat', 'YYYY-MM-DD');
 ok('display date uses day/month/year even for legacy preferences', settingsApi.get().dateFormat === 'DD/MM/YYYY' && settingsApi.formatDate('2026-12-05') === '05/12/2026');
 ok('trip dates and report date ranges use the common formatter', appSource.includes("fmtDate(t.startDate || t.date || '')") && readFileSync(join(root, 'advanced-reports.js'), 'utf8').includes('displayDate(r.start)'));
 ok('refuel cards expose details and safe asynchronous thumbnails', appSource.includes('data-app-action=\"refuel-details\"') && appSource.includes('loadRefuelImages(timelineListEl)') && appSource.includes('!img.isConnected'));
+// Report cards use explicit categories, complete intervals, and selected periods.
+const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
+for (const result of runReportWidgetChecks()) ok(result.name, result.passed);
 process.exit(fail ? 1 : 0);
