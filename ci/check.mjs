@@ -359,7 +359,7 @@ const maintenanceViewMarkup = (indexHtml.split('<section id="view-maintenance"')
 ok('legacy Settings and Maintenance arrows no longer open the drawer', !settingsViewMarkup.includes('toggleDrawer(true)') && !maintenanceViewMarkup.includes('toggleDrawer(true)'));
 const drawerMarkup = indexMarkup.split('<aside id="nav-drawer"')[1].split('</aside>')[0];
 const drawerLabels = [...drawerMarkup.matchAll(/class="drawer-menu-item"[^>]*><i[^>]*><\/i><span>([^<]+)<\/span>/g)].map(m => m[1]);
-ok('drawer menu has the requested items in order', JSON.stringify(drawerLabels) === JSON.stringify(['Hesap','Ana sayfa','Alarm','Gezi Kaydı','Yolculuk Hesaplama','Dolumlar','Raporlar','Grafikler','Harita','Maliyet','Maliyet İstatistik','Araçlar','Yedekleme','Ayarlar']));
+ok('drawer menu has the requested items in order', JSON.stringify(drawerLabels) === JSON.stringify(['Hesap','Ana sayfa','Alarm','Gezi Kaydı','Yolculuk Hesaplama','Dolumlar','Raporlar','Grafikler','Harita','Maliyet','Araçlar','Yedekleme','Ayarlar']));
 ok('drawer account information is above app exit', drawerMarkup.indexOf('id="drawer-account-email"') >= 0 && drawerMarkup.indexOf('id="drawer-account-email"') < drawerMarkup.indexOf('data-app-action="exitapp-1"'));
 ok('standalone map cannot change a refuel selection', indexAndApp.includes('if (stationBrowseOnly) { closeStationPicker(); return; }'));
 ok('obsolete Data drawer menu is removed', !/<span>Veri<\/span>/.test(indexHtml));

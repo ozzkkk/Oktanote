@@ -23,7 +23,6 @@
     'drawer-alarm': function () { switchView('maintenance'); },
     'drawer-charts': function () { switchView('stats'); window.OktanoteStatsCharts.goTo(0); },
     'drawer-map': function () { switchView('map'); },
-    'drawer-cost-stats': function () { switchView('stats'); window.OktanoteStatsCharts.goTo(1); },
     'opendrawersubmenu-1': function (event) { openDrawerSubmenu('settings'); },
     'switchview-8': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Genel tercihler'); toggleDrawer(false); },
     'switchview-9': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Hava durumu'); toggleDrawer(false); },
