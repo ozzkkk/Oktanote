@@ -115,6 +115,7 @@
     // gider türleri
     'Bakım / Servis': 'Maintenance / Service', 'Sigorta / Kasko': 'Insurance',
     'Lastik': 'Tires', 'Araç Yıkama': 'Car Wash', 'Otopark / HGS': 'Parking / Tolls',
+    'Maliyet ekle': 'Add cost', 'Maliyetler': 'Costs', 'Km sayacı': 'Odometer', 'Yinelenme': 'Repeat', 'Tek seferlik': 'One-time', 'Aylık': 'Monthly', 'Yıllık': 'Yearly', 'Resim ekle': 'Add image', 'Hatırlatıcı': 'Reminder', 'Hatırlatıcı ekle': 'Add reminder', 'Bir kez': 'Once', 'Her tekrar': 'Every recurrence', 'Sabit / özel değer': 'Fixed / custom value', 'Önceden hatırlat': 'Remind in advance',
     'Diğer Maliyet Ekle': 'Add Other Cost', 'Diğer maliyetler': 'Other costs',
     'Yakıt Dolumları': 'Fuel Fill-ups', 'Yolculuk Kayıtları': 'Trip Records', 'Gezi Kayıtları': 'Trip Records',
     // v11.0: ad değişiklikleri (Kilometre günlüğü → Dolumlar, Yolculuk kaydı → Gezi kaydı)

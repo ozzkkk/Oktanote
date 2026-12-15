@@ -57,6 +57,11 @@
     var kmLeft = r.dueKm != null && r.dueKm !== '' ? Number(r.dueKm) - odo : null;
     if (r.done) return { level: 'done', daysLeft: daysLeft, kmLeft: kmLeft, score: 9e9 };
 
+    if (r.expenseId) {
+      var reached = (daysLeft != null && daysLeft <= 0) || (kmLeft != null && kmLeft <= 0);
+      return {level:reached?'due':'ok',daysLeft:daysLeft,kmLeft:kmLeft,score:reached?-100000:Math.min(daysLeft != null?daysLeft:Infinity,kmLeft != null?kmLeft:Infinity)};
+    }
+
     var overdue = (daysLeft != null && daysLeft < 0) || (kmLeft != null && kmLeft <= 0);
     var soon = !overdue && ((daysLeft != null && daysLeft <= SOON_DAYS) || (kmLeft != null && kmLeft <= SOON_KM));
     var level = overdue ? 'overdue' : (soon ? 'soon' : 'ok');
@@ -75,11 +80,13 @@
 
   function statusLabel(st) {
     if (st.level === 'done') return 'Tamamlandı';
+    if (st.level === 'due') return 'Hatırlatma zamanı';
     if (st.level === 'overdue') return 'Gecikti';
     if (st.level === 'soon') return 'Yaklaşıyor';
     return 'Planlandı';
   }
   function statusClasses(level) {
+    if (level === 'due') return 'bg-amber-100 text-amber-700';
     if (level === 'overdue') return 'bg-rose-100 text-rose-700';
     if (level === 'soon') return 'bg-amber-100 text-amber-700';
     if (level === 'done') return 'bg-emerald-100 text-emerald-700';
@@ -121,12 +128,12 @@
     if (!box) return;
     var v = activeVehicle();
     if (!v) { box.innerHTML = ''; return; }
-    var due = sortedForVehicle(v.id, false).filter(function (x) { return x.st.level === 'overdue' || x.st.level === 'soon'; });
+    var due = sortedForVehicle(v.id, false).filter(function (x) { return x.st.level === 'overdue' || x.st.level === 'soon' || x.st.level === 'due'; });
     if (!due.length) { box.innerHTML = ''; return; }
     var worst = due[0].st.level;
     var border = worst === 'overdue' ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50';
     var icon = worst === 'overdue' ? 'text-rose-500' : 'text-amber-500';
-    var title = worst === 'overdue' ? 'Bakım gecikti' : 'Bakım yaklaşıyor';
+    var title = worst === 'overdue' ? 'Bakım gecikti' : worst === 'due' ? 'Hatırlatma zamanı' : 'Bakım yaklaşıyor';
     box.innerHTML = '<div class="' + border + ' border rounded-2xl p-3 space-y-2">' +
       '<div class="flex items-center gap-2.5">' +
       '<i class="fa-solid fa-triangle-exclamation ' + icon + '"></i>' +

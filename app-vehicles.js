@@ -166,7 +166,8 @@
             afterCommit: (_committed, previous) => {
                 try {
                     const removedRefuels = previous.refuels.filter(r => r.vehicleId === id);
-                    const photoIds = collectIdbPhotoIds(removedRefuels);
+                    const removedExpenses = previous.expenses.filter(e => e.vehicleId === id);
+                    const photoIds = collectIdbPhotoIds(removedRefuels.concat(removedExpenses));
                     if (photoIds.length) {
                         photoIds.forEach(revokePhotoUrl);
                         idbDeletePhotos(photoIds).catch(e => console.warn('Fotoğraflar silinemedi:', e));

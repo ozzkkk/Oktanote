@@ -63,6 +63,7 @@
     function renderHomeSection(vehicle, vRefuels, vExpenses) {
         if (window.YakitSettingsUI) window.YakitSettingsUI.renderReminder();
         if (window.YakitMaintenance) window.YakitMaintenance.renderHome();
+        if (window.OktanoteExpenses) window.OktanoteExpenses.renderDue('expense-due-home');
         if (window.YakitBudget) { try { window.YakitBudget.renderHome(); } catch (e) { console.error('Bütçe çizilemedi:', e); } }
         const homeRefuelCount = document.getElementById('home-refuel-count');
         const homeRefuelsList = document.getElementById('home-refuels-list');

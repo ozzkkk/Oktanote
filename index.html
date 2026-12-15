@@ -54,6 +54,7 @@
     <script src="./map-loader.js" defer></script>
     <script src="./notify.js" defer></script>
     <script src="./budget.js" defer></script>
+    <script src="./expense-tools.js" defer></script>
     <script src="./csv-import.js" defer></script>
     <script src="./stations.js" defer></script>
     <script src="./gps.js" defer></script>
@@ -210,6 +211,7 @@
         <section id="view-home" class="space-y-4 pt-1">
             <div id="backup-reminder" class="hidden"></div>
             <div id="maintenance-home"></div>
+            <div id="expense-due-home"></div>
             <div id="budget-home"></div>
             <!-- Çizimdeki iki özet: yakıt ve aylık maliyetler. -->
             <div class="home-overview-section">
@@ -411,7 +413,7 @@
         </section>
 
         <section id="view-drawer-submenu" class="hidden space-y-3 pt-1"><div id="drawer-submenu-title" class="px-1 font-bold text-slate-800 text-base">Menü</div><div id="drawer-submenu-body" class="space-y-2"></div></section>
-        <section id="view-expenses" class="hidden space-y-3 pt-1"><div class="flex items-center justify-between px-1"><div><h2 class="font-bold text-slate-800 text-base">Diğer Maliyetler</h2><p class="text-[11px] text-slate-400">Yakıt dışındaki araç giderleri</p></div><button type="button" data-app-action="openexpensemodal-1" class="rounded-xl bg-slate-800 text-white px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Gider ekle</button></div><div id="expenses-list-body" class="space-y-2"></div></section>
+        <section id="view-expenses" class="hidden space-y-3 pt-1"><div class="flex items-center justify-between px-1"><div><h2 class="font-bold text-slate-800 text-base">Maliyetler</h2><p class="text-[11px] text-slate-400">Yakıt dışındaki araç giderleri</p></div><button type="button" data-app-action="openexpensemodal-1" class="rounded-xl bg-slate-800 text-white px-3 py-2 text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i>Maliyet ekle</button></div><div id="expense-due-list"></div><div id="expenses-list-body" class="space-y-2"></div></section>
         <section id="view-settings" class="hidden space-y-3 pt-1">
             <div class="px-1">
                 <h2 class="font-bold text-slate-800 text-base">Ayarlar</h2>
@@ -525,7 +527,7 @@
                     <i class="fa-solid fa-turkish-lira-sign text-sm"></i>
                 </div>
                 <div>
-                    <div class="font-semibold text-slate-800 text-sm">Diğer Maliyetler</div>
+                    <div class="font-semibold text-slate-800 text-sm">Maliyet ekle</div>
                     <div class="text-[11px] text-slate-400">Bakım, sigorta, yıkama vb. ekle</div>
                 </div>
             </button>
@@ -1011,12 +1013,12 @@
     <div id="expense-modal" class="hidden absolute inset-0 bg-white z-50 flex flex-col">
         <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
             <button data-app-action="document-getelementbyid-3" class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-            <span class="font-bold text-slate-800 text-sm">Diğer Maliyet Ekle</span>
-            <button data-app-action="saveexpense-1" class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center"><i class="fa-solid fa-check"></i></button>
+            <span class="font-bold text-slate-800 text-sm">Maliyet ekle</span>
+            <button id="expense-save" data-app-action="saveexpense-1" aria-label="Maliyeti kaydet" class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center"><i class="fa-solid fa-check"></i></button>
         </div>
-        <div class="p-4 space-y-3">
+        <div class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 pb-8">
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1">Gider Türü</label>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Maliyet türü</label>
                 <select id="expense-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold">
                     <option value="Bakım / Servis">Bakım / Servis</option>
                     <option value="Vergi / MTV">Vergi / MTV</option>
@@ -1038,6 +1040,19 @@
                 <label class="block text-xs font-medium text-slate-500 mb-1">Not</label>
                 <input type="text" id="expense-note" placeholder="Açıklama ekleyin..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
             </div>
+            <div><label id="expense-odometer-label" for="expense-odometer" class="block text-xs font-medium text-slate-500 mb-1">Km sayacı</label><input type="number" min="0" step="any" id="expense-odometer" placeholder="İsteğe bağlı" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
+            <div><label for="expense-repeat" class="block text-xs font-medium text-slate-500 mb-1">Yinelenme</label><select id="expense-repeat" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"><option value="once">Tek seferlik</option><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select><p class="text-[11px] text-slate-500 mt-1">Tekrarlayan maliyet, onayınız olmadan kayıtlara eklenmez.</p></div>
+            <div><label for="expense-photo-files" class="block text-xs font-medium text-slate-500 mb-1">Resim ekle</label><input id="expense-photo-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple class="w-full text-xs"><div id="expense-photo-preview" class="flex gap-2 overflow-x-auto mt-2"></div></div>
+            <section class="expense-reminder-box"><h2>Hatırlatıcı</h2><label class="expense-reminder-toggle"><span>Hatırlatıcı ekle</span><input type="checkbox" id="expense-reminder-enabled"></label>
+              <div id="expense-reminder-fields" class="hidden space-y-3">
+                <fieldset><legend>Hatırlatma sıklığı</legend><div class="expense-segments"><label><input type="radio" name="expense-reminder-frequency" value="once" checked> Bir kez</label><label><input type="radio" name="expense-reminder-frequency" value="repeat"> Her tekrar</label></div></fieldset>
+                <fieldset><legend>Hedef türü</legend><div class="expense-segments"><label><input type="radio" name="expense-reminder-mode" value="fixed" checked> Sabit / özel değer</label><label><input type="radio" name="expense-reminder-mode" value="before"> Önceden hatırlat</label></div></fieldset>
+                <div id="expense-reminder-fixed"><label id="expense-reminder-km-label" for="expense-reminder-km">Hedef sayaç</label><input id="expense-reminder-km" type="number" min="0" step="any" placeholder="Sayaç (isteğe bağlı)"><label for="expense-reminder-date">Hedef tarih</label><input id="expense-reminder-date" type="date"></div>
+                <div id="expense-reminder-before" class="hidden"><label for="expense-reminder-days">Maliyet tarihinden kaç gün önce?</label><input id="expense-reminder-days" type="number" min="0" step="1" placeholder="Gün (isteğe bağlı)"><label id="expense-reminder-before-km-label" for="expense-reminder-before-km">Kayıtlı sayaçtan kaç km önce?</label><input id="expense-reminder-before-km" type="number" min="0" step="any" placeholder="Mesafe (isteğe bağlı)"></div>
+                <div id="expense-repeat-km-box" class="hidden"><label id="expense-repeat-km-label" for="expense-repeat-km">Tekrarlayan km aralığı</label><input id="expense-repeat-km" type="number" min="1" step="any" placeholder="Her tekrar arasındaki km"></div>
+                <p class="text-[11px] text-slate-500">Tarih veya sayaç hedeflerinden hangisine önce ulaşılırsa hatırlatılır. Uyarılar uygulama açıldığında kontrol edilir.</p>
+              </div>
+            </section>
         </div>
     </div>
 

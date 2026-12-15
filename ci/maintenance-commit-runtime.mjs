@@ -73,6 +73,11 @@ export function runMaintenanceCommitChecks() {
   const checks = [];
   const check = (name, passed) => checks.push({ name, passed: !!passed });
 
+  const costReminder = createMaintenanceHarness().context.window.YakitMaintenance;
+  const reminder = {expenseId:'e1',dueDate:'2026-01-10',dueKm:13000,done:false};
+  check('expense reminder does not trigger merely because a target is near', costReminder.status(reminder,{odometer:12999},'2026-01-09').level==='ok');
+  check('expense reminder triggers at the date even before the odometer target', costReminder.status(reminder,{odometer:12000},'2026-01-10').level==='due');
+  check('expense reminder triggers at the odometer even before the date', costReminder.status(reminder,{odometer:13000},'2026-01-09').level==='due');
   const add = createMaintenanceHarness();
   add.context.window.YakitMaintenance.saveEditor();
   check('maintenance saveEditor creates a persisted reminder for the active vehicle',
