@@ -29,6 +29,7 @@
     'Servis': 'Service', 'Bakım': 'Maintenance', 'Ceza / Geçiş ücreti': 'Fine / Toll',
     'Sigorta': 'Insurance', 'Kasko': 'Comprehensive insurance', 'MTV': 'Vehicle tax',
     'Hatırlatıcı için tarih veya km hedefi ekleyin.': 'Add a date or distance target for the reminder.',
+    'GPS ile kayıt oluştur': 'Create GPS trip', 'GPS gezisi zaten sürüyor': 'A GPS trip is already in progress',
     // marka / genel
     'Oktanote': 'Oktanote', 'oktanote': 'Oktanote',
     'Kişisel Araç Asistanı': 'Personal Vehicle Assistant',

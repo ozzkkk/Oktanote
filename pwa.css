@@ -52,3 +52,11 @@ html[data-theme="dark"] .home-fuel-footer, html[data-theme="dark"] .home-cost-pe
 html[data-theme="dark"] .drawer-menu-item, html[data-theme="dark"] .drawer-account-email { color: #f1f5f9; }
 html[data-theme="dark"] .drawer-menu-icon, html[data-theme="dark"] .drawer-account-status { color: #cbd5e1; }
 html[data-theme="dark"] .drawer-menu-item:hover { background: #334155; }
+
+/* Gezi ekranında kayıt işlemleri, dar ekranlarda da erişilebilir. */
+.trip-create-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-create-button { flex: 1 1 145px; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 9px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+.trip-create-primary { background: #1e293b; color: white; }
+.trip-create-gps { background: white; border: 1px solid #cbd5e1; color: #334155; }
+html[data-theme="dark"] .trip-create-primary { background: #475569; }
+html[data-theme="dark"] .trip-create-gps { background: #1e293b; border-color: #475569; color: #f1f5f9; }

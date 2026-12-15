@@ -358,7 +358,9 @@ ok('standalone map cannot change a refuel selection', indexAndApp.includes('if (
 ok('obsolete Data drawer menu is removed', !/<span>Veri<\/span>/.test(indexHtml));
 ok('drawer categories navigate to dedicated submenu screens', /openDrawerSubmenu\('settings'\)/.test(indexHtml) && /openDrawerSubmenu\('records'\)/.test(indexHtml) && /openDrawerSubmenu\('analysis'\)/.test(indexHtml));
 ok('submenu uses one shared back bar', indexHtml.includes('id="view-backbar"') && !indexHtml.includes('id="drawer-submenu-title" class="font-bold'));
-ok('trip creation actions live in global add sheet', indexHtml.includes('GPS ile gezi başlat') && !indexHtml.includes('+ Yeni Gezi'));
+const tripViewMarkup = indexMarkup.split('<section id="view-trips"')[1].split('</section>')[0];
+ok('trip screen offers both manual and GPS creation actions', tripViewMarkup.includes('data-app-action="toggleactionsheet-6"') && tripViewMarkup.includes('data-app-action="toggleactionsheet-7"'));
+ok('GPS cannot restart and erase an active trip', /if \(watchId != null\) \{ toast\('GPS gezisi zaten sürüyor'\); renderPanel\(\); return; \}/.test(gpsSource));
 ok('contact has home back navigation', indexHtml.includes("YakitContact.close(); switchView('home')"));
 ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !settingsUi.includes("'Veri',"));
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
