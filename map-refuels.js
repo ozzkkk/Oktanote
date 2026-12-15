@@ -38,6 +38,7 @@
     if(!active)return;
     active.container.removeEventListener('scroll',active.onScroll);
     active.container.removeEventListener('keydown',active.onKey);
+    if(active.map && active.onMove)active.map.off('moveend',active.onMove);
     if(active.map && active.layer)active.map.removeLayer(active.layer);
     active=null;
   }
@@ -53,6 +54,24 @@
       var marker=window.L.marker([item.position.lat,item.position.lon],{icon:opts.icon('visited'),keyboard:true,title:String(item.record.station||'Dolum istasyonu')});
       marker.on('click',function(){select(i,true);});layer.addLayer(marker);markers.set(item.key,marker);
     });
+    var grouping=false;
+    function drawMarkers(){
+      layer.clearLayers();
+      if(!grouping){markers.forEach(function(marker){layer.addLayer(marker);});return;}
+      var cells=new Map();
+      markers.forEach(function(marker,key){
+        var p=map.project(marker.getLatLng(),map.getZoom()),cell=Math.floor(p.x/70)+':'+Math.floor(p.y/70);
+        if(!cells.has(cell))cells.set(cell,[]);cells.get(cell).push({marker:marker,key:key});
+      });
+      cells.forEach(function(group){
+        if(group.length===1){layer.addLayer(group[0].marker);return;}
+        var points=group.map(function(entry){return entry.marker.getLatLng();});
+        var bounds=window.L.latLngBounds(points),center=bounds.getCenter();
+        var cluster=window.L.marker(center,{icon:window.L.divIcon({className:'map-cluster',html:String(group.length),iconSize:[38,38]}),title:group.length+' istasyon',keyboard:true});
+        cluster.on('click',function(){if(map.getZoom()>=18){select(items.findIndex(function(item){return item.key===group[0].key;}),true);}else{map.fitBounds(bounds.pad(0.3),{maxZoom:18});}});
+        layer.addLayer(cluster);
+      });
+    }
     function select(i,scroll){
       i=Math.max(0,Math.min(items.length-1,i));if(!items.length)return;
       var changed=index!==i;index=i;
@@ -65,9 +84,10 @@
     function onScroll(){var left=host.getBoundingClientRect().left,best=0,dist=Infinity;Array.from(host.children).forEach(function(c,i){var v=Math.abs(c.getBoundingClientRect().left-left);if(v<dist){dist=v;best=i;}});if(best!==index)select(best,false);}
     function onKey(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(index+(e.key==='ArrowRight'?1:-1),true);var el=host.children[index];if(el)el.focus({preventScroll:true});}}
     host.addEventListener('scroll',onScroll,{passive:true});host.addEventListener('keydown',onKey);
-    active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey};
-    select(0,false);
-    return {items:items,select:select};
+    map.on('moveend',drawMarkers);
+    active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey,onMove:drawMarkers};
+    drawMarkers();select(0,false);
+    return {items:items,select:select,setGrouping:function(value){grouping=!!value;drawMarkers();}};
   }
   window.OktanoteMapRefuels={build:build,coords:coords,stationKey:stationKey,mount:mount,destroy:destroy};
 })();

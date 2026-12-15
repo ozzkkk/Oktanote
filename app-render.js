@@ -1,6 +1,6 @@
 /* Oktanote v12.9.39 — Görünür ekranları hedefli çiz */
     // renderAll adı diğer modüller için uyumluluk köprüsüdür: gizli ekranları çizmez.
-    const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses'];
+    const renderViewNames = ['home', 'timeline', 'calculator', 'stats', 'trips', 'reports', 'vehicles', 'maintenance', 'settings', 'drawer-submenu', 'expenses', 'map'];
     function currentRenderView() {
         return renderViewNames.find(name => {
             const view = document.getElementById('view-' + name);
@@ -44,6 +44,7 @@
         if (name !== currentRenderView() && !(options && options.forPrint && name === 'reports')) return false;
         const vehicle = getActiveVehicle();
         if (!vehicle) return false;
+        if (name === 'map') { if (window.OktanoteBrowseMap) window.OktanoteBrowseMap.render({refuels:state.refuels,vehicleId:vehicle.id}); return true; }
         if (name === 'calculator') { seedTripCalculator(vehicle); calculateTrip(); return true; }
         if (name === 'vehicles') { renderNewVehicleIconBtn(); renderVehiclesSection(vehicle); return true; }
         if (name === 'expenses') { renderExpensesList(); return true; }
