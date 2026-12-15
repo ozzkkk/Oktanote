@@ -1688,6 +1688,7 @@ ok('refuel cards expose details and safe asynchronous thumbnails', appSource.inc
   runInNewContext(readFileSync(join(root, 'browse.js'), 'utf8'), context);
   const browse = context.window.YakitBrowse;
   const result = { hasMore: true, filtered: 55, shown: 50, total: 55 };
+  ok('add menu is visible only on home', css.includes('#app[data-compact-view="true"] #global-add-button { display:none !important; }'));
   ok('all secondary views reduce top spacing without disabling scrolling', css.includes('main > section:not(.hidden) { margin-top:0; padding-top:0; }') && !css.includes('main > section:not(.hidden) { overflow:hidden'));
   ok('refuel view removes the badge and count summary while preserving pagination', !indexMarkup.includes('id="timeline-count"') && !browse.barHtml('timeline', [], []).includes('browse-summary-timeline') && browse.moreHtml('timeline', result).includes('Daha fazla yükle') && !browse.moreHtml('timeline', result).includes('5 kayıt'));
   ok('trip filtering summary and pagination count remain available', browse.barHtml('trips', [], []).includes('browse-summary-trips') && browse.moreHtml('trips', result).includes('5 kayıt kaldı'));
