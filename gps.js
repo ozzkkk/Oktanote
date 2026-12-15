@@ -30,8 +30,6 @@
   function renderPanel() {
     var host = document.getElementById('gps-panel'); if (!host) return;
     if (watchId == null) {
-      // Gezi kayıtları ekranında yalnızca kayıtlar gösterilir.
-      // GPS başlatma işlemi global + menüsünden yapılır.
       host.innerHTML = '';
       return;
     }
@@ -59,6 +57,7 @@
   }
   function onErr(err) { toast('Konum alınamadı: ' + (err && err.message ? err.message : 'izin gerekli')); }
   function start() {
+    if (watchId != null) { toast('GPS gezisi zaten sürüyor'); renderPanel(); return; }
     if (!supported()) { toast('Tarayıcı konum desteklemiyor'); return; }
     points = []; distance = 0; startedAt = Date.now();
     try {
