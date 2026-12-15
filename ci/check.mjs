@@ -1244,7 +1244,7 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
 {
   const source = indexAndApp;
   const stationsSource = readFileSync(join(root, 'stations.js'), 'utf8');
-  ok('stats tabs expose linked ARIA semantics and keyboard handling', /role="tablist"/.test(source) && /onkeydown="statsTabKeydown\(event\)"/.test(source) && /aria-labelledby="stats-tab-refuels"/.test(source));
+  ok('stats tabs expose linked ARIA semantics and keyboard handling', /role="tablist"/.test(source) && /statsTabKeydown\(event\)/.test(readFileSync(join(root, 'app-actions.js'), 'utf8')) && /aria-labelledby="stats-tab-refuels"/.test(source));
   ok('navigation exposes current page and station headers have column scope', source.includes("setAttribute('aria-current', 'page')") && /<th scope="col"/.test(stationsSource));
 }
 
@@ -1254,6 +1254,7 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   const used = new Set([...indexAndApp.matchAll(/data-app-action="([^"]+)"/g)].map(m => m[1]));
   ok('application click actions are explicit and all markup actions are registered', [...used].every(action => defined.has(action)) && !/\beval\s*\(|new Function\s*\(/.test(actionsSource));
   ok('main application markup and generated views contain no inline click handlers', !/\sonclick\s*=/.test(indexMarkup + appSource) && !/setAttribute\(['"]onclick/.test(appSource));
+  ok('static application HTML has no inline event attributes', !/\son(?:click|input|change|keydown|keyup|submit|load|error|focus|blur)\s*=/i.test(indexMarkup));
   ok('all split application scripts are loaded in order and included in the offline shell',
     appFiles.every(f => indexMarkup.includes(`src="./${f}"`) && sw.includes(`'./${f}'`)) &&
     appFiles.every((f, i) => i === 0 || indexMarkup.indexOf(`src="./${appFiles[i-1]}"`) < indexMarkup.indexOf(`src="./${f}"`)));
@@ -1283,6 +1284,32 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   ok('delegation ignores unknown and inherited action names', active === 'stats' && selected === 'v3');
   viewerListener({ cancelBubble: false, composedPath: () => [element('closerefuelphotoviewer-1'), viewer] });
   ok('delegated photo viewer close works after moving viewer outside app root', closed === 1);
+}
+
+// Static form and keyboard bindings retain direct event targets and field arguments.
+{
+  const elements = new Map(), hits = [];
+  const doc = { getElementById(id) {
+    if (!elements.has(id)) elements.set(id, { id, value: '', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, contains: () => true });
+    return elements.get(id);
+  } };
+  const ctx = { document: doc, calculateTrip: () => hits.push('calculate'), autoCalcRefuel: f => hits.push(f),
+    updateTripDistancePreview: () => hits.push('trip'), YakitAdvancedReports: { changeMode: mode => hits.push(mode), refresh: () => hits.push('refresh') },
+    handleRefuelPhotos: event => hits.push(event.target.id), statsTabKeydown: event => hits.push(event.currentTarget.id),
+    searchStations: () => hits.push('station'), searchTripMapQuery: () => hits.push('map') };
+  runInNewContext(readFileSync(join(root, 'app-actions.js'), 'utf8'), ctx);
+  function fire(id, type, key) { const el = doc.getElementById(id), e = { target: el, currentTarget: el, key, prevented: false, preventDefault() { this.prevented = true; } }; el.listeners[type](e); return e; }
+  for (const id of ['calc-distance', 'calc-price', 'calc-consumption']) fire(id, 'input');
+  for (const id of ['refuel-liters', 'refuel-price', 'refuel-total', 'trip-start-odo', 'trip-end-odo']) fire(id, 'input');
+  ok('form input listeners route all calculators to their original field-specific handlers', hits.join(',') === 'calculate,calculate,calculate,liters,price,total,trip,trip');
+  hits.length = 0; doc.getElementById('report-period-mode').value = 'year'; fire('report-period-mode', 'change');
+  for (const id of ['report-month', 'report-year', 'report-start', 'report-end']) fire(id, 'change');
+  fire('refuel-photo-camera', 'change'); fire('refuel-photo-files', 'change');
+  ok('report and photo change listeners keep current values and original event targets', hits.join(',') === 'year,refresh,refresh,refresh,refresh,refuel-photo-camera,refuel-photo-files');
+  hits.length = 0; for (const id of ['stats-tab-refuels', 'stats-tab-costs', 'stats-tab-distance']) fire(id, 'keydown', 'ArrowRight');
+  const other = fire('station-search-input', 'keydown', 'x'), station = fire('station-search-input', 'keydown', 'Enter');
+  const map = fire('trip-map-search', 'keydown', 'Enter');
+  ok('keyboard listeners preserve tab targets and station Enter prevention', hits.join(',') === 'stats-tab-refuels,stats-tab-costs,stats-tab-distance,station,map' && !other.prevented && station.prevented && !map.prevented);
 }
 
 // Execute the actual visibility dispatcher with isolated render spies.

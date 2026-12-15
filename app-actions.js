@@ -114,6 +114,27 @@
       if (event.cancelBubble || element === boundary) break;
     }
   }
+  // Bu sabit alanlar için dinleyiciler doğrudan öğeye bağlanır; özellikle
+  // sekme klavyesinde event.currentTarget eski davranışla aynı kalır.
+  function bind(ids, type, handler) {
+    ids.forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.addEventListener(type, handler);
+    });
+  }
+  bind(['calc-distance', 'calc-price', 'calc-consumption'], 'input', () => calculateTrip());
+  ['liters', 'price', 'total'].forEach(field => bind(['refuel-' + field], 'input', () => autoCalcRefuel(field)));
+  bind(['trip-start-odo', 'trip-end-odo'], 'input', () => updateTripDistancePreview());
+  bind(['report-period-mode'], 'change', event => YakitAdvancedReports.changeMode(event.currentTarget.value));
+  bind(['report-month', 'report-year', 'report-start', 'report-end'], 'change', () => YakitAdvancedReports.refresh());
+  bind(['refuel-photo-camera', 'refuel-photo-files'], 'change', event => handleRefuelPhotos(event));
+  bind(['stats-tab-refuels', 'stats-tab-costs', 'stats-tab-distance'], 'keydown', event => statsTabKeydown(event));
+  bind(['station-search-input'], 'keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); searchStations(); }
+  });
+  bind(['trip-map-search'], 'keydown', event => {
+    if (event.key === 'Enter') searchTripMapQuery();
+  });
   root.addEventListener('click', event => dispatch(event, root, false));
   // Fotoğraf görüntüleyicisi açıkken stacking context dışına, body'ye taşınır.
   const viewer = document.getElementById('refuel-photo-viewer');
