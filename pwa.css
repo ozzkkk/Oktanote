@@ -39,3 +39,16 @@ html[data-theme="dark"] .home-summary-card { background: #1e293b; border-color: 
 html[data-theme="dark"] .home-section-icon, html[data-theme="dark"] .home-period-label { background: #334155; color: #e2e8f0; }
 html[data-theme="dark"] .home-summary-rows dt, html[data-theme="dark"] .home-fuel-footer, html[data-theme="dark"] .home-record-count { color: #cbd5e1; }
 html[data-theme="dark"] .home-fuel-footer, html[data-theme="dark"] .home-cost-period + .home-cost-period { border-color: #475569; }
+
+/* Yan menü: liste kayar, hesap ve çıkış altta kalır. */
+.drawer-menu-list { min-height: 0; overscroll-behavior: contain; }
+.drawer-menu-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 43px; padding: 9px 14px; border-radius: 12px; text-align: left; color: #334155; font-weight: 600; }
+.drawer-menu-item:hover { background: #f8fafc; }
+.drawer-menu-icon { width: 20px; flex: none; text-align: center; color: #64748b; }
+.drawer-footer { flex-shrink: 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
+.drawer-account-info { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-width: 0; padding: 2px 2px 10px; text-align: left; }
+.drawer-account-status { color: #64748b; font-size: 11px; font-weight: 600; }
+.drawer-account-email { display: block; width: 100%; overflow-wrap: anywhere; max-height: 3em; overflow-y: auto; color: #1e293b; font-size: 12px; font-weight: 700; }
+html[data-theme="dark"] .drawer-menu-item, html[data-theme="dark"] .drawer-account-email { color: #f1f5f9; }
+html[data-theme="dark"] .drawer-menu-icon, html[data-theme="dark"] .drawer-account-status { color: #cbd5e1; }
+html[data-theme="dark"] .drawer-menu-item:hover { background: #334155; }

@@ -651,63 +651,29 @@
                 <div id="drawer-app-version" class="text-[10px] text-slate-400 mt-0.5">Sürüm yükleniyor…</div>
             </div>
         </div>
-        <div class="flex-1 overflow-y-auto py-3 px-3 space-y-2 text-sm">
-            <div class="space-y-1">
-                <button type="button" data-app-action="toggledrawer-3" class="w-full flex items-center px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                    <span class="flex items-center gap-3.5"><span class="w-5 h-5 rounded-full bg-rose-600 text-white inline-flex items-center justify-center shadow-sm"><i class="fa-solid fa-gauge-high text-[10px]"></i></span>Hesap</span>
-                </button>
-            </div>
-            <div class="space-y-1">
-                <button type="button" data-app-action="opendrawersubmenu-1" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                    <span class="flex items-center gap-3.5"><i class="fa-solid fa-gear w-5 text-center text-slate-500"></i>Ayarlar</span>
-                    <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" data-drawer-chevron="settings"></i>
-                </button>
-                <div data-drawer-panel="settings" class="hidden ml-4 pl-3 border-l border-slate-200 space-y-1">
-                    <button data-app-action="switchview-8" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600 text-left"><i class="fa-solid fa-sliders w-5 mr-1 text-center text-slate-500"></i><span>Genel tercihler</span></button>
-                    <button data-app-action="switchview-9" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600 text-left"><i class="fa-solid fa-cloud-sun w-5 mr-1 text-center text-slate-500"></i><span>Hava durumu</span></button>
-                    <button data-app-action="switchview-10" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600 text-left"><i class="fa-solid fa-database w-5 mr-1 text-center text-slate-500"></i><span>Yedekler</span></button>
-                    <button data-app-action="switchview-11" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600 text-left"><i class="fa-solid fa-receipt w-5 mr-1 text-center text-slate-500"></i><span>Fiş okuma (OCR)</span></button>
-                    
-                </div>
-            </div>
-            <div class="space-y-1">
-                <button type="button" data-app-action="opendrawersubmenu-2" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                    <span class="flex items-center gap-3.5"><i class="fa-solid fa-list-ul w-5 text-center text-slate-500"></i>Kayıtlar</span>
-                    <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" data-drawer-chevron="records"></i>
-                </button>
-                <div data-drawer-panel="records" class="hidden ml-4 pl-3 border-l border-slate-200 space-y-1">
-                    <button data-app-action="openrefuelmodal-1" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-plus w-5 mr-2 text-center"></i>Dolum Ekle</button><button data-app-action="switchview-12" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-receipt w-5 mr-2 text-center"></i>Diğer Maliyetler</button>
-                    <button data-app-action="switchview-13" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-list-ul w-5 mr-2 text-center"></i>Dolumlar</button>
-                    <button data-app-action="switchview-14" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-route w-5 mr-2 text-center"></i>Gezi kaydı</button>
-                </div>
-            </div>
-            <button data-app-action="opendrawersubmenu-3" class="w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold"><i class="fa-solid fa-car-side w-5 text-center text-slate-500"></i><span>Araç Yönetimi</span></button>
-            <button data-app-action="switchview-15" class="w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                <i class="fa-solid fa-calculator w-5 text-center text-slate-500"></i><span>Yolculuk hesaplayıcı</span>
-            </button>
-            <div class="space-y-1">
-                <button type="button" data-app-action="opendrawersubmenu-4" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                    <span class="flex items-center gap-3.5"><i class="fa-solid fa-chart-pie w-5 text-center text-slate-500"></i>Analiz</span>
-                    <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" data-drawer-chevron="analysis"></i>
-                </button>
-                <div data-drawer-panel="analysis" class="hidden ml-4 pl-3 border-l border-slate-200 space-y-1">
-                    <button data-app-action="switchview-16" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-chart-column w-5 mr-2 text-center"></i>İstatistikler</button>
-                    <button data-app-action="switchview-17" class="w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fa-solid fa-file-lines w-5 mr-2 text-center"></i>Rapor oluştur</button>
-                </div>
-            </div>
-            <button data-app-action="switchview-18" class="w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                <i class="fa-solid fa-circle-info w-5 text-center text-slate-500"></i><span>Sürüm bilgisi</span>
-            </button>
-            <button data-app-action="opencontactmodal-1" class="w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-semibold">
-                <i class="fa-solid fa-envelope w-5 text-center text-slate-500"></i><span>İletişim</span>
-            </button>
+        <div class="drawer-menu-list flex-1 overflow-y-auto py-2 px-3 text-sm" aria-label="Ana menü">
+            <button type="button" data-app-action="toggledrawer-3" class="drawer-menu-item"><i class="fa-solid fa-user-shield drawer-menu-icon" aria-hidden="true"></i><span>Hesap</span></button>
+            <button type="button" data-app-action="switchview-2" class="drawer-menu-item"><i class="fa-solid fa-house drawer-menu-icon" aria-hidden="true"></i><span>Ana sayfa</span></button>
+            <button type="button" data-app-action="drawer-alarm" class="drawer-menu-item"><i class="fa-solid fa-clock-rotate-left drawer-menu-icon" aria-hidden="true"></i><span>Alarm</span></button>
+            <button type="button" data-app-action="switchview-14" class="drawer-menu-item"><i class="fa-solid fa-route drawer-menu-icon" aria-hidden="true"></i><span>Gezi Kaydı</span></button>
+            <button type="button" data-app-action="switchview-15" class="drawer-menu-item"><i class="fa-solid fa-calculator drawer-menu-icon" aria-hidden="true"></i><span>Yolculuk Hesaplama</span></button>
+            <button type="button" data-app-action="switchview-13" class="drawer-menu-item"><i class="fa-solid fa-gas-pump drawer-menu-icon" aria-hidden="true"></i><span>Dolumlar</span></button>
+            <button type="button" data-app-action="switchview-17" class="drawer-menu-item"><i class="fa-solid fa-file-lines drawer-menu-icon" aria-hidden="true"></i><span>Raporlar</span></button>
+            <button type="button" data-app-action="drawer-charts" class="drawer-menu-item"><i class="fa-solid fa-chart-column drawer-menu-icon" aria-hidden="true"></i><span>Grafikler</span></button>
+            <button type="button" data-app-action="drawer-map" class="drawer-menu-item"><i class="fa-solid fa-map-location-dot drawer-menu-icon" aria-hidden="true"></i><span>Harita</span></button>
+            <button type="button" data-app-action="switchview-12" class="drawer-menu-item"><i class="fa-solid fa-coins drawer-menu-icon" aria-hidden="true"></i><span>Maliyet</span></button>
+            <button type="button" data-app-action="drawer-cost-stats" class="drawer-menu-item"><i class="fa-solid fa-chart-pie drawer-menu-icon" aria-hidden="true"></i><span>Maliyet İstatistik</span></button>
+            <button type="button" data-app-action="opendrawersubmenu-3" class="drawer-menu-item"><i class="fa-solid fa-car-side drawer-menu-icon" aria-hidden="true"></i><span>Araçlar</span></button>
+            <button type="button" data-app-action="switchview-10" class="drawer-menu-item"><i class="fa-solid fa-database drawer-menu-icon" aria-hidden="true"></i><span>Yedekleme</span></button>
+            <button type="button" data-app-action="opendrawersubmenu-1" class="drawer-menu-item"><i class="fa-solid fa-gear drawer-menu-icon" aria-hidden="true"></i><span>Ayarlar</span></button>
         </div>
-        <div class="p-4 border-t border-slate-100 space-y-1">
-            <button id="reset-data-button" data-app-action="resetdemodata-1" class="w-full text-xs text-slate-400 hover:text-rose-600 py-1.5 transition">Tüm verileri sıfırla</button>
-            <!-- v10.9: Uygulamadan çıkış (en altta) -->
-            <button data-app-action="exitapp-1" class="w-full flex items-center justify-center gap-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl py-2.5 transition">
-                <i class="fa-solid fa-power-off"></i>
-                <span>Uygulamadan çıkış</span>
+        <div class="drawer-footer border-t border-slate-100">
+            <button type="button" data-app-action="toggledrawer-3" class="drawer-account-info" aria-label="Hesap bilgileri">
+                <span id="drawer-account-status" class="drawer-account-status">Hesap bilgisi yükleniyor…</span>
+                <span id="drawer-account-email" class="drawer-account-email"></span>
+            </button>
+            <button type="button" data-app-action="exitapp-1" class="w-full flex items-center justify-center gap-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl py-2.5 transition">
+                <i class="fa-solid fa-power-off" aria-hidden="true"></i><span>Uygulamadan çıkış</span>
             </button>
         </div>
     </aside>

@@ -347,7 +347,11 @@ ok('back button visibility follows active view', /backBar\.classList\.toggle\('h
 const settingsViewMarkup = (indexHtml.split('<section id="view-settings"')[1] || '').split('</section>')[0];
 const maintenanceViewMarkup = (indexHtml.split('<section id="view-maintenance"')[1] || '').split('</section>')[0];
 ok('legacy Settings and Maintenance arrows no longer open the drawer', !settingsViewMarkup.includes('toggleDrawer(true)') && !maintenanceViewMarkup.includes('toggleDrawer(true)'));
-ok('drawer records icon uses bundled glyph', /fa-list-ul w-5 text-center text-slate-500"><\/i>Kayıtlar/.test(indexHtml));
+const drawerMarkup = indexMarkup.split('<aside id="nav-drawer"')[1].split('</aside>')[0];
+const drawerLabels = [...drawerMarkup.matchAll(/class="drawer-menu-item"[^>]*><i[^>]*><\/i><span>([^<]+)<\/span>/g)].map(m => m[1]);
+ok('drawer menu has the requested items in order', JSON.stringify(drawerLabels) === JSON.stringify(['Hesap','Ana sayfa','Alarm','Gezi Kaydı','Yolculuk Hesaplama','Dolumlar','Raporlar','Grafikler','Harita','Maliyet','Maliyet İstatistik','Araçlar','Yedekleme','Ayarlar']));
+ok('drawer account information is above app exit', drawerMarkup.indexOf('id="drawer-account-email"') >= 0 && drawerMarkup.indexOf('id="drawer-account-email"') < drawerMarkup.indexOf('data-app-action="exitapp-1"'));
+ok('standalone map cannot change a refuel selection', indexAndApp.includes('if (stationBrowseOnly) { closeStationPicker(); return; }'));
 ok('obsolete Data drawer menu is removed', !/<span>Veri<\/span>/.test(indexHtml));
 ok('drawer categories navigate to dedicated submenu screens', /openDrawerSubmenu\('settings'\)/.test(indexHtml) && /openDrawerSubmenu\('records'\)/.test(indexHtml) && /openDrawerSubmenu\('analysis'\)/.test(indexHtml));
 ok('submenu uses one shared back bar', indexHtml.includes('id="view-backbar"') && !indexHtml.includes('id="drawer-submenu-title" class="font-bold'));
@@ -355,12 +359,12 @@ ok('trip creation actions live in global add sheet', indexHtml.includes('GPS ile
 ok('contact has home back navigation', indexHtml.includes("YakitContact.close(); switchView('home')"));
 ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !settingsUi.includes("'Veri',"));
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
-ok('version information drawer item opens the about group', indexHtml.includes('<span>Sürüm bilgisi</span>') && indexHtml.includes("openGroup('Uygulama hakkında')") && settingsUi.includes("group('Uygulama hakkında'"));
+ok('about remains reachable in settings submenu', indexHtml.includes("['Uygulama hakkında','circle-info'") && indexHtml.includes("openGroup('Uygulama hakkında')") && settingsUi.includes("group('Uygulama hakkında'"));
 ok('App About drawer item opens the matching settings group', indexHtml.includes("openGroup('Uygulama hakkında')"));
 ok('account opens the account screen directly', /data-app-action="toggledrawer-3"/.test(indexMarkup) && indexAndApp.includes("toggleDrawer(false); if(window.YakitAuth) window.YakitAuth.open()"));
 const authSource = readFileSync(join(root, 'auth.js'), 'utf8');
 ok('account screen includes home navigation and sign-out action', /data-auth-home/.test(authSource) && /oktanote-auth-signout/.test(authSource));
-ok('vehicle management is a separate top-level drawer item', /<span>Araç Yönetimi<\/span>/.test(indexHtml) && !/Araç yönetimi<\/div>/.test(indexHtml));
+ok('vehicle management remains a separate top-level drawer item', /data-app-action="opendrawersubmenu-3" class="drawer-menu-item"/.test(drawerMarkup));
 ok('other costs have a dedicated list view and analysis shortcut', /id="view-expenses"/.test(indexHtml) && /function renderExpensesList\(\)/.test(indexHtml) && /Diğer maliyet kayıtları/.test(indexHtml));
 ok('drawer shows current app version', /id="drawer-app-version"/.test(indexHtml) && /drawerVersion\.textContent = 'v' \+ S\.APP_VERSION/.test(settingsUi));
 ok('PWA controls moved to Info settings', /Çevrimdışı kullanım ve PWA/.test(settingsUi) && !/id="pwa-check-btn"/.test(indexHtml));
@@ -1437,7 +1441,7 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   }
   const en = i18nFor('en'), tr = i18nFor('tr');
   const critical = [
-    ['Tüm verileri sıfırla', 'Reset all data', accountIndexSource],
+    ['Tüm verileri sıfırla', 'Reset all data', settingsUi],
     ['Araçlarınız, yakıt dolumları, giderler, geziler, bakım hatırlatıcıları, fotoğraflar, ayarlar ve uygulama içi yedekler silinecek. Uygulamayı kullanmaya devam edebilmeniz için boş bir “Aracım” kaydı oluşturulacak. Bu işlem geri alınamaz. Emin misiniz?', 'Your vehicles, fill-ups, expenses, trips, maintenance reminders, photos, settings, and in-app backups will be deleted. An empty “My vehicle” entry will be created so you can continue using the app. This cannot be undone. Are you sure?', accountIndexSource],
     ['Mevcut tüm kayıtlarınız bu yedekle değiştirilecek. Bu işlem geri alınamaz. Devam etmeden önce mevcut verinizin yedeğini almanız önerilir.', 'All your current records will be replaced by this backup. This cannot be undone. Backing up your current data first is recommended.', accountIndexSource],
     ['Bu işlem geri alınamaz', 'This action cannot be undone', authDeletionSource],
