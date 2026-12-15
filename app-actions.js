@@ -5,9 +5,6 @@
     'toggledrawer-1': function (event) { toggleDrawer(true); },
     'switchview-1': function (event) { switchView('vehicles'); },
     'switchview-2': function (event) { switchView('home'); },
-    'switchstatstab-1': function (event) { switchStatsTab('refuels'); },
-    'switchstatstab-2': function (event) { switchStatsTab('costs'); },
-    'switchstatstab-3': function (event) { switchStatsTab('distance'); },
     'switchview-3': function (event) { switchView('expenses'); },
     'savephotonbasesetting-1': function (event) { savePhotonBaseSetting(); },
     'document-getelementbyid-1': function (event) { document.getElementById('report-period-summary').scrollIntoView({behavior:'smooth',block:'center'}); },
@@ -24,9 +21,9 @@
     'toggledrawer-2': function (event) { toggleDrawer(false); },
     'toggledrawer-3': function (event) { toggleDrawer(false); if(window.YakitAuth) window.YakitAuth.open(); },
     'drawer-alarm': function () { switchView('maintenance'); },
-    'drawer-charts': function () { switchView('stats'); switchStatsTab('refuels'); document.getElementById('chart-consumption').scrollIntoView({behavior:'smooth',block:'center'}); },
+    'drawer-charts': function () { switchView('stats'); window.OktanoteStatsCharts.goTo(0); },
     'drawer-map': function () { toggleDrawer(false); openStationPicker('map', true); },
-    'drawer-cost-stats': function () { switchView('stats'); switchStatsTab('costs'); },
+    'drawer-cost-stats': function () { switchView('stats'); window.OktanoteStatsCharts.goTo(1); },
     'opendrawersubmenu-1': function (event) { openDrawerSubmenu('settings'); },
     'switchview-8': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Genel tercihler'); toggleDrawer(false); },
     'switchview-9': function (event) { switchView('settings'); YakitSettingsUI.openGroup('Hava durumu'); toggleDrawer(false); },
@@ -137,7 +134,6 @@
   bind(['report-period-mode'], 'change', event => YakitAdvancedReports.changeMode(event.currentTarget.value));
   bind(['report-month', 'report-year', 'report-start', 'report-end'], 'change', () => YakitAdvancedReports.refresh());
   bind(['refuel-photo-camera', 'refuel-photo-files'], 'change', event => handleRefuelPhotos(event));
-  bind(['stats-tab-refuels', 'stats-tab-costs', 'stats-tab-distance'], 'keydown', event => statsTabKeydown(event));
   bind(['station-search-input'], 'keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); searchStations(); }
   });

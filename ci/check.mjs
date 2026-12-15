@@ -374,7 +374,7 @@ ok('account opens the account screen directly', /data-app-action="toggledrawer-3
 const authSource = readFileSync(join(root, 'auth.js'), 'utf8');
 ok('account screen includes home navigation and sign-out action', /data-auth-home/.test(authSource) && /oktanote-auth-signout/.test(authSource));
 ok('vehicle management remains a separate top-level drawer item', /data-app-action="opendrawersubmenu-3" class="drawer-menu-item"/.test(drawerMarkup));
-ok('other costs have a dedicated list view and analysis shortcut', /id="view-expenses"/.test(indexHtml) && /function renderExpensesList\(\)/.test(indexHtml) && /Diğer maliyet kayıtları/.test(indexHtml));
+ok('other costs have a dedicated list view and monthly chart', /id="view-expenses"/.test(indexHtml) && /function renderExpensesList\(\)/.test(indexHtml) && readFileSync(join(root, 'stats-charts.js'), 'utf8').includes("id:'monthly-cost'"));
 ok('drawer shows current app version', /id="drawer-app-version"/.test(indexHtml) && /drawerVersion\.textContent = 'v' \+ S\.APP_VERSION/.test(settingsUi));
 ok('PWA controls moved to Info settings', /Çevrimdışı kullanım ve PWA/.test(settingsUi) && !/id="pwa-check-btn"/.test(indexHtml));
 ok('PWA buttons use delegated events', /document\.addEventListener\('click', \(event\) =>/.test(pwaJs) && /target\.id === 'pwa-check-btn'/.test(pwaJs));
@@ -1497,7 +1497,7 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
 {
   const source = indexAndApp;
   const stationsSource = readFileSync(join(root, 'stations.js'), 'utf8');
-  ok('stats tabs expose linked ARIA semantics and keyboard handling', /role="tablist"/.test(source) && /statsTabKeydown\(event\)/.test(readFileSync(join(root, 'app-actions.js'), 'utf8')) && /aria-labelledby="stats-tab-refuels"/.test(source));
+  ok('stats carousel has labelled keyboard-accessible navigation', source.includes('id="stats-carousel"') && source.includes('id="stats-prev"') && source.includes('id="stats-next"') && !source.includes('id="stats-tab-refuels"'));
   ok('navigation exposes current page and station headers have column scope', source.includes("setAttribute('aria-current', 'page')") && /<th scope="col"/.test(stationsSource));
 }
 
@@ -1559,10 +1559,10 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
   for (const id of ['report-month', 'report-year', 'report-start', 'report-end']) fire(id, 'change');
   fire('refuel-photo-camera', 'change'); fire('refuel-photo-files', 'change');
   ok('report and photo change listeners keep current values and original event targets', hits.join(',') === 'year,refresh,refresh,refresh,refresh,refuel-photo-camera,refuel-photo-files');
-  hits.length = 0; for (const id of ['stats-tab-refuels', 'stats-tab-costs', 'stats-tab-distance']) fire(id, 'keydown', 'ArrowRight');
+  hits.length = 0;
   const other = fire('station-search-input', 'keydown', 'x'), station = fire('station-search-input', 'keydown', 'Enter');
   const map = fire('trip-map-search', 'keydown', 'Enter');
-  ok('keyboard listeners preserve tab targets and station Enter prevention', hits.join(',') === 'stats-tab-refuels,stats-tab-costs,stats-tab-distance,station,map' && !other.prevented && station.prevented && !map.prevented);
+  ok('keyboard listeners preserve station Enter prevention', hits.join(',') === 'station,map' && !other.prevented && station.prevented && !map.prevented);
 }
 
 // Execute the actual visibility dispatcher with isolated render spies.
@@ -1681,4 +1681,6 @@ ok('refuel cards expose details and safe asynchronous thumbnails', appSource.inc
 // Report cards use explicit categories, complete intervals, and selected periods.
 const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
 for (const result of runReportWidgetChecks()) ok(result.name, result.passed);
+const { runStatsChartsChecks } = await import('./stats-charts-runtime.mjs');
+for (const result of runStatsChartsChecks()) ok(result.name, result.passed);
 process.exit(fail ? 1 : 0);
