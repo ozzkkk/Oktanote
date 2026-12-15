@@ -89,7 +89,7 @@
 - [ ] **8.7 `contact.js:14` + `legal.js:16` e-posta açık** (`o.elver@gmail.com`) — spam botuna açık; obfuscate veya form servisi (mailto kalabilir).
 - [x] **8.8 `resetDemoData` (`index.html:1672`) async değil** — `resetAllData()`/`idbClearPhotos()` await edilmiyor → sıfırlama sırası garanti değil; `async/await` zinciri kur. → **Yapıldı:** Ayar/yedek ve fotoğraf temizliği sırayla beklenir; işlem sırasında etkileşim engellenir, hata durumunda kısmi sıfırlama uyarılır.
 - [x] **8.9 Erişilebilirlik boşlukları:** aktif menüde `aria-current` yok, istatistik sekmelerinde `role="tablist"` yok, tablolarda `<th scope>` yok. → **Yapıldı:** Etkin menü, klavye destekli istatistik sekmeleri ve istasyon tablosu başlıkları erişilebilirlik nitelikleriyle güncellendi.
-- [ ] **8.10 Repo ağırlığı:** repo 7,3 MB (`tur.traineddata.gz` 2 MB + wasm 3,9 MB Git'te) + APP_SHELL ilk açılış ≈1,4 MB → Git LFS/release asset seçeneğini değerlendir (GH Pages uyumuyla).
+- [x] **8.10 Repo ağırlığı değerlendirmesi.** İzlenen dosyalar yaklaşık 8,34 MB; OCR çekirdeği ve Türkçe model yaklaşık 5,90 MB. Git LFS ve release varlığı seçenekleri değerlendirildi; GitHub Pages dağıtımı ve çevrimdışı OCR için ek işlem/test gerektirir. Öneri mevcut dosyaları korumak; taşıma yapılmadı.
 
 ## ✅ İyi durumda — bunlara dokunma (doğrulandı)
 

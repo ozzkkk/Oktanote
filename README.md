@@ -30,6 +30,10 @@ Bakım, bütçe ve yedek hatırlatmaları uygulama açıkken kontrol edilir. İz
 - Ayarlar’daki tüm verileri sıfırlama işlemi yerel kayıtları, fotoğrafları ve uygulama içi yedekleri siler; boş bir araç bırakır. Önce yedek alın.
 - Fiş OCR, harita, hava durumu, GPS ve raporlama özellikleri bulunur. Harita ve hava durumu internet gerektirir; OCR dosyaları ilk kullanımda indirilir. Fiş okurken **İptal et** mevcut taramayı bırakır; **Bu okuma yeterli** devam eden okuma ve alan doğrulamaları tamamlanınca erken sonuç gösterir. Erken sonuçlar dahil tüm alanlar kaydetmeden önce kontrol edilmelidir. Motor ilk kez hazırlanırken iptal, arayüzü hemen serbest bırakır; başlamış motor hazırlığı arka planda tamamlanıp başka tarama kullanmıyorsa temizlenir.
 
+## OCR dosyaları ve depo boyutu
+
+Değerlendirmede izlenen dosyaların toplamı yaklaşık 8,34 MB (Git geçmişi hariç), OCR çekirdeği ve Türkçe model birlikte yaklaşık 5,90 MB olarak ölçüldü. OCR motor dosyaları ana kabuktan ayrı önbellektedir; ilk kullanımda veya isteğe bağlı önbelleğe alma sırasında indirilir. Git LFS işaretçileriyle yayın yapmamak için Pages iş akışında gerçek dosyaların indirilmesi gerekir; kota ve dağıtım maliyeti de değerlendirilmelidir. Release varlıkları ise farklı adres, yönlendirme ve erişim/önbellek davranışının doğrulanmasını gerektirir. Mevcut boyut ve çevrimdışı çalışma önceliği nedeniyle öneri, dosyaları şimdilik depoda tutmaktır; taşıma yapılmamıştır.
+
 ## Sürüm yönetimi
 
 Ana uygulama kodu `app.js` (durum ve başlatma), `app-refuel.js`, `app-vehicles.js` ve `app-render.js` dosyalarına ayrılmıştır. Bunlar `index.html` sonunda belirtilen sırayla yüklenen klasik scriptlerdir ve mevcut ortak uygulama kapsamını paylaşır. Ana sayfanın tıklama eylemleri `app-actions.js` içindeki açık eylem listesine ve `data-app-action` niteliklerine bağlıdır; değişiklik yaparken yeni eylemi listeye ve çevrimdışı kabuğa dahil edilen ilgili dosyaya ekleyin. Diğer modüllerde ve tıklama dışı olaylarda satır içi işlemler bulunabileceğinden bu değişiklik tek başına CSP'yi sıkılaştırmaz.
