@@ -1497,7 +1497,7 @@ ok('reset preserves cloud sync baselines for remote deletion propagation', appHt
 {
   const source = indexAndApp;
   const stationsSource = readFileSync(join(root, 'stations.js'), 'utf8');
-  ok('stats carousel has labelled keyboard-accessible navigation', source.includes('id="stats-carousel"') && source.includes('id="stats-prev"') && source.includes('id="stats-next"') && !source.includes('id="stats-tab-refuels"'));
+  ok('stats carousel has labelled keyboard-accessible navigation', source.includes('id="stats-carousel"') && source.includes('id="stats-tabs"') && source.includes('role="tablist"') && !source.includes('id="stats-tab-refuels"'));
   ok('navigation exposes current page and station headers have column scope', source.includes("setAttribute('aria-current', 'page')") && /<th scope="col"/.test(stationsSource));
 }
 
