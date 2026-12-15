@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { execFileSync } from 'node:child_process';
+import { webcrypto } from 'node:crypto';
 
 const root = process.cwd();
 let fail = 0;
@@ -220,18 +221,9 @@ ok('settings category navigation validates selection', /SETTINGS_GROUPS\.indexOf
 const syncSource = readFileSync(join(root, 'sync.js'), 'utf8');
 ok('cloud sync is opt-in by default', /function enabled\(\)[^\n]*getItem\(ENABLED_KEY\) === 'true'/.test(syncSource) && /oktanote-cloud-sync-enabled-v1/.test(syncSource));
 ok('cloud sync takes a local safety backup before reading/writing cloud records', /createLocalBackup\('safety'\)/.test(syncSource) && syncSource.indexOf("createLocalBackup('safety')") < syncSource.indexOf("from('user_records').select"));
-ok('cloud sync detects divergent edits before cloud writes', /plan\.conflicts\.length/.test(syncSource) && syncSource.indexOf('plan.conflicts.length') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
 ok('cloud sync does not embed service-role or secret keys', !/service_role|SUPABASE_SERVICE_ROLE_KEY|sb_secret_/i.test(syncSource));
-ok('cloud sync checks for local edits during transfer', /latestLocalMap/.test(syncSource) && /Senkronizasyon sırasında cihazda yeni değişiklik/.test(syncSource));
-ok('cloud sync uses optimistic revision checks for updates', /eq\('revision', remoteState\.revisions\[key\]\)/.test(syncSource) && /updated\.data\.length !== 1/.test(syncSource));
-ok('cloud sync uses revision checks for deletes', /eq\('revision', remoteState\.revisions\[deleteKey\]\)/.test(syncSource));
-ok('cloud photos are SHA-256 checked before reuse', /async function sha256\(blob\)/.test(syncSource) && /remoteHash !== localHash/.test(syncSource));
 ok('photo deletion API removes a local IndexedDB photo', /deletePhoto: async \(id\) => \{ await idbDeletePhotos\(\[String\(id\)\]\)/.test(accountIndexSource));
 ok('photo sync stores a per-account photo baseline', /PHOTO_BASELINE_PREFIX/.test(syncSource) && /writePhotoBaseline\(user\.id, photoStats\.photoIds\)/.test(syncSource));
-ok('photo sync tombstones locally deleted cloud photos only after a prior baseline', /if \(previousIds\)/.test(syncSource) && /update\(\{ deleted_at: new Date\(\)\.toISOString\(\) \}\)/.test(syncSource));
-ok('photo sync never downloads tombstoned photos', /if \(item\.deleted_at \|\| localIds\.has\(remoteId\)\) continue/.test(syncSource));
-ok('photo sync removes tombstoned photos from other devices', /if \(deletedItem\.deleted_at && localById\[deletedId\]\)/.test(syncSource) && /window\.YakitApp\.deletePhoto\(deletedId\)/.test(syncSource));
-ok('photo IDs with cloud tombstones cannot be uploaded again', /if \(existing && existing\.deleted_at\)/.test(syncSource));
 ok('photo tombstone migration is included', existsSync(join(root, 'supabase/migrations/20261201000200_photo_deletion_tombstones.sql')));
 ok('service worker cache has an independent revision', cacheVer === expectedCache && cacheVer !== appVer);
 
@@ -239,6 +231,8 @@ ok('cloud photo uploads never overwrite existing objects', /upsert: false/.test(
 ok('cloud photo type and size limits are validated before record writes', /function validatePhotos\(photos\)/.test(syncSource) && /15 \* 1024 \* 1024/.test(syncSource) && syncSource.indexOf('validatePhotos(localPhotos)') < syncSource.indexOf('for (var i = 0; i < plan.upserts.length; i++)'));
 ok('account UI exposes explicit cloud sync controls', /YakitSync\.renderPanel\(\)/.test(readFileSync(join(root, 'auth.js'), 'utf8')) && /YakitSync\.bindPanel/.test(readFileSync(join(root, 'auth.js'), 'utf8')));
 ok('service worker precaches cloud sync module', /'\.\/sync\.js'/.test(sw));
+const syncPlanSource = readFileSync(join(root, 'sync-plan.js'), 'utf8');
+ok('pure sync planner loads before sync and is cached offline', indexAndApp.indexOf('src="./sync-plan.js"') < indexAndApp.indexOf('src="./sync.js"') && sw.includes("'./sync-plan.js'"));
 
 const indexHtml = indexAndApp;
 ok('app blocks writes while recovery is required', indexHtml.includes('if (dataRecoveryRequired)') && indexHtml.includes('return false;'));
@@ -389,14 +383,189 @@ ok('backup rejects unsupported format version', !!validateBackup({
 
 ok('cloud conflicts are persisted per account', /CONFLICT_PREFIX/.test(syncSource) && /writeConflictState\(user\.id, plan\.conflictItems\)/.test(syncSource));
 ok('cloud conflicts show both local and cloud snapshots', /İki sürümü karşılaştır/.test(syncSource) && /Bu cihazdaki sürüm/.test(syncSource) && /Buluttaki sürüm/.test(syncSource));
-ok('cloud conflict choices are fingerprint-bound', /choice\.fingerprint === fingerprint/.test(syncSource) && /firstChoice\.fingerprint === firstFingerprint/.test(syncSource));
 ok('cloud conflict resolution requires a choice for every item', /allChosen/.test(syncSource) && /Seçimleri uygula ve senkronize et/.test(syncSource));
 ok('resolved conflict state is cleared only after successful baseline write', syncSource.indexOf('writeBaseline(user.id, finalMap)') < syncSource.indexOf('localStorage.removeItem(conflictKey(user.id))'));
-ok('app-state budgets merge by individual budget ID', syncSource.includes('function mergeAppState(') && syncSource.includes('app_state/budgets/'));
-ok('different edits to the same budget remain conflicts', syncSource.includes('localChanged && remoteChanged && !same(l, r)'));
-ok('active vehicle selection is validated against merged vehicles', syncSource.includes('validIds.has(localActive)') && syncSource.includes('validIds.has(remoteActive)'));
-ok('app-state merge writes its merged state to the dedicated collection', syncSource.includes("collection: 'app_state', record_id: '__app_state__', data: app.value"));
 
+
+// Test the real pure sync planner's decisions rather than searching for code text.
+{
+  const sandbox = { window: {} };
+  runInNewContext(syncPlanSource, sandbox);
+  const P = sandbox.window.OktanoteSyncPlan, appKey = 'app_state/__app_state__';
+  const app = { budgets: {}, activeVehicleId: 'v1' }, vehicle = { id: 'v1', name: 'Car' };
+  const base = { 'vehicles/v1': vehicle, 'refuels/r1': { id: 'r1', totalCost: 100 }, [appKey]: app };
+  const changed = n => ({ id: 'r1', totalCost: n });
+  const local = { ...base, 'refuels/r1': changed(120) }, remote = { ...base, 'refuels/r1': changed(130) };
+  const conflict = P.planMerge(local, remote, base);
+  const fingerprint = conflict.conflictItems.find(x => x.key === 'refuels/r1').fingerprint;
+  const resolve = (side, fp = fingerprint) => ({ 'refuels/r1': { side, fingerprint: fp } });
+  ok('planner equality ignores object property order but preserves array order', P.same({ a: 1, b: 2 }, { b: 2, a: 1 }) && !P.same([1, 2], [2, 1]));
+  ok('planner identifies concurrent divergent edits with explicit snapshots', conflict.conflicts.includes('refuels/r1') && conflict.conflictItems[0].local.totalCost === 120 && conflict.conflictItems[0].remote.totalCost === 130 && P.detectConflicts(local, remote, base).length === 1);
+  const keepLocal = P.planMerge(local, remote, base, resolve('local'));
+  ok('planner applies valid local conflict choice', keepLocal.conflicts.length === 0 && keepLocal.merged['refuels/r1'].totalCost === 120 && keepLocal.upserts.some(x => x.record_id === 'r1' && x.data.totalCost === 120));
+  const keepRemote = P.planMerge(local, remote, base, resolve('remote'));
+  ok('planner applies valid remote conflict choice without overwrite', keepRemote.conflicts.length === 0 && keepRemote.merged['refuels/r1'].totalCost === 130 && !keepRemote.upserts.some(x => x.record_id === 'r1'));
+  ok('planner rejects outdated fingerprints and invalid choice sides', P.planMerge(local, remote, base, resolve('local', 'old')).conflicts.includes('refuels/r1') && P.planMerge(local, remote, base, resolve('other')).conflicts.includes('refuels/r1'));
+  const localDeleted = { 'vehicles/v1': vehicle, [appKey]: app };
+  const deleteConflict = P.planMerge(localDeleted, remote, base);
+  const deleteItem = deleteConflict.conflictItems.find(x => x.key === 'refuels/r1');
+  ok('local deletion versus remote edit remains a conflict before a decision', !!deleteItem && !deleteConflict.deletes.includes('refuels/r1'));
+  const deletePlan = P.planMerge(localDeleted, remote, base, { 'refuels/r1': { side: 'local', fingerprint: deleteItem.fingerprint } });
+  ok('choosing local deletion explicitly schedules cloud deletion', !deletePlan.conflicts.length && deletePlan.deletes.includes('refuels/r1') && !Object.hasOwn(deletePlan.merged, 'refuels/r1'));
+  const keepEdit = P.planMerge(localDeleted, remote, base, { 'refuels/r1': { side: 'remote', fingerprint: deleteItem.fingerprint } });
+  ok('choosing remote edit over local deletion keeps record', keepEdit.merged['refuels/r1'].totalCost === 130 && !keepEdit.deletes.includes('refuels/r1'));
+  const localChangeRemoteDelete = P.planMerge(local, localDeleted, base);
+  const remoteDeletion = localChangeRemoteDelete.conflictItems.find(x => x.key === 'refuels/r1');
+  const remoteDeletionPlan = P.planMerge(local, localDeleted, base, { 'refuels/r1': { side: 'remote', fingerprint: remoteDeletion.fingerprint } });
+  ok('choosing remote deletion removes the merged local record', !remoteDeletionPlan.conflicts.length && !Object.hasOwn(remoteDeletionPlan.merged, 'refuels/r1'));
+  const first = P.planMerge({ 'vehicles/v1': vehicle, [appKey]: app }, { 'vehicles/v2': { id: 'v2' } }, null);
+  ok('first sync preserves disjoint records without treating omissions as deletions', !!first.merged['vehicles/v1'] && !!first.merged['vehicles/v2'] && first.deletes.length === 0);
+  const cleanDeletion = P.planMerge(localDeleted, base, base);
+  ok('unchanged cloud record is deleted when locally deleted since baseline', cleanDeletion.deletes.includes('refuels/r1'));
+  const budgets = P.mergeAppState({ budgets: { a: 200, b: 100 }, activeVehicleId: 'missing' }, { budgets: { a: 100, b: 300 }, activeVehicleId: 'v1' }, { budgets: { a: 100, b: 100 } }, [vehicle], {});
+  ok('independent budget edits merge by vehicle and validate active vehicle', budgets.conflicts.length === 0 && budgets.value.budgets.a === 200 && budgets.value.budgets.b === 300 && budgets.value.activeVehicleId === 'v1');
+  const budgetConflict = P.mergeAppState({ budgets: { a: 200 } }, { budgets: { a: 300 } }, { budgets: { a: 100 } }, [vehicle], {});
+  const budgetItem = budgetConflict.conflictItems[0];
+  const budgetFixed = P.mergeAppState({ budgets: { a: 200 } }, { budgets: { a: 300 } }, { budgets: { a: 100 } }, [vehicle], { [budgetItem.key]: { side: 'local', fingerprint: budgetItem.fingerprint } });
+  ok('same-budget divergence requires a fingerprint-bound decision', budgetConflict.conflicts.includes('app_state/budgets/a') && budgetFixed.conflicts.length === 0 && budgetFixed.value.budgets.a === 200);
+  const budgetDeleteConflict = P.mergeAppState({ budgets: {} }, { budgets: { a: 300 } }, { budgets: { a: 100 } }, [vehicle], {});
+  const budgetDeleteItem = budgetDeleteConflict.conflictItems[0];
+  const budgetDeleteFixed = P.mergeAppState({ budgets: {} }, { budgets: { a: 300 } }, { budgets: { a: 100 } }, [vehicle], { [budgetDeleteItem.key]: { side: 'local', fingerprint: budgetDeleteItem.fingerprint } });
+  ok('a resolved budget deletion is reflected in merged app state', budgetDeleteConflict.conflicts.length === 1 && !budgetDeleteFixed.conflicts.length && !Object.hasOwn(budgetDeleteFixed.value.budgets, 'a'));
+
+  const legacy = P.remoteToMap([{ collection: 'budgets', record_id: '__app_state__', data: app, revision: 5 }]);
+  ok('legacy app-state row is mapped logically while preserving physical revision', legacy.map[appKey].activeVehicleId === 'v1' && legacy.revisions[appKey] === 5 && legacy.physical[appKey].collection === 'budgets');
+  let duplicateRejected = false;
+  try { P.remoteToMap([{ collection: 'budgets', record_id: '__app_state__', data: app, revision: 1 }, { collection: 'app_state', record_id: '__app_state__', data: app, revision: 2 }]); } catch (_) { duplicateRejected = true; }
+  ok('duplicate logical app-state records are rejected', duplicateRejected);
+  const original = { vehicles: [vehicle], refuels: [changed(100)], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}, activeVehicleId: 'v1', extra: 'kept' };
+  const originalJson = JSON.stringify(original); const map = P.stateToMap(original), restored = P.mapToState(map, original);
+  ok('state-map round trip preserves records and unrelated state without mutating input', restored.refuels[0].totalCost === 100 && restored.vehicles[0].id === 'v1' && restored.extra === 'kept' && JSON.stringify(original) === originalJson);
+}
+
+// Exercise sync orchestration with an in-memory Supabase-like client; no network or real account.
+{
+  function fixture(opts = {}) {
+    const records = (opts.rows || []).map(row => JSON.parse(JSON.stringify(row)));
+    const calls = [], store = new Map([['oktanote-cloud-sync-enabled-v1', 'true']]);
+    const remotePhotos = (opts.remotePhotos || []).map(row => JSON.parse(JSON.stringify(row)));
+    const localPhotos = (opts.localPhotos || []).slice();
+    if (opts.baseline) store.set('oktanote-cloud-sync-baseline-v1:u1', JSON.stringify(opts.baseline));
+    if (opts.photoBaseline) store.set('oktanote-cloud-sync-photo-baseline-v1:u1', JSON.stringify(opts.photoBaseline));
+    let local = JSON.parse(JSON.stringify(opts.local));
+    const storage = { getItem: key => store.has(key) ? store.get(key) : null,
+      setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key) };
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      storage: { from: () => ({ download: async path => ({ data: opts.photoFiles && opts.photoFiles[path], error: opts.photoFiles && opts.photoFiles[path] ? null : Error('missing object') }) }) },
+      from(table) {
+        let mode = '', data, filters = [];
+        const query = {
+          select() { if (!mode) mode = 'read'; return query; },
+          update(value) { mode = 'update'; data = value; return query; },
+          insert(value) { mode = 'insert'; data = value; return query; },
+          delete() { mode = 'delete'; return query; },
+          eq(key, value) { filters.push([key, value]); return query; },
+          is(key, value) { filters.push([key, value]); return query; },
+          then(resolve, reject) {
+            return Promise.resolve().then(() => {
+              if (table === 'user_photos') {
+                if (mode === 'read') { if (opts.onPhotos) opts.onPhotos(local); return { data: clone(remotePhotos), error: null }; }
+                calls.push({ mode: 'photo-' + mode, filters: filters.slice() });
+                const photo = remotePhotos.find(row => filters.every(([key, value]) => row[key] === value));
+                if (mode === 'update' && photo) Object.assign(photo, clone(data));
+                return { data: photo || null, error: null };
+              }
+              if (table !== 'user_records') throw new Error('Unexpected mock table ' + table);
+              if (mode === 'read') return { data: clone(records), error: null };
+              calls.push({ mode, filters: filters.slice(), data });
+              if (opts.onWrite) opts.onWrite(local);
+              if (opts.revisionRace && (mode === 'update' || mode === 'delete')) return { data: [], error: null };
+              if (mode === 'insert') { records.push({ ...clone(data), revision: 1 }); return { data: [{ revision: 1 }], error: null }; }
+              const index = records.findIndex(row => filters.every(([key, value]) => row[key] === value));
+              if (index < 0) return { data: [], error: null };
+              if (mode === 'delete') { const [row] = records.splice(index, 1); return { data: [{ record_id: row.record_id }], error: null }; }
+              Object.assign(records[index], clone(data)); records[index].revision++;
+              return { data: [{ revision: records[index].revision }], error: null };
+            }).then(resolve, reject);
+          }
+        };
+        return query;
+      }
+    };
+    const win = { addEventListener() {}, crypto: webcrypto, YakitAuth: { getClient: async () => client },
+      YakitSettings: { createLocalBackup: async () => { calls.push({ mode: 'backup' }); if (opts.backupError) throw Error('backup failed'); return {}; } },
+      YakitApp: { getState: () => local, getAllPhotos: async () => localPhotos.slice(), replaceState: state => { local = clone(state); },
+        putPhoto: async (id, blob) => { localPhotos.push({ id, blob }); }, deletePhoto: async id => { const idx = localPhotos.findIndex(p => p.id === id); if (idx >= 0) localPhotos.splice(idx, 1); } } };
+    const ctx = { window: win, document: { addEventListener() {} }, localStorage: storage, console, Blob, Set, Map, Date, JSON, Object, Array, Number, String, Promise, Error, Uint8Array };
+    runInNewContext(syncPlanSource, ctx);
+    runInNewContext(syncSource, ctx);
+    return { api: win.YakitSync, planner: win.OktanoteSyncPlan, calls, store, records, localPhotos, remotePhotos, state: () => local };
+  }
+  const app = { budgets: {}, activeVehicleId: 'v1' }, v = { id: 'v1', name: 'Car' }, old = { id: 'r1', totalCost: 100 }, cloudEdit = { id: 'r1', totalCost: 130 };
+  const local = { vehicles: [v], refuels: [], expenses: [], trips: [], reminders: [], recurring: [], budgets: {}, activeVehicleId: 'v1' };
+  const baseline = { 'vehicles/v1': v, 'refuels/r1': old, 'app_state/__app_state__': app };
+  const rows = [{ user_id: 'u1', collection: 'vehicles', record_id: 'v1', data: v, revision: 1 },
+    { user_id: 'u1', collection: 'refuels', record_id: 'r1', data: cloudEdit, revision: 2 },
+    { user_id: 'u1', collection: 'app_state', record_id: '__app_state__', data: app, revision: 1 }];
+  const f = fixture({ local, baseline, rows });
+  let conflictError = false;
+  try { await f.api.syncNow(); } catch (e) { conflictError = /Çakışan kayıtlar/.test(e.message); }
+  const pending = JSON.parse(f.store.get('oktanote-cloud-sync-conflicts-v1:u1'));
+  ok('sync integration backs up and stops before writes on a deletion/edit conflict', conflictError && f.calls.length === 1 && f.calls[0].mode === 'backup' && f.records.length === 3 && pending.items.some(x => x.key === 'refuels/r1'));
+  const item = pending.items.find(x => x.key === 'refuels/r1');
+  pending.choices[item.key] = { side: 'local', fingerprint: item.fingerprint };
+  f.store.set('oktanote-cloud-sync-conflicts-v1:u1', JSON.stringify(pending));
+  await f.api.syncNow();
+  const deletion = f.calls.find(x => x.mode === 'delete');
+  ok('sync integration applies selected local deletion using cloud revision', !!deletion && deletion.filters.some(([k, val]) => k === 'revision' && val === 2) && !f.records.some(r => r.record_id === 'r1') && !f.store.has('oktanote-cloud-sync-conflicts-v1:u1'));
+  await f.api.syncNow();
+  ok('selected deletion stays deleted on the next sync', !f.records.some(r => r.record_id === 'r1') && f.state().refuels.length === 0);
+  const disabled = fixture({ local, baseline, rows });
+  disabled.store.set('oktanote-cloud-sync-enabled-v1', 'false');
+  let disabledRejected = false; try { await disabled.api.syncNow(); } catch (e) { disabledRejected = /etkinleştirin/.test(e.message); }
+  ok('disabled sync fails before backup and cloud writes', disabledRejected && disabled.calls.length === 0);
+  const failBackup = fixture({ local, baseline, rows, backupError: true });
+  let backupError = false; try { await failBackup.api.syncNow(); } catch (_) { backupError = true; }
+  ok('sync integration does not write when safety backup fails', backupError && failBackup.calls.length === 1 && failBackup.records.length === 3);
+  const editLocal = { ...local, refuels: [{ id: 'r1', totalCost: 120 }] };
+  const unchangedRows = rows.map(r => r.record_id === 'r1' ? { ...r, data: old } : r);
+  const racing = fixture({ local: editLocal, baseline, rows: unchangedRows, revisionRace: true });
+  let raced = false; try { await racing.api.syncNow(); } catch (e) { raced = /eşzamanlı değiştirildi/.test(e.message); }
+  ok('sync integration rejects cloud revision races without advancing baseline', raced && JSON.parse(racing.store.get('oktanote-cloud-sync-baseline-v1:u1'))['refuels/r1'].totalCost === 100 && racing.records.find(r => r.record_id === 'r1').data.totalCost === 100);
+  const deletionRace = fixture({ local, baseline, rows, revisionRace: true });
+  try { await deletionRace.api.syncNow(); } catch (_) {}
+  const pendingDelete = JSON.parse(deletionRace.store.get('oktanote-cloud-sync-conflicts-v1:u1'));
+  const deleteItem = pendingDelete.items.find(x => x.key === 'refuels/r1');
+  pendingDelete.choices[deleteItem.key] = { side: 'local', fingerprint: deleteItem.fingerprint };
+  deletionRace.store.set('oktanote-cloud-sync-conflicts-v1:u1', JSON.stringify(pendingDelete));
+  let deletionRaced = false; try { await deletionRace.api.syncNow(); } catch (e) { deletionRaced = /başka bir cihazda değiştirildi/.test(e.message); }
+  ok('sync integration preserves cloud record and pending choice on delete revision race', deletionRaced && deletionRace.records.some(r => r.record_id === 'r1') && deletionRace.store.has('oktanote-cloud-sync-conflicts-v1:u1') && JSON.parse(deletionRace.store.get('oktanote-cloud-sync-baseline-v1:u1'))['refuels/r1'].totalCost === 100);
+  const localDuringWrite = fixture({ local: editLocal, baseline, rows: unchangedRows, onWrite: state => { state.refuels[0].totalCost = 999; } });
+  let changedDuringWrite = false; try { await localDuringWrite.api.syncNow(); } catch (e) { changedDuringWrite = /cihazda yeni değişiklik/.test(e.message); }
+  ok('sync integration never replaces newer local changes made during record writes', changedDuringWrite && localDuringWrite.state().refuels[0].totalCost === 999 && JSON.parse(localDuringWrite.store.get('oktanote-cloud-sync-baseline-v1:u1'))['refuels/r1'].totalCost === 100);
+
+  const localRace = fixture({ local: editLocal, baseline, rows: unchangedRows, onPhotos: state => { state.refuels[0].totalCost = 999; } });
+  let localChanged = false; try { await localRace.api.syncNow(); } catch (e) { localChanged = /cihaz kayıtları değişti/.test(e.message); }
+  ok('sync integration aborts record writes when local data changes during photo sync', localChanged && !localRace.calls.some(c => c.mode === 'update' || c.mode === 'delete' || c.mode === 'insert') && localRace.state().refuels[0].totalCost === 999);
+  const blob = new Blob(['one'], { type: 'image/png' });
+  const tombstone = { user_id: 'u1', photo_id: 'p1', storage_path: 'u1/p1', mime_type: 'image/png', metadata: {}, deleted_at: '2026-01-01T00:00:00Z' };
+  const photoDeletion = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [tombstone], localPhotos: [{ id: 'p1', blob }] });
+  await photoDeletion.api.syncNow();
+  ok('cloud photo tombstone removes the matching local photo without reupload', photoDeletion.localPhotos.length === 0 && !photoDeletion.calls.some(c => c.mode === 'photo-insert'));
+  const activePhoto = { ...tombstone, deleted_at: null };
+  const photoDeleteLocal = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [activePhoto], photoBaseline: ['p1'] });
+  await photoDeleteLocal.api.syncNow();
+  ok('previously synced local photo deletion creates a cloud tombstone', !!photoDeleteLocal.remotePhotos[0].deleted_at && photoDeleteLocal.calls.some(c => c.mode === 'photo-update'));
+  const firstDevice = fixture({ local, baseline: { 'vehicles/v1': v, 'app_state/__app_state__': app }, rows: [rows[0], rows[2]], remotePhotos: [activePhoto], photoFiles: { 'u1/p1': blob } });
+  await firstDevice.api.syncNow();
+  ok('first device downloads cloud photos instead of deleting them', !firstDevice.remotePhotos[0].deleted_at && firstDevice.localPhotos.some(p => p.id === 'p1') && !firstDevice.calls.some(c => c.mode === 'photo-update'));
+  const conflictPhoto = fixture({ local: editLocal, baseline, rows: unchangedRows, remotePhotos: [{ ...activePhoto, metadata: { sha256: 'different' } }], localPhotos: [{ id: 'p1', blob }] });
+  let photoMismatch = false; try { await conflictPhoto.api.syncNow(); } catch (e) { photoMismatch = /farklı bir fotoğraf/.test(e.message); }
+  ok('photo hash conflict blocks record writes and never overwrites photo', photoMismatch && !conflictPhoto.calls.some(c => c.mode === 'update' || c.mode === 'insert' || c.mode === 'delete'));
+
+}
 
 const ocrSource = readFileSync(join(root, 'ocr.js'), 'utf8');
 const ocrContext = { window: {}, document: { addEventListener: () => {} }, console, Date, Math, Number, String, Object, Array, Map, Set, RegExp, isFinite };
