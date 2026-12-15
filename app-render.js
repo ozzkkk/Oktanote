@@ -434,15 +434,25 @@
             tripsListEl.innerHTML = tripBrowse.items.length
                 ? tripBrowse.items.map(t => `
                     <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2">
-                        <div class="flex items-start justify-between">
-                            <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="trip-card-content">
                                 <div class="flex items-center gap-2">
                                     <span class="font-bold text-slate-800 text-sm">${escapeHtml(t.title || `${t.start} → ${t.end}`)}</span>
                                     ${t.category ? `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${escapeHtml(t.category)}</span>` : ''}
                                 </div>
                                 <div class="text-xs text-slate-600 mt-1">${escapeHtml(t.start)} → ${escapeHtml(t.end)}</div>
                             </div>
-                            <span class="font-bold text-sm text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl">${fmtDistance(t.distance, 0)}</span>
+                            <div class="trip-card-actions">
+                                <span class="font-bold text-sm text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl">${fmtDistance(t.distance, 0)}</span>
+                                <details class="trip-menu">
+                                    <summary aria-label="Gezi işlemleri"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
+                                    <div class="trip-menu-options">
+                                        <button type="button" data-app-action="trip-edit" data-tid="${escapeHtml(t.id)}">Düzenle</button>
+                                        <button type="button" data-app-action="trip-delete" data-tid="${escapeHtml(t.id)}">Sil</button>
+                                        <button type="button" data-app-action="trip-details" data-tid="${escapeHtml(t.id)}">Ayrıntılar</button>
+                                    </div>
+                                </details>
+                            </div>
                         </div>
                         <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                             <span>${escapeHtml(t.startDate || t.date || '')} ${escapeHtml(t.startTime || '')} → ${escapeHtml(t.endTime || '')}</span>

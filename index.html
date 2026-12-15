@@ -504,6 +504,7 @@
                 <button type="button" data-app-action="toggleactionsheet-6" class="trip-create-button trip-create-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Yeni kayıt ekle</span></button>
                 <button type="button" data-app-action="toggleactionsheet-7" class="trip-create-button trip-create-gps"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i><span>GPS ile kayıt oluştur</span></button>
             </div>
+            <p class="trip-gps-notice">GPS gezilerinin rotası kayıtla birlikte saklanır; bulut eşitleme açıksa hesabınıza da aktarılır.</p>
             <div id="gps-panel" class="space-y-1"></div>
             <div id="trips-browse"></div>
             <div id="trips-list" class="space-y-2.5"></div>
@@ -969,7 +970,7 @@
             <button data-app-action="document-getelementbyid-2" class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700">
                 <i class="fa-solid fa-xmark"></i>
             </button>
-            <span class="font-bold text-slate-800 text-base">Gezi Ekle</span>
+            <span id="trip-modal-title" class="font-bold text-slate-800 text-base">Gezi Ekle</span>
             <button data-app-action="savetrip-1" class="w-9 h-9 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-sm">
                 <i class="fa-solid fa-check"></i>
             </button>

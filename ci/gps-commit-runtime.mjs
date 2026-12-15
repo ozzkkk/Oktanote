@@ -56,7 +56,7 @@ function createGpsHarness(options = {}) {
     }
     throw new Error('tripMetrics function unclosed');
   })();
-  runInNewContext(source.slice(tripMetricsStart, metricsEnd) + '\n' + source.slice(stopStart, stopEnd), context, { timeout: 3000 });
+  runInNewContext(source.slice(tripMetricsStart, metricsEnd) + '\n' + source.slice(source.indexOf('  function routeSnapshot('), stopStart) + source.slice(stopStart, stopEnd), context, { timeout: 3000 });
   return { context, events };
 }
 
@@ -71,6 +71,7 @@ export function runGpsCommitChecks() {
     success.context.state.trips.length === 1 &&
     trip.id.startsWith('t') && trip.vehicleId === 'v1' &&
     JSON.parse(success.context.stateRaw()).trips.length === 1);
+  check('GPS route is persisted with the trip', trip.route.length === 2 && JSON.parse(success.context.stateRaw()).trips[0].route.length === 2);
   check('GPS trip keeps canonical kilometre metrics and stops tracking only after commit',
     trip.distance === 10 && trip.startOdo === 7778 && trip.endOdo === 7788 &&
     success.events.cleaned === 1 && success.context.points.length === 0 &&

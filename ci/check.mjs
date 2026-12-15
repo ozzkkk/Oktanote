@@ -109,6 +109,10 @@ runInNewContext(gpsSource, gpsContext, { timeout: 3000 });
 const gpsMetrics = gpsContext.window.YakitGPS.tripMetrics;
 const gpsKm = gpsMetrics(10, 7778);
 const gpsMilesMode = gpsMetrics(10, 7778); // display preference must not alter stored values
+const largeGpsRoute = Array.from({length: 2000}, (_, i) => ({lat: 41 + i / 100000, lon: 26}));
+const boundedGpsRoute = gpsContext.window.YakitGPS.routeSnapshot(largeGpsRoute);
+ok('GPS route snapshots are bounded and keep both endpoints', boundedGpsRoute.length === 1500 && boundedGpsRoute[0][0] === 41 && boundedGpsRoute.at(-1)[0] === 41.01999);
+ok('GPS route snapshot discards invalid coordinates', gpsContext.window.YakitGPS.routeSnapshot([{lat: 100, lon: 20}, {lat: 41, lon: 26}]).length === 1);
 ok('GPS stores distance in canonical kilometres', gpsKm.distance === 10 && gpsKm.startOdo === 7778 && gpsKm.endOdo === 7788);
 const gpsFraction = gpsMetrics(12.345, 1000);
 ok('GPS rounds stored kilometres consistently', gpsFraction.distance === 12.35 && gpsFraction.endOdo === 1012.35);
