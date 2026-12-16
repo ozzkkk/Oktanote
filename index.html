@@ -173,6 +173,7 @@
 <div class="app-shell" id="app">
     <!-- Üst Uygulama Barı -->
     <header id="app-header" class="bg-white px-4 py-3 flex items-center justify-between border-b border-slate-100 shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <button type="button" id="compact-home-button" data-app-action="switchview-2" aria-label="Ana sayfa" title="Ana sayfa" class="header-home-button"><i class="fa-solid fa-house" aria-hidden="true"></i></button>
         <button data-app-action="toggledrawer-1" aria-label="Menüyü aç" title="Menü" class="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700 transition">
             <i class="fa-solid fa-bars text-lg"></i>
         </button>
@@ -1256,6 +1257,7 @@
     <div id="contact-modal" style="z-index:80" class="hidden absolute inset-0 bg-white flex flex-col">
         <div class="bg-white w-full flex-1 flex flex-col max-h-full">
             <div class="flex items-center gap-2.5 p-4 pb-3 shrink-0 border-b border-slate-100">
+                <button type="button" data-app-action="contact-home" aria-label="Ana sayfa" title="Ana sayfa" class="header-home-button header-home-visible"><i class="fa-solid fa-house" aria-hidden="true"></i></button>
                 <button type="button" data-app-action="contact-open-menu" aria-label="Menüyü aç" title="Menü" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
                 <span class="w-9 h-9 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-envelope"></i></span>
                 <div class="min-w-0 flex-1">

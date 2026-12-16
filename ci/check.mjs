@@ -370,6 +370,9 @@ ok('submenu title is reflected in the compact header', indexHtml.includes("viewN
 const tripViewMarkup = indexMarkup.split('<section id="view-trips"')[1].split('</section>')[0];
 ok('trip screen offers both manual and GPS creation actions', tripViewMarkup.includes('data-app-action="toggleactionsheet-6"') && tripViewMarkup.includes('data-app-action="toggleactionsheet-7"'));
 ok('GPS cannot restart and erase an active trip', /if \(watchId != null\) \{ toast\('GPS gezisi zaten sürüyor'\); renderPanel\(\); return; \}/.test(gpsSource));
+ok('compact header includes a home button before its drawer button', indexMarkup.indexOf('id="compact-home-button"') < indexMarkup.indexOf('data-app-action="toggledrawer-1"'));
+ok('contact offers an accessible home action', indexMarkup.includes('data-app-action="contact-home"') && indexHtml.includes("'contact-home': function () { YakitContact.close(); switchView('home'); }"));
+ok('backup section updates its screen title', settingsUi.includes("heading.textContent = key === 'Yedekler' ? 'Yedekler' : 'Ayarlar'"));
 ok('contact menu button opens the main drawer', indexMarkup.includes('data-app-action="contact-open-menu"') && indexHtml.includes("'contact-open-menu': function () { YakitContact.close(); toggleDrawer(true); }"));
 ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !settingsUi.includes("'Veri',"));
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
@@ -381,7 +384,7 @@ ok('about remains reachable in settings submenu', indexHtml.includes("['Uygulama
 ok('App About drawer item opens the matching settings group', indexHtml.includes("openGroup('Uygulama hakkında')"));
 ok('account opens the account screen directly', /data-app-action="toggledrawer-3"/.test(indexMarkup) && indexAndApp.includes("toggleDrawer(false); if(window.YakitAuth) window.YakitAuth.open()"));
 const authSource = readFileSync(join(root, 'auth.js'), 'utf8');
-ok('account screen includes home navigation and sign-out action', /data-auth-home/.test(authSource) && /oktanote-auth-signout/.test(authSource));
+ok('account screen includes home, menu and sign-out actions', /data-auth-home/.test(authSource) && /data-auth-menu/.test(authSource) && /oktanote-auth-signout/.test(authSource));
 ok('vehicle management remains a separate top-level drawer item', /data-app-action="opendrawersubmenu-3" class="drawer-menu-item"/.test(drawerMarkup));
 ok('other costs have a dedicated list view and monthly chart', /id="view-expenses"/.test(indexHtml) && /function renderExpensesList\(\)/.test(indexHtml) && readFileSync(join(root, 'stats-charts.js'), 'utf8').includes("id:'monthly-cost'"));
 ok('drawer shows current app version', /id="drawer-app-version"/.test(indexHtml) && /drawerVersion\.textContent = 'v' \+ S\.APP_VERSION/.test(settingsUi));

@@ -840,6 +840,8 @@
     if (SETTINGS_GROUPS.indexOf(key) === -1) key = 'Genel tercihler';
     activeGroup = key;
     groupReturnTarget = returnTarget === 'drawer' ? 'drawer' : 'settings';
+    var app = document.getElementById('app'), heading = document.getElementById('compact-view-title');
+    if (app && app.dataset.currentView === 'settings' && heading) heading.textContent = key === 'Yedekler' ? 'Yedekler' : 'Ayarlar';
     render();
     var section = document.querySelector('[data-group-section="' + key.replace(/"/g, '\\"') + '"]');
     if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });

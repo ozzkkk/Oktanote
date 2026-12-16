@@ -15,6 +15,7 @@
   var subscription = null;
   var recoveryMode = false;
   var busy = false;
+  var authOpenVersion = 0;
 
   function ui() { return window.OktanoteUI; }
   function esc(value) { return window.OktanoteEscape(value); }
@@ -81,7 +82,16 @@
   }
   function openModalShell(title, body) {
     if (!ui()) throw new Error('Uygulama arayüzü henüz hazır değil.');
-    ui().open(MODAL_ID, title, body);
+    var modal = ui().open(MODAL_ID, title, body);
+    var header = modal && modal.querySelector('[data-modal-title]') && modal.querySelector('[data-modal-title]').parentElement;
+    if (header && !header.querySelector('[data-auth-home]')) {
+      var nav=document.createElement('div'); nav.className='auth-header-nav';
+      var home=document.createElement('button'); home.type='button'; home.setAttribute('data-auth-home','true'); home.setAttribute('aria-label','Ana sayfa'); home.title='Ana sayfa'; home.innerHTML='<i class="fa-solid fa-house" aria-hidden="true"></i>';
+      var menu=document.createElement('button'); menu.type='button'; menu.setAttribute('data-auth-menu','true'); menu.setAttribute('aria-label','Menüyü aç'); menu.title='Menü'; menu.innerHTML='<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+      home.addEventListener('click',function(){ authOpenVersion++; ui().close(MODAL_ID); if (typeof window.switchView === 'function') window.switchView('home'); });
+      menu.addEventListener('click',function(){ authOpenVersion++; ui().close(MODAL_ID); if (typeof window.toggleDrawer === 'function') window.toggleDrawer(true); });
+      nav.append(home,menu); header.insertBefore(nav,header.firstChild);
+    }
   }
   function baseNotice() {
     var syncOn = window.YakitSync && window.YakitSync.isEnabled();
@@ -167,18 +177,6 @@
         baseNotice() +
       '</div>');
     var modal = document.getElementById(MODAL_ID);
-    var header = modal && modal.querySelector('[data-modal-title]') && modal.querySelector('[data-modal-title]').parentElement;
-    if (header && !header.querySelector('[data-auth-home]')) {
-      var back = document.createElement('button');
-      back.type = 'button'; back.setAttribute('data-auth-home','true');
-      back.className = 'mr-2 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100';
-      back.innerHTML = '<i class="fa-solid fa-arrow-left"></i><span>Ana sayfa</span>';
-      back.addEventListener('click', function () {
-        if (window.OktanoteUI) window.OktanoteUI.close(MODAL_ID);
-        if (typeof window.switchView === 'function') window.switchView('home');
-      });
-      header.insertBefore(back, header.firstChild);
-    }
     var signout = document.getElementById('oktanote-auth-signout');
     if (signout) signout.addEventListener('click', function () { signOut(false); });
     var deleteAccount = document.getElementById('oktanote-auth-delete-account');
@@ -346,15 +344,17 @@
   }
   async function signOutFromMenu() { return signOut(true); }
   async function open() {
+    var openVersion = ++authOpenVersion;
     try {
       renderLoading();
       var c = await getClient();
       var result = await c.auth.getSession();
+      if (openVersion !== authOpenVersion || !document.getElementById(MODAL_ID) || document.getElementById(MODAL_ID).classList.contains('hidden')) return;
       if (result.error) throw result.error;
       if (recoveryMode) renderPasswordUpdate();
       else renderAccount(result.data.session);
     } catch (e) {
-      renderForm('signin', e.message || 'Hesap hizmetine bağlanılamadı.');
+      if (openVersion === authOpenVersion && document.getElementById(MODAL_ID) && !document.getElementById(MODAL_ID).classList.contains('hidden')) renderForm('signin', e.message || 'Hesap hizmetine bağlanılamadı.');
     }
   }
 
