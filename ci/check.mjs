@@ -375,6 +375,7 @@ ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !se
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
 const settingsDrawerSection = readFileSync(join(root, 'app.js'), 'utf8').split('settings: { title:')[1].split('records: { title:')[0];
 ok('settings submenu excludes backups and contact', !settingsDrawerSection.includes("['Yedekler'") && !settingsDrawerSection.includes("['İletişim'"));
+ok('backup group omits the close button while other groups retain it', settingsUi.includes("key === 'Yedekler' ? '' : '<button type=\"button\" data-group-close"));
 ok('settings group exposes accessible close action returning to menu', settingsUi.includes('data-group-close') && settingsUi.includes("openDrawerSubmenu('settings')"));
 ok('about remains reachable in settings submenu', indexHtml.includes("['Uygulama hakkında','circle-info'") && indexHtml.includes("openGroup('Uygulama hakkında')") && settingsUi.includes("group('Uygulama hakkında'"));
 ok('App About drawer item opens the matching settings group', indexHtml.includes("openGroup('Uygulama hakkında')"));
