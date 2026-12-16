@@ -162,6 +162,9 @@
             desc: 'Uygulama açılışında günde 1 kez, internet gerekmez', toggle: true, value: s.autoLocalBackup, action: 'toggle-local-backup' }),
       row({ icon: 'camera', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'Şimdi cihaz yedeği al',
             desc: 'Tüm kayıtlar ve fotoğraflar cihaz içinde saklanır', action: 'local-backup-now', arrow: true }),
+      row({ icon: 'cloud', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'Şimdi bulut yedeği al',
+            desc: 'Senkronizasyon açıkken fotoğraflarla yedeklenir; son 7 saklanır (yedek başına 20 MB sınırı)', action: 'cloud-backup-now', arrow: true }),
+      '<div id="cloud-backup-list" class="px-3.5 py-3 text-[11px] text-slate-400">Bulut yedekleri yükleniyor…</div>',
       row({ icon: 'file-csv', iconBg: '#dcfce7', iconFg: '#059669', title: 'CSV raporu indir',
             desc: 'Kayıtları tablo dosyası olarak dışa aktar', action: 'csv', arrow: true }),
       row({ icon: 'file-import', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'CSV içe aktar',
@@ -226,6 +229,7 @@
     refreshStorage();
     refreshOcr();
     refreshLocalBackups();
+    refreshCloudBackups();
     if (activeGroup === 'Uygulama hakkında' && pwaSettingsExpanded && window.YakitPWA) {
       window.YakitPWA.refreshStatus();
       window.YakitPWA.refreshVersionStatus();
@@ -526,6 +530,9 @@
       case 'toggle-local-backup':
         if (!saveSetting('autoLocalBackup', !s.autoLocalBackup, !s.autoLocalBackup ? 'Otomatik yedek açık' : 'Otomatik yedek kapalı', render)) break; break;
       case 'local-backup-now': await doLocalBackup(); break;
+      case 'cloud-backup-now': await doCloudBackup(); break;
+      case 'cloud-restore': await pickCloudRestore(id); break;
+      case 'cloud-retry': if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.retry(); break;
       case 'retry-auto-backup': await retryAutoBackup(); break;
       case 'local-restore': await pickLocalRestore(id); break;
       case 'local-delete': await doLocalDelete(id); break;
@@ -597,6 +604,33 @@
     } finally {
       if (btn) btn.style.opacity = '';
     }
+  }
+
+  async function refreshCloudBackups() {
+    var box = document.getElementById('cloud-backup-list');
+    var cloud = window.OktanoteCloudBackup;
+    if (!box) return;
+    if (!cloud || !cloud.isEnabled()) { box.textContent = 'Bulut yedeklerini kullanmak için Hesap bölümünden senkronizasyonu etkinleştirin.'; return; }
+    try {
+      var list = await cloud.list();
+      if (!box.isConnected) return;
+      var st = cloud.getStatus();
+      var warning = st.state === 'error' ? '<div class="text-rose-700 mb-2">Yedek bekliyor: ' + esc(st.error && st.error.message || 'Bağlantı hatası') + ' <button data-action="cloud-retry" class="font-bold underline">Tekrar dene</button></div>' :
+        st.state === 'pending' ? '<div class="text-amber-700 mb-2">Bulut yedeği bekliyor; bağlantı gelince tekrar denenir.</div>' : '';
+      box.innerHTML = warning + '<div class="font-bold text-slate-500 mb-2">Bulut yedekleri (' + list.length + '/7)</div>' +
+        (list.length ? list.map(function (item) {
+          var sum = item.summary || {};
+          return '<div class="flex items-center gap-2 py-2 border-t border-slate-100"><span class="flex-1"><span class="block font-semibold text-slate-700">' + esc(formatLocalDateTime(item.created_at)) + ' ' + kindBadge(item.kind) + '</span><span>' + (Number(sum.refuels)||0) + ' dolum · ' + (Number(sum.photos)||0) + ' fotoğraf · ' + fmtBytes(item.byte_size) + '</span></span><button type="button" data-action="cloud-restore" data-id="' + esc(item.id) + '" class="text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg font-semibold">Geri yükle</button></div>';
+        }).join('') : 'Henüz bulut yedeği yok.');
+    } catch (error) { if (box.isConnected) box.textContent = 'Bulut yedekleri okunamadı: ' + (error.message || error); }
+  }
+  async function doCloudBackup() {
+    try { toast('Bulut yedeği alınıyor…'); await window.OktanoteCloudBackup.manual(); toast('Bulut yedeği alındı ✓'); await refreshCloudBackups(); }
+    catch (error) { toast('Bulut yedeği alınamadı: ' + (error.message || error)); await refreshCloudBackups(); }
+  }
+  async function pickCloudRestore(id) {
+    try { pendingBackup = await window.OktanoteCloudBackup.read(id); showRestoreSummary(pendingBackup); }
+    catch (error) { toast('Bulut yedeği okunamadı: ' + (error.message || error)); }
   }
 
   async function doLocalBackup() {

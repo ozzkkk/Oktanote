@@ -121,6 +121,9 @@
             }
           }
         }
+        if (typeof adapters.onVerifiedCommit === 'function' && expectedRaw !== (adapters.serialize || JSON.stringify)(stateSnapshot)) {
+          try { adapters.onVerifiedCommit(); } catch (notifyError) { console.error('Bulut yedeği planlanamadı:', notifyError); }
+        }
         return { ok: true, afterCommitError: afterCommitError, rollbackOk: true };
       } catch (error) {
         if (snapshotReady) {
