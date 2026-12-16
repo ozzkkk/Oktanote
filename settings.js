@@ -27,6 +27,7 @@
     language: 'tr',            // v10.5: arayüz dili — 'tr' | 'en'
     theme: 'system',           // v11.4: 'system' | 'light' | 'dark'
     notifications: false,      // v11.4: yerel bildirimler
+    favoriteStations: [],      // OSM istasyonları, yedeklere dahildir
     // v10.9: hava durumu şehri (koordinatlar cihazda; konum izni istenmez)
     weatherCityId: '',         // 81 il için plaka kodu; özel yerde ''
     weatherCityName: '',
@@ -96,6 +97,8 @@
 
   function validate() {
     if (['system', 'light', 'dark'].indexOf(settings.theme) < 0) settings.theme = 'system';
+    if (!Array.isArray(settings.favoriteStations)) settings.favoriteStations = [];
+    settings.favoriteStations = settings.favoriteStations.filter(function (s) { return s && typeof s.id === 'string' && /^(node|way|relation):[0-9]+$/.test(s.id) && typeof s.lat === 'number' && isFinite(s.lat) && Math.abs(s.lat) <= 90 && typeof s.lon === 'number' && isFinite(s.lon) && Math.abs(s.lon) <= 180; }).slice(0, 200).map(function (s) { return { id: s.id, lat: s.lat, lon: s.lon, name: String(s.name || 'İsimsiz istasyon').slice(0,160), brand: String(s.brand || '').slice(0,160), address: String(s.address || '').slice(0,300), hours: String(s.hours || '').slice(0,160) }; });
     if (['km', 'mi'].indexOf(settings.distanceUnit) < 0) settings.distanceUnit = 'km';
     if (['L', 'galUS', 'galUK'].indexOf(settings.volumeUnit) < 0) settings.volumeUnit = 'L';
     if (['L/100km', 'km/L', 'MPG-US', 'MPG-UK'].indexOf(settings.consumptionUnit) < 0) settings.consumptionUnit = 'L/100km';

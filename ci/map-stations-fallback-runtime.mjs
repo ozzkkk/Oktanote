@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import assert from 'node:assert/strict';
+let calls=[], responses=[];
+const ctx={window:{},document:{},Number,Math,Array,Uint8Array,Set,Error,encodeURIComponent,fetch:async url=>{calls.push(url);const r=responses.shift();if(r instanceof Error)throw r;return r;}};
+runInNewContext(readFileSync('map-stations.js','utf8'),ctx);
+const api=ctx.window.OktanoteMapStations;
+responses=[{ok:false,status:502},{ok:true,json:async()=>({elements:[{id:1}]})}];
+assert.equal((await api.requestOverpass('query',{})).length,1);
+assert.equal(calls.length,2);assert.ok(calls[1].includes('overpass.kumi.systems'));
+calls=[];responses=[{ok:false,status:400}];await assert.rejects(api.requestOverpass('query',{}),/HTTP 400/);assert.equal(calls.length,1);
+calls=[];const abort=new Error('aborted');abort.name='AbortError';responses=[abort];await assert.rejects(api.requestOverpass('query',{}),{name:'AbortError'});assert.equal(calls.length,1);
+console.log('PASS station service fallback, client errors and cancellation');
