@@ -60,11 +60,12 @@
   function group(title, rows) {
     var key = String(title || 'other');
     if (key !== activeGroup) return '';
-    return '<section data-group-section="' + esc(key) + '" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">' +
+    var header = key === 'Yedekler' ? '' :
       '<div class="w-full flex items-center justify-between gap-3 pl-4 pr-2 py-2 text-left" style="min-height:56px">' +
       '<span class="text-[12px] font-bold text-slate-700">' + esc(title) + '</span>' +
-      (key === 'Yedekler' ? '' : '<button type="button" data-group-close aria-label="' + esc(title) + ' bölümünü kapat" title="Kapat" class="w-10 h-10 flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>') + '</div>' +
-      '<div data-group-panel="' + esc(key) + '" class="border-t border-slate-100 divide-y divide-slate-100">' + rows + '</div></section>';
+      '<button type="button" data-group-close aria-label="' + esc(title) + ' bölümünü kapat" title="Kapat" class="w-10 h-10 flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>';
+    return '<section data-group-section="' + esc(key) + '" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">' + header +
+      '<div data-group-panel="' + esc(key) + '" class="' + (header ? 'border-t border-slate-100 ' : '') + 'divide-y divide-slate-100">' + rows + '</div></section>';
   }
 
   function openNavItemsPicker() {
