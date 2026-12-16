@@ -389,13 +389,11 @@ html[data-theme="dark"] .summary-divider,html[data-theme="dark"] .summary-compar
 #map-stations-panel:not(.hidden) { position:absolute; z-index:650; top:8px; left:54px; right:62px; max-height:40%; overflow:auto; background:#fff; color:#1e293b; border-radius:12px; box-shadow:0 4px 14px #0004; padding:10px; font-size:11px; }
 .map-stations-header { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:12px; }
 #map-stations-close { font-size:22px; width:30px; height:30px; flex:none; line-height:1; }
-#map-stations-privacy { color:#64748b; line-height:1.35; margin:4px 0; }
 #map-stations-status { font-weight:600; margin:4px 0; }
 .map-stations-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 .map-stations-actions button:not(.hidden) { background:#1e293b; color:white; border-radius:8px; padding:7px 9px; font-weight:700; }
 .map-stations-actions button:disabled { opacity:.45; }
 html[data-theme="dark"] #map-stations-panel:not(.hidden) { background:#1e293b; color:#f1f5f9; }
-html[data-theme="dark"] #map-stations-privacy { color:#cbd5e1; }
 html[data-theme="dark"] .map-stations-actions button:not(.hidden) { background:#e2e8f0; color:#0f172a; }
 
 /* Ana ekran dışındaki başlıklarda ana sayfa kısayolu. */
