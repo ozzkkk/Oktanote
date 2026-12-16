@@ -945,6 +945,7 @@
             ['Fiş okuma (OCR)','receipt',function(){switchView('settings');YakitSettingsUI.openGroup('Fiş okuma (OCR)');}],
             ['Güncellemeleri denetle','rotate-left',function(){switchView('settings');YakitSettingsUI.openGroup('Güncellemeler');}],
             ['Uygulama hakkında','circle-info',function(){switchView('settings');YakitSettingsUI.openGroup('Uygulama hakkında');}],
+            ['Uygulamayı yükle','download',function(){if(window.YakitPWA)YakitPWA.installFromMenu();}],
 
         ]},
         records: { title: 'Kayıtlar', items: [
