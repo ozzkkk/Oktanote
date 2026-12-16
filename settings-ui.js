@@ -73,12 +73,13 @@
     var body = document.getElementById('settings-picker-body');
     if (!back || !body) return;
     var choices = [
-      ['timeline','Dolumlar'], ['calculator','Hesap Makinesi'], ['stats','Grafikler'],
+      ['home','Ana sayfa'], ['timeline','Dolumlar'], ['calculator','Yolculuk Hesaplama'], ['stats','Grafikler'],
       ['trips','Gezi Kayıtları'], ['reports','Raporlar'], ['expenses','Maliyetler'], ['vehicles','Araçlar']
     ];
-    var current = (S.get().navItems || ['timeline','calculator','stats','trips']).slice(0,4);
+    var config = S.get();
+    var current = (config.navHomeVisible !== false ? ['home'] : []).concat(config.navItems || ['timeline','calculator','stats','trips']);
     document.getElementById('settings-picker-title').textContent = 'Alt menüyü düzenle';
-    body.innerHTML = '<p class="px-3.5 py-3 text-xs text-slate-500">Ana sayfada ana sayfa düğmesi ve en fazla 4 seçili kısayol gösterilir. Diğer ekranlardan ana sayfaya yan menüden geçilir.</p>' +
+    body.innerHTML = '<p class="px-3.5 py-3 text-xs text-slate-500">Alt menüde gösterilecek en fazla 5 kısayol seçin. Ana sayfaya üstteki simgeden de ulaşabilirsiniz.</p>' +
       '<div class="divide-y divide-slate-100">' + choices.map(function (item) {
         var checked = current.indexOf(item[0]) >= 0;
         return '<label class="flex items-center gap-3 px-4 py-3 text-sm"><input type="checkbox" data-nav-choice="' + item[0] + '" ' + (checked ? 'checked' : '') + ' class="w-4 h-4 accent-slate-800"><span class="font-semibold text-slate-700">' + item[1] + '</span></label>';
@@ -88,9 +89,9 @@
       if (e.target.closest('#nav-choice-cancel')) { closePicker(); return; }
       if (!e.target.closest('#nav-choice-save')) return;
       var selected = Array.prototype.slice.call(body.querySelectorAll('[data-nav-choice]:checked')).map(function (el) { return el.dataset.navChoice; });
-      if (!selected.length) { toast('Ana sayfa dışında en az bir menü seçin.'); return; }
-      if (selected.length > 4) { toast('Ana sayfa ile birlikte en fazla 5 menü seçebilirsiniz.'); return; }
-      if (!S.set('navItems', selected)) { toast('Menü tercihi kaydedilemedi.'); return; }
+      if (!selected.length) { toast('En az bir menü seçin.'); return; }
+      if (selected.length > 5) { toast('En fazla 5 menü seçebilirsiniz.'); return; }
+      if (!S.setMany({navHomeVisible:selected.indexOf('home') >= 0, navItems:selected.filter(function(v){return v !== 'home';})})) { toast('Menü tercihi kaydedilemedi.'); return; }
       closePicker();
       if (window.renderBottomNav) window.renderBottomNav();
       toast('Alt menü güncellendi');
@@ -691,6 +692,7 @@
       var msg = 'Geri yüklendi: ' + r.summary.refuels + ' dolum, ' + r.photoCount + ' fotoğraf';
       if (r.safetyBackupId) msg += ' · önceki durum güvenlik yedeğinde';
       toast(msg);
+      if (window.renderBottomNav) window.renderBottomNav();
       if (window.renderAll) window.renderAll();
       refreshLocalBackups(); renderReminder(); render();
     } catch (e) {

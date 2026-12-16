@@ -350,7 +350,7 @@ const pwaJs = readFileSync(join(root, 'pwa.js'), 'utf8');
 ok('home is accessible from the drawer without a secondary back bar', !/id="view-backbar"/.test(indexHtml) && /data-app-action="switchview-2"/.test(indexHtml));
 ok('compact header follows active view and offers vehicle selection', indexHtml.includes("appShell.dataset.compactView = String(viewName !== 'home')") && indexHtml.includes('id="compact-vehicle-select"'));
 ok('compact vehicle selector uses safe text and restores selection after failure', indexHtml.includes("compactSelector.replaceChildren(...state.vehicles.map") && indexHtml.includes('option.textContent = v.name') && readFileSync(join(root, 'app-actions.js'), 'utf8').includes("event.currentTarget.value = getActiveVehicle().id"));
-ok('secondary home shortcut is hidden and drawer remains available', readFileSync(join(root, 'pwa.css'), 'utf8').includes('#app[data-compact-view="true"] #nav-home') && drawerHomeExists());
+ok('home remains reachable from the drawer', drawerHomeExists());
 function drawerHomeExists(){ return indexMarkup.split('<aside id="nav-drawer"')[1].split('</aside>')[0].includes('data-app-action="switchview-2"'); }
 const reminderTypeMarkup = indexMarkup.split('<select id="maint-type"')[1].split('</select>')[0];
 const reminderTypeLabels = [...reminderTypeMarkup.matchAll(/<option value="[^"]+">([^<]+)<\/option>/g)].map(m => m[1]);
@@ -398,8 +398,8 @@ ok('update row invokes PWA update check', /case 'pwa-check-updates':[\s\S]*?Yaki
 ok('installation is user initiated from settings, not the startup banner', !pwaJs.includes('Uygulamayı ana ekrana ekleyebilirsiniz.') && pwaJs.includes('function installFromMenu()') && appSource.includes("['Uygulamayı yükle','download'"));
 ok('PWA controls remain delegated', /target\.id === 'pwa-install-btn'/.test(pwaJs) && /target\.id === 'ocr-precache-btn'/.test(pwaJs));
 
-ok('bottom navigation retains Home on the main view plus four configurable slots', /id="nav-home"/.test(indexHtml) && ['nav-slot-1','nav-slot-2','nav-slot-3','nav-slot-4'].every(id => indexHtml.includes('id="' + id + '"')));
-ok('bottom navigation preferences are persisted and limited to four items', settingsSource.includes("navItems: ['timeline', 'calculator', 'stats', 'trips']") && settingsSource.includes("slice(0, 4)"));
+ok('bottom navigation supports home and five configurable slots', /id="nav-home"/.test(indexHtml) && ['nav-slot-1','nav-slot-2','nav-slot-3','nav-slot-4','nav-slot-5'].every(id => indexHtml.includes('id="' + id + '"')));
+ok('bottom navigation persists home selection and limits total to five', settingsSource.includes('navHomeVisible: true') && settingsSource.includes('settings.navHomeVisible ? 4 : 5') && settingsUi.includes('S.setMany({navHomeVisible:'));
 ok('settings include bottom navigation editor', /title: 'Alt menüyü düzenle'/.test(settingsUi) && /case 'nav-items':/.test(settingsUi));
 ok('home header shows clock and selected-city weather', indexHtml.includes("function updateHomeClockBadge") && indexHtml.includes("updateHomeClockBadge(res)"));
 ok('startup update prompt offers update, cancel and later', /Yeni güncelleme mevcut/.test(pwaJs) && /Güncelle/.test(pwaJs) && /İptal/.test(pwaJs) && /Daha sonra/.test(pwaJs));
@@ -1707,6 +1707,8 @@ ok('refuel cards expose details and safe asynchronous thumbnails', appSource.inc
 // Report cards use explicit categories, complete intervals, and selected periods.
 const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
 for (const result of runReportWidgetChecks()) ok(result.name, result.passed);
+const { runBottomNavChecks } = await import('./bottom-nav-runtime.mjs');
+runBottomNavChecks(ok);
 const { runQuietStartChecks } = await import('./quiet-start-sync-runtime.mjs');
 await runQuietStartChecks(ok);
 const { runSummaryStatisticsChecks } = await import('./summary-statistics-runtime.mjs');

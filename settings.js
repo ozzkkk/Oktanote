@@ -16,7 +16,8 @@
     currency: 'TRY',
     dateFormat: 'DD/MM/YYYY',
     defaultView: 'home',
-    navItems: ['timeline', 'calculator', 'stats', 'trips'], // Ana sayfa sabit; en fazla dört ek kısayol
+    navHomeVisible: true,       // Eski ayarlarda ana sayfa kısayolu korunur.
+    navItems: ['timeline', 'calculator', 'stats', 'trips'],
     weekStart: 1,              // 1=Pazartesi, 0=Pazar
     autoBackupReminder: true,
     lastBackupAt: null,
@@ -102,9 +103,11 @@
     if (DATE_FORMATS.indexOf(settings.dateFormat) < 0) settings.dateFormat = 'DD/MM/YYYY';
     settings.weekStart = Number(settings.weekStart) === 0 ? 0 : 1;
     var navAllowed = ['timeline', 'calculator', 'stats', 'trips', 'reports', 'expenses', 'vehicles'];
+    settings.navHomeVisible = settings.navHomeVisible !== false;
     var navInput = Array.isArray(settings.navItems) ? settings.navItems : ['timeline', 'calculator', 'stats', 'trips'];
-    settings.navItems = navInput.filter(function (v, i, a) { return navAllowed.indexOf(v) >= 0 && a.indexOf(v) === i; }).slice(0, 4);
-    if (!settings.navItems.length) settings.navItems = ['timeline', 'calculator', 'stats', 'trips'];
+    settings.navItems = navInput.filter(function (v, i, a) { return navAllowed.indexOf(v) >= 0 && a.indexOf(v) === i; }).slice(0, settings.navHomeVisible ? 4 : 5);
+    if (!settings.navHomeVisible && !settings.navItems.length) { settings.navHomeVisible = true; }
+
     settings.autoLocalBackup = settings.autoLocalBackup !== false;
     if ([7, 14, 30].indexOf(Number(settings.localBackupKeep)) < 0) settings.localBackupKeep = 7;
     settings.localBackupKeep = Number(settings.localBackupKeep);
@@ -664,6 +667,8 @@
       }
 
       if (obj.settings && typeof obj.settings === 'object') {
+        // Eski yedeklerde ana sayfa sabitti; bu tercihi geri yükle.
+        if (Array.isArray(obj.settings.navItems) && obj.settings.navHomeVisible == null) settings.navHomeVisible = true;
         Object.keys(DEFAULTS).forEach(function (k) {
           if (obj.settings[k] !== undefined && obj.settings[k] !== null) settings[k] = obj.settings[k];
         });
