@@ -27,7 +27,7 @@
     language: 'tr',            // v10.5: arayüz dili — 'tr' | 'en'
     theme: 'system',           // v11.4: 'system' | 'light' | 'dark'
     notifications: false,      // v11.4: yerel bildirimler
-    favoriteStations: [],      // OSM istasyonları, yedeklere dahildir
+    favoriteStations: [],      // Eski yedeklerdeki favorileri silmeden koru (arayüz kaldırıldı).
     // v10.9: hava durumu şehri (koordinatlar cihazda; konum izni istenmez)
     weatherCityId: '',         // 81 il için plaka kodu; özel yerde ''
     weatherCityName: '',

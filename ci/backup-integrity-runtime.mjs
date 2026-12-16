@@ -317,4 +317,9 @@ try { await api.verifyLocalBackup('safety-no-checksum'); }
 catch (error) { missingSafetyChecksumRejected = /SHA-256 doğrulama bilgisi bulunamadı/i.test(error.message); }
 check('safety snapshot read-back rejects a missing checksum', missingSafetyChecksumRejected);
 
+// Disabling the map discovery UI must not discard favorites already present in settings or backups.
+const legacyFavorites = [{ id: 'node:123', name: 'Eski istasyon', lat: 41, lon: 26 }];
+check('legacy station favorites can still be stored for backup compatibility', api.set('favoriteStations', legacyFavorites));
+check('legacy station favorites remain available for backup', api.get().favoriteStations[0]?.id === 'node:123');
+
 export { checks };
