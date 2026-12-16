@@ -15,6 +15,8 @@ function createGpsHarness(options = {}) {
     points: [{ lat: 39.9, lon: 32.8 }, { lat: 40.0, lon: 32.9 }],
     distance: 10,
     startedAt: Date.now() - 600000,
+    vehicleId: 'v1', startOdo: 7778, tripId: 'test-trip-id', paused: false, anchor: null,
+    clearDraft() {},
     st() { return context.state; },
     cleanup() { events.cleaned++; },
     renderPanel() { events.panels++; },
@@ -69,7 +71,7 @@ export function runGpsCommitChecks() {
   const trip = success.context.state.trips[0];
   check('GPS stop creates a persisted trip using the shared collision-safe record ID',
     success.context.state.trips.length === 1 &&
-    trip.id.startsWith('t') && trip.vehicleId === 'v1' &&
+    trip.id === 'test-trip-id' && trip.vehicleId === 'v1' &&
     JSON.parse(success.context.stateRaw()).trips.length === 1);
   check('GPS route is persisted with the trip', trip.route.length === 2 && JSON.parse(success.context.stateRaw()).trips[0].route.length === 2);
   check('GPS trip keeps canonical kilometre metrics and stops tracking only after commit',

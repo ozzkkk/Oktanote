@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Tema (açık / koyu / sistem)
+/* Oktanote v12.9.40 — Tema (açık / koyu / sistem)
  * Erken uygulanır; tercih settings içinde saklanır.
  */
 (function () {

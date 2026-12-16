@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — İki dil desteği (Türkçe / English)
+/* Oktanote v12.9.40 — İki dil desteği (Türkçe / English)
  * Bağımsız modül: window.YakitI18n
  *
  * Tasarım: kaynak kod ve veri değerleri Türkçe kalır (kanonik). Bu katman

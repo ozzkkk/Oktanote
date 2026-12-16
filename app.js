@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.40 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
     const STORAGE_KEY = 'yakit_takip_data_v1';
     const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock';
     let lastSaveStateError = '';
@@ -265,6 +265,7 @@
             },
             afterCommit: () => (cleanupPromise = (async () => {
                 const cleanupWarnings = [];
+                try { if (window.YakitGPS) window.YakitGPS.cancel(); } catch (error) { cleanupWarnings.push('GPS taslağı'); }
                 try {
                     photoUrlCache.forEach((url, id) => {
                         try { revokePhotoUrl(id); } catch (error) { cleanupWarnings.push('Fotoğraf bağlantıları'); }
@@ -272,7 +273,7 @@
                     photoUrlCache.clear();
                     sessionAddedPhotoIds.clear();
                     recentStations = [];
-                    [RECENT_STATIONS_KEY, PHOTON_BASE_KEY, 'yakitTakipWeatherCache', 'oktanoteNotifyLog'].forEach(key => {
+                    [RECENT_STATIONS_KEY, PHOTON_BASE_KEY, 'yakitTakipWeatherCache', 'oktanoteNotifyLog', 'oktanote-gps-draft-v1'].forEach(key => {
                         try { localStorage.removeItem(key); } catch (error) { cleanupWarnings.push('Geçici önbellek'); }
                     });
                 } catch (error) {

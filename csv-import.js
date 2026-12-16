@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — CSV içe aktarma (dolum / gider) */
+/* Oktanote v12.9.40 — CSV içe aktarma (dolum / gider) */
 (function () {
   'use strict';
   function st() { return window.YakitApp && YakitApp.getState(); }

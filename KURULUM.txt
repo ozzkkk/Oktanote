@@ -2,7 +2,7 @@ OKTANOTE — KURULUM VE YAYIN
 
 Uygulama: https://ozzkkk.github.io/Oktanote/
 Depo: https://github.com/ozzkkk/Oktanote
-Güncel uygulama sürümü: 12.9.39 (kaynak: version.json).
+Güncel uygulama sürümü: 12.9.40 (kaynak: version.json).
 
 KULLANIM
 - Siteyi desteklenen güncel bir tarayıcıda açın. İlk yüklemeden sonra temel uygulama çevrimdışı kullanılabilir.

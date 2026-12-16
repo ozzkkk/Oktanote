@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — PWA / çevrimdışı durum katmanı
+/* Oktanote v12.9.40 — PWA / çevrimdışı durum katmanı
  * Service worker kaydı, güncelleme bildirimi, çevrimdışı rozeti ve kurulum istemi.
  * Uygulama verilerine dokunmaz; yalnızca kabuk önbelleği ve ağ durumuyla ilgilenir.
  */
@@ -142,7 +142,8 @@
       const info = await swMessage({ type: 'GET_VERSION' });
       const workerVersion = String(info && info.version || 'bilinmiyor');
       workerEl.textContent = 'v' + workerVersion;
-      if (workerVersion === appVersion) {
+      const workerAppVersion = workerVersion.match(/^(\d+\.\d+\.\d+)(?:-|$)/);
+      if (workerAppVersion && workerAppVersion[1] === appVersion) {
         resultEl.textContent = 'Sürüm doğrulandı: uygulama kodu ve etkin Service Worker aynı sürümde.';
         resultEl.className = 'text-[11px] text-emerald-700';
       } else {
