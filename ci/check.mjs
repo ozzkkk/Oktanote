@@ -1730,8 +1730,7 @@ const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
 for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
 const { runExpenseOptionsChecks } = await import('./expense-options-runtime.mjs');
 for (const result of runExpenseOptionsChecks()) ok(result.name, result.passed);
-process.exit(fail ? 1 : 0);
-
 await import('./cloud-backup-queue-runtime.mjs');
 await import('./cloud-backup-integration-runtime.mjs');
 await import('./map-stations-fallback-runtime.mjs');
+process.exit(fail ? 1 : 0);
