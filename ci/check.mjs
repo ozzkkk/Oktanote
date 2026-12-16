@@ -1724,13 +1724,11 @@ ok('drawer opens the separate fullscreen map view', fullscreenMapActions.include
 ok('map cards overlay map and map screen fills content', fullscreenMapHtml.includes('id="browse-refuel-overlay"') && fullscreenMapCss.includes('#app[data-current-view="map"] > main') && fullscreenMapCss.includes('#browse-map { position:absolute; inset:0'));
 ok('map menu offers real grouping statistics and four map styles', ['map-grouping','map-statistics','data-map-layer="normal"','data-map-layer="satellite"','data-map-layer="terrain"','data-map-layer="hybrid"'].every(x => fullscreenMapHtml.includes(x)) && fullscreenMapSource.includes('cards.setGrouping(grouping)'));
 ok('map privacy and separate station picker remain available', fullscreenMapHtml.includes('id="map-privacy"') && fullscreenMapHtml.includes('id="station-modal"') && fullscreenMapActions.includes("openStationPicker('map')"));
-const { runMapStationChecks } = await import('./map-stations-runtime.mjs');
-runMapStationChecks(ok);
+ok('map discovery tools and network module are absent while existing station picker remains', !fullscreenMapHtml.includes('id="map-discovery-tools"') && !fullscreenMapHtml.includes('id="map-stations-panel"') && !fullscreenMapHtml.includes('map-stations.js') && !fullscreenMapSource.includes('OktanoteMapStations') && !existsSync(join(root, 'map-stations.js')) && !readFileSync(join(root, 'sw.js'), 'utf8').includes("'./map-stations.js'"));
 const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
 for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
 const { runExpenseOptionsChecks } = await import('./expense-options-runtime.mjs');
 for (const result of runExpenseOptionsChecks()) ok(result.name, result.passed);
 await import('./cloud-backup-queue-runtime.mjs');
 await import('./cloud-backup-integration-runtime.mjs');
-await import('./map-stations-fallback-runtime.mjs');
 process.exit(fail ? 1 : 0);

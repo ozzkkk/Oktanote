@@ -47,7 +47,6 @@
     <script src="./browse.js" defer></script>
     <script src="./charts.js" defer></script>
     <script src="./map-refuels.js" defer></script>
-    <script src="./map-stations.js" defer></script>
     <script src="./map-browse.js" defer></script>
     <script src="./stats-charts.js" defer></script>
     <script src="./statistics-summary.js" defer></script>
@@ -449,22 +448,11 @@
             <div id="browse-map" aria-label="Dolum haritası"></div>
             <button id="browse-map-locate" type="button" aria-label="Konumumu göster" title="Konumumu göster"><i class="fa-solid fa-location-crosshairs"></i></button>
             <div id="browse-map-status" role="status"></div>
-            <div id="map-discovery-tools" aria-label="Harita arama ve istasyonlar">
-                <form id="map-place-form" role="search"><label class="sr-only" for="map-place-query">Haritada yer ara</label><input id="map-place-query" type="search" autocomplete="off" maxlength="160"><button type="submit" aria-label="Ara">Ara</button></form>
-                <div id="map-place-results" class="hidden" aria-live="polite"></div>
-                <div class="map-discovery-buttons"><button type="button" id="map-stations-area">İstasyonlar</button><button type="button" id="map-stations-route">Rota üzeri istasyonlar</button></div>
-            </div>
             <div id="browse-refuel-overlay"><div class="map-refuel-top"><span>Dolumlarınız</span><span id="browse-refuel-count" aria-live="polite"></span></div><p id="browse-refuel-empty" class="map-refuel-empty" hidden></p><div id="browse-refuel-carousel" class="map-refuel-carousel" tabindex="0" aria-label="Dolum kartları; kaydırın veya ok tuşlarını kullanın"></div></div>
-            <div id="map-stations-panel" class="hidden" aria-label="İstasyon arama">
-                <div class="map-stations-header"><strong id="map-stations-title"></strong><button type="button" id="map-stations-close" aria-label="İstasyon aramasını kapat">×</button></div>
-                <p id="map-stations-status" role="status" aria-live="polite"></p><div id="map-stations-favorites" class="hidden"></div>
-                <div class="map-stations-actions"><button type="button" id="map-stations-start" class="hidden">Başlangıç seç</button><button type="button" id="map-stations-end" class="hidden">Varış seç</button><button type="button" id="map-stations-area-search">Bu alanda ara</button><button type="button" id="map-stations-center" class="hidden">Harita merkezini seç</button><button type="button" id="map-stations-route-search" class="hidden" disabled>Rota ve istasyonları ara</button><button type="button" id="map-stations-reset" class="hidden">Yeni rota</button></div>
-            </div>
             <div id="map-options" class="hidden" role="menu" aria-label="Harita seçenekleri">
                 <button type="button" role="menuitemcheckbox" id="map-grouping" aria-checked="false">Gruplandırmayı aç/kapat</button>
                 <button type="button" role="menuitemcheckbox" id="map-motion" aria-checked="true">Harita geçiş animasyonu</button>
                 <button type="button" role="menuitem" id="map-statistics">Konum istatistikleri</button>
-                <button type="button" role="menuitem" id="map-stations-favorites-open">Favori istasyonlar</button>
                 <div class="map-options-divider"></div>
                 <button type="button" role="menuitemradio" data-map-layer="normal" aria-checked="true">Normal harita</button>
                 <button type="button" role="menuitemradio" data-map-layer="satellite" aria-checked="false">Uydu</button>
