@@ -146,6 +146,7 @@
       restoreSettingsSnapshot(previous);
       return false;
     }
+    if (key !== 'lastBackupAt' && JSON.stringify(previous) !== JSON.stringify(settings) && window.OktanoteCloudBackup) window.OktanoteCloudBackup.changed();
     return true;
   }
 
@@ -165,6 +166,7 @@
       restoreSettingsSnapshot(previous);
       return false;
     }
+    if (JSON.stringify(previous) !== JSON.stringify(settings) && window.OktanoteCloudBackup) window.OktanoteCloudBackup.changed();
     return true;
   }
 
@@ -590,6 +592,7 @@
   async function restoreBackup(obj, opts) {
     if (restoreInProgress) throw new Error('Bir geri yükleme işlemi zaten devam ediyor. Lütfen tamamlanmasını bekleyin.');
     restoreInProgress = true;
+    if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.invalidate();
     try { return await restoreBackupInternal(obj, opts); }
     finally { restoreInProgress = false; }
   }
@@ -1015,7 +1018,7 @@
     pricePerVolume: pricePerVolume, formatDate: formatDate,
     vehicleIcon: vehicleIcon, vehicleColor: vehicleColor, vehicleAvatarHtml: vehicleAvatarHtml,
     buildBackup: buildBackup, downloadBackup: downloadBackup, shareBackup: shareBackup,
-    restoreBackup: restoreBackup, readBackupFile: readBackupFile,
+    restoreBackup: restoreBackup, isRestoring: function () { return restoreInProgress; }, readBackupFile: readBackupFile,
     validateBackup: validateBackup, summarizeBackup: summarizeBackup,
     missingPhotoReferences: missingPhotoReferences,
     backupFileName: backupFileName,

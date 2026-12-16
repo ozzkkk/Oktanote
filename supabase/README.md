@@ -8,6 +8,7 @@ For a new Supabase project:
 2. Open **SQL Editor** and choose **New query**.
 3. Run the complete contents of `migrations/20261130000100_create_user_sync_schema.sql`.
 4. Run the complete contents of `migrations/20261214000100_atomic_sync_batch.sql`.
+5. Run `migrations/20261216000100_cloud_backup_snapshots.sql` to enable account-bound cloud snapshots.
 
 For the connected Oktanote-Cloud project, the `20261214000100_atomic_sync_batch` migration has been applied (Supabase migration history version: `20261214095745`, name: `atomic_sync_batch`). Function privileges, SECURITY INVOKER status, trigger installation, an empty RPC call, and rollback/photo-reference failure-injection checks were verified.
 
@@ -54,3 +55,16 @@ The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and
 ## Account deletion function deployment
 
 Before deploying `delete-account`, configure the Edge Function secret `ALLOWED_ORIGINS` as a comma-separated list of exact browser origins (scheme and host, with port if applicable; no path or trailing slash). Include every intended production origin. For the current GitHub Pages deployment, set it to `https://ozzkkk.github.io` (without `/Oktanote/`). Set it using `supabase secrets set ALLOWED_ORIGINS="..."`, then deploy with `supabase functions deploy delete-account`. Missing or unlisted origins are rejected, including preflight requests. Configure the secret **before** deploying or account deletion will be unavailable. CORS is not an authentication boundary: the function still requires and verifies the user's JWT. Existing deployments remain unchanged until redeployed.
+
+## Cloud snapshots
+
+Cloud backups require opt-in cloud sync and a matching signed-in account. The app
+queues the latest changed state while offline, retries while open, and includes
+photos. Manual and automatic snapshots share a seven-snapshot limit. A per-user
+lock and one transaction ensure pruning only follows a checksummed insert; reads
+verify the checksum. Account deletion cascades to snapshots. Restores use the
+existing verified local safety-backup and confirmation flow. Each snapshot is
+limited to 20 MiB JSON including base64 photos; failures remain visible and do
+not remove older backups. No transfer can be guaranteed while the app is closed.
+The snapshot RPCs use SECURITY DEFINER with a fixed search path, validate the
+expected user against auth.uid(), and direct table access is revoked.

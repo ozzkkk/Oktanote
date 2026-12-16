@@ -219,6 +219,7 @@
             lastSaveStateError = snapshot.lastSaveStateError;
             restoreDataRecoveryLock(snapshot.recoveryLockRaw);
         },
+        onVerifiedCommit: () => { if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.changed(); },
         onRollbackFailure: error => {
             markDataRecoveryRequired('Kayıt işlemi geri alınırken doğrulama başarısız oldu. Yeni kayıtlar güvenlik için durduruldu. ' +
                 (error && error.message ? error.message : String(error)));
@@ -2325,6 +2326,7 @@
             return migrated;
         },
         getState: () => state,
+        isBackupReady: () => !resetInProgress && !dataRecoveryRequired,
         markDataRecoveryRequired: markDataRecoveryRequired,
         normalizeState: candidate => normalizeStateData(candidate),
         commitState: (mutation, options) => stateCommit.commit(mutation, options),

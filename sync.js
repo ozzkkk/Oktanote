@@ -405,6 +405,7 @@
     if (busy) throw new Error('Senkronizasyon zaten çalışıyor.');
     if (!enabled()) throw new Error('Önce bulut senkronizasyonunu etkinleştirin.');
     busy = true;
+    if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.invalidate();
     try {
       var auth = await getClientAndUser();
       var client = auth.client, user = auth.user;
@@ -557,6 +558,7 @@
       writeBaselineBundle(user.id, finalMap, photoStats.photoIds);
       try { localStorage.setItem(LAST_SYNC_PREFIX + user.id, new Date().toISOString()); } catch (_) {}
       try { localStorage.removeItem(conflictKey(user.id)); } catch (_) {}
+      if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.changed();
       return { backup: backup, uploaded: plan.upserts.length, downloaded: Object.keys(plan.merged).filter(function (k) { return !Object.prototype.hasOwnProperty.call(localMap, k); }).length, photos: photoStats };
     } finally { busy = false; }
   }
@@ -707,6 +709,7 @@
       try {
         var ownerAuth = await getClientAndUser();
         setEnabled(true, ownerAuth.user.id);
+        if (window.OktanoteCloudBackup) window.OktanoteCloudBackup.changed();
         report('Güvenli ilk senkronizasyon başlatılıyor…', false);
         var result = await runSync();
         if (window.showToast) window.showToast('Bulut senkronizasyonu etkinleştirildi.');
@@ -731,5 +734,5 @@
     if (document.visibilityState === 'hidden') bestEffortPageHideSync();
     else pageHideSyncStarted = false;
   });
-  window.YakitSync = { isEnabled: enabled, renderPanel: renderPanel, bindPanel: bindPanel, syncNow: runSync, autoSync: autoSync, syncBeforeExit: syncBeforeExit };
+  window.YakitSync = { isEnabled: enabled, isBusy: function () { return busy; }, renderPanel: renderPanel, bindPanel: bindPanel, syncNow: runSync, autoSync: autoSync, syncBeforeExit: syncBeforeExit };
 })();
