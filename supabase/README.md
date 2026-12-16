@@ -25,7 +25,7 @@ The atomic-sync migration adds:
 
 The RPC is **SECURITY INVOKER**. It runs under the authenticated user's role and existing RLS policies; execution is granted only to `authenticated`. The browser never receives a service-role key.
 
-## App sync behavior (v12.9.39)
+## App sync behavior (v12.9.40)
 
 - Sync is **off by default**. Opening or signing into an account does not upload local data.
 - The user must explicitly enable cloud sync. Sync may run on startup, before in-app exit, or manually; page closing is best-effort and may be interrupted by the browser.

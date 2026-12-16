@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — yerel bildirimler (push sunucusu yok) */
+/* Oktanote v12.9.40 — yerel bildirimler (push sunucusu yok) */
 (function () {
   'use strict';
   var LOG_KEY = 'oktanoteNotifyLog';
@@ -84,8 +84,9 @@
     var due = (st.reminders || []).filter(function (r) {
       if (r.done) return false;
       var d = r.dueDate ? daysBetween(t, r.dueDate) : null;
-      var km = r.dueKm != null ? Number(r.dueKm) - (v ? v.odometer : 0) : null;
-      if (r.expenseId) { var own = st.vehicles.find(function(vehicle){return vehicle.id===r.vehicleId;}); var costKm = r.dueKm != null && own ? Number(r.dueKm)-Number(own.odometer||0) : null; return (d != null && d <= 0) || (costKm != null && costKm <= 0); }
+      var own = st.vehicles.find(function (vehicle) { return vehicle.id === r.vehicleId; });
+      var km = r.dueKm != null && own ? Number(r.dueKm) - Number(own.odometer || 0) : null;
+      if (r.expenseId) return (d != null && d <= 0) || (km != null && km <= 0);
       return (d != null && d <= 14) || (km != null && km <= 500);
     });
     if (due.length) once('maintenance-' + t, 'Bakım hatırlatması', due.length + ' bakım kaydı yaklaşıyor veya gecikti.');

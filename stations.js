@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — istasyon fiyat karşılaştırması (kendi dolumlarından) */
+/* Oktanote v12.9.40 — istasyon fiyat karşılaştırması (kendi dolumlarından) */
 (function () {
   'use strict';
   function st() { return window.YakitApp && YakitApp.getState(); }

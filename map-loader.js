@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Leaflet'i yalnızca harita açılınca yükle */
+/* Oktanote v12.9.40 — Leaflet'i yalnızca harita açılınca yükle */
 (function () {
   'use strict';
   var pending = null;

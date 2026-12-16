@@ -10,7 +10,7 @@
 - Başarısız cloud batch sonrasında baseline ilerletilmez; sonraki deneme güvenli uzlaştırma yapar.
 - Kayıt, fotoğraf, geri alma ve yeniden deneme senaryoları için CI regresyon testleri eklendi.
 
-Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.39**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
+Araç yakıt, gider, gezi ve bakım kayıtları için çevrimdışı öncelikli web uygulaması. Güncel uygulama sürümü: **12.9.40**. Kaynak: `version.json`; `settings.js` otomatik eşitlenir.
 
 ## Ekran düzeni
 

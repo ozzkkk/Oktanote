@@ -117,7 +117,7 @@ ok('GPS stores distance in canonical kilometres', gpsKm.distance === 10 && gpsKm
 const gpsFraction = gpsMetrics(12.345, 1000);
 ok('GPS rounds stored kilometres consistently', gpsFraction.distance === 12.35 && gpsFraction.endOdo === 1012.35);
 ok('GPS does not convert stored trip values to miles', gpsMilesMode.distance === 10 && gpsMilesMode.endOdo === 7788);
-ok('GPS stop uses canonical trip metrics', /tripMetrics\(distance, vehicle\.odometer\)/.test(gpsSource) && /createId\('t', draft\.trips\)/.test(gpsSource) && /distance: metrics\.distance/.test(gpsSource));
+ok('GPS stop uses canonical trip metrics', /tripMetrics\(distance, startOdo\)/.test(gpsSource) && /createId\('t', s\.trips\)/.test(gpsSource) && /distance: metrics\.distance/.test(gpsSource));
 
 // Settings writes are transactional: failed storage must not report success or mutate memory.
 let settingsStorageValue = null;
@@ -1729,6 +1729,8 @@ const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
 for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
 const { runExpenseOptionsChecks } = await import('./expense-options-runtime.mjs');
 for (const result of runExpenseOptionsChecks()) ok(result.name, result.passed);
+await import('./gps-recovery-runtime.mjs');
+await import('./notify-vehicle-runtime.mjs');
 await import('./cloud-backup-queue-runtime.mjs');
 await import('./cloud-backup-integration-runtime.mjs');
 process.exit(fail ? 1 : 0);

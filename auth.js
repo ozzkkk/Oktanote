@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Supabase e-posta hesabı
+/* Oktanote v12.9.40 — Supabase e-posta hesabı
  * Yalnızca kimlik doğrulama sağlar; bu modül yerel kayıtları/fotoğrafları
  * okumaz, değiştirmez veya buluta yüklemez. Senkronizasyon ayrı ve isteğe bağlıdır.
  */

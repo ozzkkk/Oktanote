@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Ayarlar ekranı (gruplu ayar listesi)
+/* Oktanote v12.9.40 — Ayarlar ekranı (gruplu ayar listesi)
  * window.YakitSettingsUI
  */
 (function () {
@@ -164,6 +164,7 @@
             desc: 'Tüm kayıtlar ve fotoğraflar cihaz içinde saklanır', action: 'local-backup-now', arrow: true }),
       row({ icon: 'cloud', iconBg: '#dbeafe', iconFg: '#2563eb', title: 'Şimdi bulut yedeği al',
             desc: 'Senkronizasyon açıkken fotoğraflarla yedeklenir; son 7 saklanır (yedek başına 20 MB sınırı)', action: 'cloud-backup-now', arrow: true }),
+      '<div id="cloud-backup-status" role="status" aria-live="polite" class="px-3.5 text-[11px]"></div>' +
       '<div id="cloud-backup-list" class="px-3.5 py-3 text-[11px] text-slate-400">Bulut yedekleri yükleniyor…</div>',
       row({ icon: 'file-csv', iconBg: '#dcfce7', iconFg: '#059669', title: 'CSV raporu indir',
             desc: 'Kayıtları tablo dosyası olarak dışa aktar', action: 'csv', arrow: true }),
@@ -606,24 +607,44 @@
     }
   }
 
+  function renderCloudBackupStatus() {
+    var box = document.getElementById('cloud-backup-status');
+    var cloud = window.OktanoteCloudBackup;
+    if (!box) return;
+    if (!cloud || !cloud.isEnabled()) { box.textContent = ''; return; }
+    var st = cloud.getStatus();
+    if (st.state === 'error') {
+      box.className = 'px-3.5 text-[11px] text-rose-700';
+      box.innerHTML = (st.pending ? 'Yedek bekliyor: ' : 'Yedek alınamadı: ') + esc(st.error && st.error.message || 'Bağlantı hatası') + (st.pending ? ' <button type="button" data-action="cloud-retry" class="font-bold underline">Tekrar dene</button>' : '');
+    } else if (st.state === 'pending') {
+      box.className = 'px-3.5 text-[11px] text-amber-700';
+      box.textContent = 'Bulut yedeği bekliyor; uygulama açıkken bağlantı gelince tekrar denenir.';
+    } else if (st.state === 'success') {
+      box.className = 'px-3.5 text-[11px] text-emerald-700';
+      box.textContent = 'Bulut yedeği tamamlandı' + (st.result && st.result.created_at ? ': ' + formatLocalDateTime(st.result.created_at) : '.') ;
+    } else box.textContent = '';
+  }
   async function refreshCloudBackups() {
     var box = document.getElementById('cloud-backup-list');
     var cloud = window.OktanoteCloudBackup;
     if (!box) return;
+    renderCloudBackupStatus();
     if (!cloud || !cloud.isEnabled()) { box.textContent = 'Bulut yedeklerini kullanmak için Hesap bölümünden senkronizasyonu etkinleştirin.'; return; }
     try {
       var list = await cloud.list();
       if (!box.isConnected) return;
-      var st = cloud.getStatus();
-      var warning = st.state === 'error' ? '<div class="text-rose-700 mb-2">Yedek bekliyor: ' + esc(st.error && st.error.message || 'Bağlantı hatası') + ' <button data-action="cloud-retry" class="font-bold underline">Tekrar dene</button></div>' :
-        st.state === 'pending' ? '<div class="text-amber-700 mb-2">Bulut yedeği bekliyor; bağlantı gelince tekrar denenir.</div>' : '';
-      box.innerHTML = warning + '<div class="font-bold text-slate-500 mb-2">Bulut yedekleri (' + list.length + '/7)</div>' +
+      box.innerHTML = '<div class="font-bold text-slate-500 mb-2">Bulut yedekleri (' + list.length + '/7)</div>' +
         (list.length ? list.map(function (item) {
           var sum = item.summary || {};
           return '<div class="flex items-center gap-2 py-2 border-t border-slate-100"><span class="flex-1"><span class="block font-semibold text-slate-700">' + esc(formatLocalDateTime(item.created_at)) + ' ' + kindBadge(item.kind) + '</span><span>' + (Number(sum.refuels)||0) + ' dolum · ' + (Number(sum.photos)||0) + ' fotoğraf · ' + fmtBytes(item.byte_size) + '</span></span><button type="button" data-action="cloud-restore" data-id="' + esc(item.id) + '" class="text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg font-semibold">Geri yükle</button></div>';
         }).join('') : 'Henüz bulut yedeği yok.');
     } catch (error) { if (box.isConnected) box.textContent = 'Bulut yedekleri okunamadı: ' + (error.message || error); }
   }
+  window.addEventListener('oktanote-cloud-backup-status', function () {
+    renderCloudBackupStatus();
+    var cloud = window.OktanoteCloudBackup;
+    if (cloud && cloud.getStatus().state === 'success') refreshCloudBackups();
+  });
   async function doCloudBackup() {
     try { toast('Bulut yedeği alınıyor…'); await window.OktanoteCloudBackup.manual(); toast('Bulut yedeği alındı ✓'); await refreshCloudBackups(); }
     catch (error) { toast('Bulut yedeği alınamadı: ' + (error.message || error)); await refreshCloudBackups(); }

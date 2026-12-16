@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — yerel takvim tarihleri */
+/* Oktanote v12.9.40 — yerel takvim tarihleri */
 (function (root) {
   'use strict';
   function parseDateKey(key) {

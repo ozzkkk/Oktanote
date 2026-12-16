@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Saf senkronizasyon planlama ve çakışma kuralları */
+/* Oktanote v12.9.40 — Saf senkronizasyon planlama ve çakışma kuralları */
 (function () {
   'use strict';
   var COLLECTIONS = ['vehicles', 'refuels', 'expenses', 'trips', 'reminders', 'recurring'];

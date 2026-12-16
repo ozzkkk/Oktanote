@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — Liste arama / filtre / sıralama / sayfalama
+/* Oktanote v12.9.40 — Liste arama / filtre / sıralama / sayfalama
  * Dolumlar (timeline) ve Gezi kaydı (trips) görünümlerinde çalışır.
  * Veriyi değiştirmez; yalnızca gösterilecek alt listeyi üretir.
  */

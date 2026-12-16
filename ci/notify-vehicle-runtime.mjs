@@ -1,0 +1,14 @@
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import assert from 'node:assert/strict';
+let sent=[];let raw='{}';
+const state={activeVehicleId:'a',vehicles:[{id:'a',odometer:10000},{id:'b',odometer:1000}],reminders:[]};
+const Notification=function(title,options){sent.push({title,options});this.close=()=>{}};Notification.permission='granted';
+const window={Notification,YakitSettings:{get:()=>({notifications:true})},YakitApp:{getState:()=>state},OktanoteDate:{todayKey:()=> '2026-12-12',daysBetween:()=>100,toDateKey:x=>x}};
+const ctx={window,YakitApp:window.YakitApp,Notification,navigator:{},document:{addEventListener(){}},localStorage:{getItem:()=>raw,setItem:(_,v)=>raw=v},setTimeout(){},console,Date};
+runInNewContext(readFileSync(new URL('../notify.js',import.meta.url),'utf8'),ctx);
+state.reminders=[{vehicleId:'b',dueKm:3000}];window.YakitNotify.checkAll();await Promise.resolve();await Promise.resolve();
+assert.equal(sent.length,0,'other vehicle must not inherit active odometer');
+state.reminders=[{vehicleId:'b',dueKm:1400}];window.YakitNotify.checkAll();await Promise.resolve();await Promise.resolve();
+assert.equal(sent.length,1,'own vehicle close to threshold is notified');
+console.log('PASS maintenance notification uses each reminder vehicle odometer');

@@ -87,6 +87,16 @@
   window.addEventListener('storage', retry);
   window.addEventListener('DOMContentLoaded', function () { setTimeout(retry, 5000); });
   setInterval(retry, 30000);
+  function getStatus() {
+    var uid = owner();
+    if (!uid) return { state: 'idle' };
+    var hasPending = false;
+    try { hasPending = !!queue.pending(uid); } catch (_) {}
+    if (status.owner === uid && status.state === 'error') return { state: 'error', owner: uid, error: status.error, pending: hasPending };
+    if (hasPending) return { state: 'pending', owner: uid };
+    if (status.owner === uid && status.state === 'success') return status;
+    return { state: 'idle', owner: uid };
+  }
   window.OktanoteCloudBackup = { changed: changed, invalidate: function () { queue.invalidate(); }, manual: manual, list: list, read: read,
-    retry: retry, getStatus: function () { return status; }, isEnabled: function () { return !!owner(); } };
+    retry: retry, getStatus: getStatus, isEnabled: function () { return !!owner(); } };
 })();

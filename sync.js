@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — isteğe bağlı, kayıt bazlı Supabase senkronizasyonu.
+/* Oktanote v12.9.40 — isteğe bağlı, kayıt bazlı Supabase senkronizasyonu.
  * Kullanıcı etkinleştirdiğinde açılışta ve uygulama çıkışında otomatik çalışır;
  * "Şimdi senkronize et" düğmesi elle eşitlemeyi de korur. İlk aktarım öncesinde
  * yerel güvenlik yedeği alır; çakışmada hiçbir kayıt üzerine yazılmaz.

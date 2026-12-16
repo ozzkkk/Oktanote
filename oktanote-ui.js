@@ -1,4 +1,4 @@
-/* Oktanote v12.9.39 — ortak modal yardımcıları */
+/* Oktanote v12.9.40 — ortak modal yardımcıları */
 (function () {
   'use strict';
   function esc(s) { return window.OktanoteEscape(s); }
