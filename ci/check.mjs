@@ -370,7 +370,7 @@ ok('submenu title is reflected in the compact header', indexHtml.includes("viewN
 const tripViewMarkup = indexMarkup.split('<section id="view-trips"')[1].split('</section>')[0];
 ok('trip screen offers both manual and GPS creation actions', tripViewMarkup.includes('data-app-action="toggleactionsheet-6"') && tripViewMarkup.includes('data-app-action="toggleactionsheet-7"'));
 ok('GPS cannot restart and erase an active trip', /if \(watchId != null\) \{ toast\('GPS gezisi zaten sürüyor'\); renderPanel\(\); return; \}/.test(gpsSource));
-ok('contact has home back navigation', indexHtml.includes("YakitContact.close(); switchView('home')"));
+ok('contact menu button opens the main drawer', indexMarkup.includes('data-app-action="contact-open-menu"') && indexHtml.includes("'contact-open-menu': function () { YakitContact.close(); toggleDrawer(true); }"));
 ok('Data settings category removed', !settingsUi.includes("group('Veri'") && !settingsUi.includes("'Veri',"));
 ok('CSV tools grouped with backups', /title: 'CSV raporu indir'/.test(settingsUi) && /title: 'CSV içe aktar'/.test(settingsUi));
 const settingsDrawerSection = readFileSync(join(root, 'app.js'), 'utf8').split('settings: { title:')[1].split('records: { title:')[0];
