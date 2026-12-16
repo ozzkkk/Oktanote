@@ -86,7 +86,7 @@
     'savevehicleedit-1': function (event) { saveVehicleEdit(); },
     'pickeditvehicleicon-1': function (event) { pickEditVehicleIcon(); },
     'deletevehicle-1': function (event) { deleteVehicle(); },
-    'yakitcontact-close-1': function (event) { YakitContact.close(); switchView('home'); },
+    'contact-open-menu': function () { YakitContact.close(); toggleDrawer(true); },
     'event-preventdefault-1': function (event) { event.preventDefault(); YakitContact.openTerms(); },
     'yakitcontact-submit-1': function (event) { YakitContact.submit(); },
     'yakitcontact-copy-1': function (event) { YakitContact.copy(); },
