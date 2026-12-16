@@ -398,3 +398,11 @@ html[data-theme="dark"] .summary-divider,html[data-theme="dark"] .summary-compar
 html[data-theme="dark"] #map-stations-panel:not(.hidden) { background:#1e293b; color:#f1f5f9; }
 html[data-theme="dark"] #map-stations-privacy { color:#cbd5e1; }
 html[data-theme="dark"] .map-stations-actions button:not(.hidden) { background:#e2e8f0; color:#0f172a; }
+
+/* Ana ekran dışındaki başlıklarda ana sayfa kısayolu. */
+.header-home-button { display:none; width:36px; height:36px; flex:none; align-items:center; justify-content:center; border-radius:50%; background:#f1f5f9; color:#64748b; }
+#app[data-compact-view="true"] #compact-home-button,.header-home-button.header-home-visible { display:flex; }
+.auth-header-nav { display:flex; flex:none; align-items:center; gap:6px; margin-right:8px; }
+.auth-header-nav button { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#f1f5f9; color:#64748b; }
+#oktanote-auth-modal [data-modal-title] { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-theme="dark"] .header-home-button,html[data-theme="dark"] .auth-header-nav button { background:#334155; color:#e2e8f0; }
