@@ -12,7 +12,7 @@
     refreshing: false,
     dismissedOffline: false,
     updatePromptDismissed: false,
-    installed: window.matchMedia && window.matchMedia('(display-mode: standalone)').matches
+    installed: !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true)
   };
 
   const $ = (id) => document.getElementById(id);
@@ -106,18 +106,12 @@
       cacheStatus.textContent = 'Önbellek API yok';
     }
 
-    // Bildirim önceliği: güncelleme > kurulum > çevrimdışı
+    // Bildirim önceliği: güncelleme > çevrimdışı; kurulum yalnızca kullanıcı isteğiyle açılır.
     if (state.waitingWorker) {
       showBanner({
         icon: 'fa-arrow-up-right-from-square', iconClass: 'text-blue-600',
         text: 'Yeni sürüm hazır. Kayıtlarınız korunur.',
         actionLabel: 'Yenile', onAction: applyUpdate
-      });
-    } else if (state.deferredPrompt && !state.installed) {
-      showBanner({
-        icon: 'fa-circle-play', iconClass: 'text-slate-700',
-        text: 'Uygulamayı ana ekrana ekleyebilirsiniz.',
-        actionLabel: 'Yükle', onAction: promptInstall
       });
     } else if (!online && !state.dismissedOffline) {
       showBanner({
@@ -270,16 +264,36 @@
     }
   }
 
+  function installInstructions() {
+    if (!window.OktanoteUI) { toast('Tarayıcı menüsünden Uygulamayı yükle veya Ana ekrana ekle seçeneğini kullanın.'); return; }
+    window.OktanoteUI.open('pwa-install-help', 'Uygulamayı yükle',
+      '<div class="space-y-3 text-sm text-slate-700">' +
+      '<p>Tarayıcı bu cihazda otomatik yükleme penceresi sunmuyor. Uygulamayı tarayıcı menüsünden eklemeyi deneyebilirsiniz.</p>' +
+      '<p><strong>iPhone / iPad:</strong> Safari’de Paylaş düğmesine, ardından Ana Ekrana Ekle’ye dokunun.</p>' +
+      '<p><strong>Android:</strong> Chrome menüsünde Uygulamayı yükle veya Ana ekrana ekle seçeneğini kullanın.</p>' +
+      '<p><strong>Bilgisayar:</strong> Tarayıcı adres çubuğundaki yükleme simgesini veya tarayıcı menüsündeki yükleme seçeneğini kontrol edin.</p>' +
+      '<p>Seçenek görünmüyorsa tarayıcınız yüklemeyi desteklemiyor olabilir ya da uygulama zaten yüklenmiş olabilir.</p></div>');
+  }
+  function installFromMenu() {
+    if (state.installed || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) {
+      toast('Uygulama zaten yüklü.'); return;
+    }
+    if (state.deferredPrompt) return promptInstall();
+    installInstructions();
+  }
   async function promptInstall() {
-    if (!state.deferredPrompt) { toast('Kurulum istemi şu anda kullanılamıyor'); return; }
+    if (!state.deferredPrompt) { installInstructions(); return; }
     const promptEvent = state.deferredPrompt;
-    promptEvent.prompt();
+    state.deferredPrompt = null;
     try {
+      await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice && choice.outcome === 'accepted') toast('Uygulama yükleniyor…');
-    } catch (e) {}
-    state.deferredPrompt = null;
-    refreshStatus();
+    } catch (e) {
+      toast('Yükleme penceresi açılamadı. Tarayıcı menüsünden yüklemeyi deneyin.');
+    } finally {
+      refreshStatus();
+    }
   }
 
   // ---- OCR çevrimdışı hazırlığı ----
@@ -375,5 +389,5 @@
     setTimeout(refreshOcrStatus, 1200);
   });
 
-  window.YakitPWA = { state, registerSW, checkForUpdates, applyUpdate, promptInstall, refreshStatus, refreshVersionStatus, refreshOcrStatus, precacheOcr, showUpdatePrompt };
+  window.YakitPWA = { state, registerSW, checkForUpdates, applyUpdate, promptInstall, installFromMenu, refreshStatus, refreshVersionStatus, refreshOcrStatus, precacheOcr, showUpdatePrompt };
 })();

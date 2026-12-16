@@ -598,7 +598,6 @@
       // or attempt account-scoped transfers until a user signs in again.
       await getClientAndUser();
       var result = await runSync();
-      if (window.showToast && reason === 'startup') window.showToast('Otomatik senkronizasyon tamamlandı.');
       return result;
     } catch (error) {
       if (window.showToast && reason === 'startup') window.showToast('Otomatik senkronizasyon tamamlanamadı: ' + (error.message || 'Bağlantıyı kontrol edin.'));

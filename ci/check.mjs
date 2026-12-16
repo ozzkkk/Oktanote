@@ -280,6 +280,7 @@ ok('account drawer exposes delete account action', accountIndexSource.includes("
 ok('update action uses an icon present in the bundled icon font', accountIndexSource.includes("['Güncellemeleri denetle','rotate-left'") && readFileSync(join(root, 'settings-ui.js'), 'utf8').includes("icon: 'rotate-left'"));
 ok('update action is rendered inside its own settings group', /group\('Güncellemeler', \[\s*row\(\{ icon: 'rotate-left'/.test(readFileSync(join(root, 'settings-ui.js'), 'utf8')));
 ok('server deletion verifies user and removes storage, cloud rows and auth user', deleteFunction.includes('admin.auth.getUser(token)') && deleteFunction.includes('bucket.remove(paths)') && deleteFunction.includes('from("user_records").delete()') && deleteFunction.includes('admin.auth.admin.deleteUser(userId)'));
+ok('successful automatic startup sync stays silent while failures remain visible', !syncLifecycleSource.includes('Otomatik senkronizasyon tamamlandı.') && syncLifecycleSource.includes('Otomatik senkronizasyon tamamlanamadı:'));
 ok('enabled cloud sync runs on startup and before app exit', accountIndexSource.includes("autoSync('startup')") && accountIndexSource.includes('syncBeforeExit()'));
 ok('exit waits for an active sync instead of skipping it', /function runSync\(\)[\s\S]*activeSyncPromise/.test(syncLifecycleSource) && /async function syncBeforeExit\(\)[\s\S]*return await runSync\(\)/.test(syncLifecycleSource));
 ok('sync UI explains automatic startup and exit behavior', syncLifecycleSource.includes('açılışta ve çıkışta otomatik') && syncLifecycleSource.includes('uygulama açılırken ve uygulama içindeki çıkış işlemi sırasında otomatik eşitlenir'));
@@ -394,6 +395,7 @@ ok('update check is its own Settings group after OCR', settingsUi.includes("'Fi�
 ok('PWA detail panel is nested and collapsed by default', /var pwaSettingsExpanded = false/.test(settingsUi) && /pwaSettingsExpanded\s*\?/.test(settingsUi));
 ok('settings rows dispatch their declared actions', /data-action="' \+ esc\(opts\.action\)/.test(settingsUi));
 ok('update row invokes PWA update check', /case 'pwa-check-updates':[\s\S]*?YakitPWA\.checkForUpdates/.test(settingsUi));
+ok('installation is user initiated from settings, not the startup banner', !pwaJs.includes('Uygulamayı ana ekrana ekleyebilirsiniz.') && pwaJs.includes('function installFromMenu()') && appSource.includes("['Uygulamayı yükle','download'"));
 ok('PWA controls remain delegated', /target\.id === 'pwa-install-btn'/.test(pwaJs) && /target\.id === 'ocr-precache-btn'/.test(pwaJs));
 
 ok('bottom navigation retains Home on the main view plus four configurable slots', /id="nav-home"/.test(indexHtml) && ['nav-slot-1','nav-slot-2','nav-slot-3','nav-slot-4'].every(id => indexHtml.includes('id="' + id + '"')));
@@ -1705,6 +1707,8 @@ ok('refuel cards expose details and safe asynchronous thumbnails', appSource.inc
 // Report cards use explicit categories, complete intervals, and selected periods.
 const { runReportWidgetChecks } = await import('./report-widgets-runtime.mjs');
 for (const result of runReportWidgetChecks()) ok(result.name, result.passed);
+const { runQuietStartChecks } = await import('./quiet-start-sync-runtime.mjs');
+await runQuietStartChecks(ok);
 const { runSummaryStatisticsChecks } = await import('./summary-statistics-runtime.mjs');
 runSummaryStatisticsChecks(ok);
 const { runStatsChartsChecks } = await import('./stats-charts-runtime.mjs');
