@@ -298,7 +298,7 @@
                     console.warn('Fotoğraf deposu temizlenemedi:', error);
                 }
 
-                try { renderAll(); } catch (error) { cleanupWarnings.push('Ekran yenileme'); }
+                try { if (window.renderBottomNav) window.renderBottomNav(); renderAll(); } catch (error) { cleanupWarnings.push('Ekran yenileme'); }
                 try { toggleDrawer(false); } catch (error) {}
                 if (cleanupWarnings.length) {
                     showToast('Ana kayıtlar sıfırlandı; ancak şu temizlik tamamlanamadı: ' + cleanupWarnings.join(', ') + '.');
@@ -904,10 +904,13 @@
     function renderBottomNav() {
         const S = window.YakitSettings;
         const saved = S && S.get ? S.get().navItems : null;
-        const selected = Array.isArray(saved) ? saved.slice(0, 4) : ['timeline','calculator','stats','trips'];
+        const showHome = !S || !S.get || S.get().navHomeVisible !== false;
+        const homeButton = document.getElementById('nav-home');
+        if (homeButton) homeButton.classList.toggle('hidden', !showHome);
+        const selected = Array.isArray(saved) ? saved.slice(0, showHome ? 4 : 5) : ['timeline','calculator','stats','trips'];
         const defs = {
             timeline: ['Dolumlar','gas-pump'],
-            calculator: ['Hesap Makinesi','turkish-lira-sign'],
+            calculator: ['Yolculuk Hesaplama','turkish-lira-sign'],
             stats: ['Grafikler','chart-pie'],
             trips: ['Gezi Kayıtları','route'],
             reports: ['Raporlar','file-lines'],
@@ -926,7 +929,7 @@
             btn.innerHTML = '<div class="nav-pill px-3.5 py-0.5 rounded-full mb-0.5 transition"><i class="fa-solid fa-' + def[1] + ' text-xs"></i></div><span class="text-[10px] font-medium whitespace-nowrap">' + def[0] + '</span>';
             btn.classList.remove('hidden');
         });
-        for (let index = selected.length; index < 4; index++) {
+        for (let index = selected.length; index < 5; index++) {
             const btn = document.getElementById('nav-slot-' + (index + 1));
             if (btn) { btn.classList.add('hidden'); btn.removeAttribute('aria-current'); }
         }

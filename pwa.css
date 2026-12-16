@@ -201,8 +201,7 @@ html[data-theme="dark"] .stats-line-area { fill:#93c5fd; }
 .compact-view-title,.compact-vehicle-select { display:none; }
 #app[data-compact-view="true"] #home-brand,
 #app[data-compact-view="true"] #home-header-weather,
-#app[data-compact-view="true"] #home-vehicle-card,
-#app[data-compact-view="true"] #nav-home { display:none !important; }
+#app[data-compact-view="true"] #home-vehicle-card { display:none !important; }
 #app[data-compact-view="true"] #app-header { justify-content:flex-start; gap:8px; background:transparent; border-color:transparent; }
 #app[data-compact-view="true"] .compact-view-title { display:block; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:700; color:#17243a; }
 #app[data-compact-view="true"] .compact-vehicle-select { display:block; flex:0 1 auto; width:auto; max-width:42%; min-width:82px; border:1px solid #94a3b8; border-radius:999px; padding:6px 24px 6px 10px; background-color:transparent; color:#17243a; text-overflow:ellipsis; }
@@ -406,3 +405,6 @@ html[data-theme="dark"] .map-stations-actions button:not(.hidden) { background:#
 .auth-header-nav button { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#f1f5f9; color:#64748b; }
 #oktanote-auth-modal [data-modal-title] { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html[data-theme="dark"] .header-home-button,html[data-theme="dark"] .auth-header-nav button { background:#334155; color:#e2e8f0; }
+
+#bottom-navigation .nav-btn { flex:1 1 0; min-width:0; }
+#bottom-navigation .nav-btn > span { white-space:normal; text-align:center; line-height:1.1; overflow-wrap:anywhere; }
