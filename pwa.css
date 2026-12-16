@@ -277,7 +277,7 @@ html[data-theme="dark"] .map-refuel-missing { color:#fdba74; }
 #app[data-current-view="map"] .map-menu-toggle { display:block; flex:none; width:32px; font-size:25px; line-height:1; color:#17243a; }
 #app[data-current-view="map"] > main { position:relative; min-height:0; padding:0 !important; overflow:hidden; }
 #app[data-current-view="map"] #bottom-navigation { display:none !important; }
-#view-map:not(.hidden) { position:absolute; inset:0; margin:0; padding:0; overflow:hidden; }
+#view-map:not(.hidden) { position:absolute; inset:0; margin:0; padding:0; overflow:hidden; z-index:0; }
 #browse-map { position:absolute; inset:0; z-index:0; background:#e2e8f0; }
 #browse-map-locate { position:absolute; z-index:400; right:12px; top:12px; width:42px; height:42px; background:white; color:#334155; border-radius:8px; box-shadow:0 2px 8px #0004; }
 #browse-map-status { position:absolute; z-index:400; top:62px; right:12px; max-width:75%; font-size:11px; background:#fff; color:#334155; border-radius:6px; }

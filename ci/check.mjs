@@ -1709,6 +1709,7 @@ for (const result of runStatsChartsChecks()) ok(result.name, result.passed);
 const fullscreenMapHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const fullscreenMapActions = readFileSync(join(root, 'app-actions.js'), 'utf8');
 const fullscreenMapCss = readFileSync(join(root, 'pwa.css'), 'utf8');
+ok('fullscreen map confines overlay stacking below navigation drawer', /#view-map:not\(\.hidden\)\s*\{[^}]*z-index:\s*0\s*;/.test(readFileSync(join(root, 'pwa.css'), 'utf8')));
 const fullscreenMapSource = readFileSync(join(root, 'map-browse.js'), 'utf8');
 ok('drawer opens the separate fullscreen map view', fullscreenMapActions.includes("'drawer-map': function () { switchView('map'); }") && fullscreenMapHtml.includes('id="view-map"'));
 ok('map cards overlay map and map screen fills content', fullscreenMapHtml.includes('id="browse-refuel-overlay"') && fullscreenMapCss.includes('#app[data-current-view="map"] > main') && fullscreenMapCss.includes('#browse-map { position:absolute; inset:0'));
