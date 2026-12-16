@@ -139,7 +139,7 @@
       opts.count.textContent=(i+1)+' / '+items.length;
       markers.forEach(function(marker,k){marker.setIcon(opts.icon(items[i].key===k?'selected':'visited'));});
       var sameStation=previous && previous.key && previous.key===items[i].key && previous.position && items[i].position;
-      if(changed && !sameStation) navigator.go(items[i].position,indexWasEmpty);
+      if(changed && !sameStation && !(indexWasEmpty && opts.suppressInitialPan)) navigator.go(items[i].position,indexWasEmpty);
       if(scroll){
         var child=host.children[i];
         if(child){
@@ -156,7 +156,7 @@
     map.on('moveend',drawMarkers);
     active={container:host,map:map,layer:layer,onScroll:onScroll,onKey:onKey,onMove:drawMarkers,navigator:navigator,cancelScroll:cancelScroll};
     drawMarkers();select(0,false);
-    return {items:items,select:select,setGrouping:function(value){grouping=!!value;drawMarkers();},setAnimation:function(value){navigator.setAnimation(value);}};
+    return {items:items,select:select,setVisible:function(value){if(value){if(!map.hasLayer(layer))map.addLayer(layer);}else if(map.hasLayer(layer))map.removeLayer(layer);},setGrouping:function(value){grouping=!!value;drawMarkers();},setAnimation:function(value){navigator.setAnimation(value);}};
   }
   window.OktanoteMapRefuels={build:build,coords:coords,stationKey:stationKey,mount:mount,destroy:destroy,createNavigator:createNavigator};
 })();

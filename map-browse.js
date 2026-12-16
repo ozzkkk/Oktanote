@@ -1,7 +1,7 @@
 /* Ayrı harita ekranı: istasyon seçicisinden bağımsızdır. */
 (function(){
   'use strict';
-  var map=null, cards=null, layers=[], grouping=false, style='normal', pending=null, current=null, locationMarker=null;
+  var map=null, cards=null, layers=[], grouping=false, style='normal', pending=null, current=null, locationMarker=null, discoveryActive=false;
   var el=function(id){return document.getElementById(id);};
   // Harita için açıkça istenen geçiş varsayılan olarak açıktır; isteyen kapatabilir.
   var animationEnabled=true;
@@ -61,7 +61,7 @@
   }
   function init(){
     map=L.map('browse-map',{zoomControl:true,attributionControl:true,worldCopyJump:true}).setView([39,35],6);setStyle(style);
-    if(window.OktanoteMapStations) window.OktanoteMapStations.init(map);
+    if(window.OktanoteMapStations) window.OktanoteMapStations.init(map,function(active){discoveryActive=active;if(cards)cards.setVisible(!active);});
     el('map-place-form').addEventListener('submit',searchPlace);
     map.on('click',function(){el('map-place-results').classList.add('hidden');});
     el('map-menu-toggle').addEventListener('click',function(){var menu=el('map-options');menu.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));});
@@ -70,7 +70,7 @@
     el('map-grouping').addEventListener('click',function(){grouping=!grouping;this.setAttribute('aria-checked',String(grouping));if(cards)cards.setGrouping(grouping);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
     document.querySelectorAll('[data-map-layer]').forEach(function(b){b.addEventListener('click',function(){setStyle(this.dataset.mapLayer);el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});});
     el('map-statistics').addEventListener('click',function(){showInfo('Konum istatistikleri',statisticsHtml(cards?cards.items:[]),'statistics');});
-    el('map-privacy').addEventListener('click',function(){showInfo('Harita ve gizlilik bilgisi','<p>Normal harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap katkıda bulunanlar</a>. Uydu, arazi ve hibrit haritalar: Esri ve veri sağlayıcıları.</p><p>Harita görüntülenirken görünen alanın koordinatları seçilen harita sağlayıcısına iletilir. Yer araması metni ve harita merkezi Photon’a gönderilir. Konumunuz yalnızca konum düğmesine basıp izin verdiğinizde cihazınızdan alınır. İstasyon aramasında harita alanı Overpass/OpenStreetMap’e; rota aramasında seçilen noktalar OSRM’ye, rota geometrisi Overpass’e gönderilir.</p>');});
+    el('map-privacy').addEventListener('click',function(){showInfo('Harita ve gizlilik bilgisi','<p>Normal harita: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap katkıda bulunanlar</a>. Uydu, arazi ve hibrit haritalar: Esri ve veri sağlayıcıları.</p><p>Harita görüntülenirken görünen alanın koordinatları seçilen harita sağlayıcısına iletilir. Yer araması metni ve harita merkezi Photon’a gönderilir. Konumunuz yalnızca konum düğmesine basıp izin verdiğinizde cihazınızdan alınır. İstasyon aramasında harita alanı Overpass/OpenStreetMap’e; rota aramasında seçilen noktalar OSRM’ye, rota geometrisi Overpass’e gönderilir. İstasyon servisleri yanıt vermezse alan merkezi veya rota üzerindeki örnek noktalar Photon’a gönderilerek eksik olabilecek sonuçlar aranır.</p>');});
     el('browse-map-info-close').addEventListener('click',function(){el('browse-map-info').classList.add('hidden');el('map-menu-toggle').focus();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape' && !el('view-map').classList.contains('hidden')){if(!el('browse-map-info').classList.contains('hidden'))el('browse-map-info-close').click();else if(!el('map-options').classList.contains('hidden')){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');el('map-menu-toggle').focus();}}});
     map.on('click',function(){el('map-options').classList.add('hidden');el('map-menu-toggle').setAttribute('aria-expanded','false');});
@@ -79,7 +79,7 @@
   function render(data){
     current=data;
     if(!pending)pending=window.YakitMapLoader.load().then(function(){init();}).catch(function(){pending=null;el('browse-map-status').textContent='Harita yüklenemedi.';});
-    pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon,animationEnabled:animationEnabled});cards.setGrouping(grouping);setTimeout(function(){map.invalidateSize();},80);});
+    pending.then(function(){if(!map||document.getElementById('view-map').classList.contains('hidden'))return;var d=current;cards=window.OktanoteMapRefuels.mount({map:map,container:el('browse-refuel-carousel'),empty:el('browse-refuel-empty'),count:el('browse-refuel-count'),refuels:d.refuels,vehicleId:d.vehicleId,icon:icon,animationEnabled:animationEnabled,suppressInitialPan:discoveryActive});cards.setGrouping(grouping);cards.setVisible(!discoveryActive);setTimeout(function(){map.invalidateSize();},80);});
   }
   window.OktanoteBrowseMap={render:render,buildStats:buildStats};
 })();
