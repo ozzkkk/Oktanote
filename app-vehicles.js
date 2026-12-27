@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Araç işlemleri; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.42 — Araç işlemleri; klasik scriptler ortak uygulama kapsamını paylaşır. */
     function addVehicle() {
         const nameInput = document.getElementById('new-vehicle-name')?.value.trim() || '';
         const brand = document.getElementById('new-vehicle-brand')?.value.trim() || '';

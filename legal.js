@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Yasal metinler ve bilgi ekranları
+/* Oktanote v12.9.42 — Yasal metinler ve bilgi ekranları
  * Kullanım Koşulları (EULA), Gizlilik Politikası (KVKK + GDPR),
  * Değişiklik Günlüğü, Hakkında ve Açık Kaynak Lisansları.
  *
@@ -24,7 +24,7 @@
   function enDate(iso) { return trDate(iso); }
 
   function appVersion() {
-    return (window.YakitSettings && window.YakitSettings.APP_VERSION) || '12.9.41';
+    return (window.YakitSettings && window.YakitSettings.APP_VERSION) || '12.9.42';
   }
 
   // ==================================================================

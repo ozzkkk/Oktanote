@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — PWA + harita yerel stilleri */
+/* Oktanote v12.9.42 — PWA + harita yerel stilleri */
 
     /* v4 harita katmanı: Leaflet'in yüksek z-index'lerini modal içinde izole et */
     #station-leaflet-map { isolation: isolate; }
@@ -89,6 +89,9 @@ html[data-theme="dark"] .trip-detail-row, html[data-theme="dark"] .trip-map-note
 .refuel-grid-head { flex:1; font-size:14px; color:#0f172a; }
 .refuel-metrics { border-top:1px solid #e2e8f0; padding-top:10px; font-weight:700; color:#047857; }
 .refuel-station { color:#64748b; font-size:12px; }
+.expense-card { position:relative; }
+.expense-card.expense-menu-open { z-index:30; }
+.expense-card-actions { display:flex; align-items:center; gap:6px; flex:none; }
 .refuel-menu-wrap { position:relative; flex:none; }
 .refuel-menu-trigger { display:flex; align-items:center; justify-content:center; width:32px; height:32px; color:#64748b; border-radius:50%; }
 .refuel-menu-trigger:hover { background:#f1f5f9; }

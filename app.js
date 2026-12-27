@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.42 — Uygulama durumu ve başlatma; klasik scriptler ortak uygulama kapsamını paylaşır. */
     const STORAGE_KEY = 'yakit_takip_data_v1';
     const DATA_RECOVERY_LOCK_KEY = 'yakitTakipDataRecoveryLock';
     let lastSaveStateError = '';

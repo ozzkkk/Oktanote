@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Ayarlar ekranı (gruplu ayar listesi)
+/* Oktanote v12.9.42 — Ayarlar ekranı (gruplu ayar listesi)
  * window.YakitSettingsUI
  */
 (function () {

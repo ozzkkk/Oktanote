@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Hava durumu ve şehir seçimi
+/* Oktanote v12.9.42 — Hava durumu ve şehir seçimi
  * Bağımsız modül: window.YakitWeather
  *
  * Tasarım:
