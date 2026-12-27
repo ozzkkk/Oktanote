@@ -1,4 +1,4 @@
-/* Oktanote v12.9.40 — PWA / çevrimdışı durum katmanı
+/* Oktanote v12.9.41 — PWA / çevrimdışı durum katmanı
  * Service worker kaydı, güncelleme bildirimi, çevrimdışı rozeti ve kurulum istemi.
  * Uygulama verilerine dokunmaz; yalnızca kabuk önbelleği ve ağ durumuyla ilgilenir.
  */

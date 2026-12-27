@@ -1,4 +1,4 @@
-/* Oktanote v12.9.40 — Gelişmiş raporlar */
+/* Oktanote v12.9.41 — Gelişmiş raporlar */
 (function () {
   'use strict';
   var latest = null;

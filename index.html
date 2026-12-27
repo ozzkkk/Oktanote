@@ -1033,6 +1033,16 @@
         </div>
     </div>
 
+    <!-- Kayıtlı maliyet ayrıntıları ve düzenleme -->
+    <div id="expense-record-modal" class="hidden absolute inset-0 bg-white z-50 flex flex-col" role="dialog" aria-modal="true" aria-labelledby="expense-record-title">
+        <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
+            <button type="button" id="expense-record-close" aria-label="Kapat" class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            <span id="expense-record-title" class="font-bold text-slate-800 text-sm">Maliyet detayı</span>
+            <span class="w-9"></span>
+        </div>
+        <div id="expense-record-content" class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 pb-8"></div>
+    </div>
+
     <!-- DİĞER GİDER (TUTAR) MODALI -->
     <div id="expense-modal" class="hidden absolute inset-0 bg-white z-50 flex flex-col">
         <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">

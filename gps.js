@@ -1,4 +1,4 @@
-/* Oktanote v12.9.40 — GPS ile gezi takibi (ekran açıkken) */
+/* Oktanote v12.9.41 — GPS ile gezi takibi (ekran açıkken) */
 (function () {
   'use strict';
   var watchId = null, points = [], distance = 0, startedAt = null, timer = null;

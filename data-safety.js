@@ -1,4 +1,4 @@
-/* Oktanote v12.9.40 — Veri güvenliği */
+/* Oktanote v12.9.41 — Veri güvenliği */
 (function (root) {
   'use strict';
   function inspect(raw) {
