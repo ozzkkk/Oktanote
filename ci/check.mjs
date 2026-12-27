@@ -1729,6 +1729,7 @@ const { runMapRefuelChecks } = await import('./map-refuels-runtime.mjs');
 for (const result of runMapRefuelChecks()) ok(result.name, result.passed);
 const { runExpenseOptionsChecks } = await import('./expense-options-runtime.mjs');
 for (const result of runExpenseOptionsChecks()) ok(result.name, result.passed);
+await import('./expense-record-runtime.mjs');
 await import('./gps-recovery-runtime.mjs');
 await import('./notify-vehicle-runtime.mjs');
 await import('./cloud-backup-queue-runtime.mjs');
