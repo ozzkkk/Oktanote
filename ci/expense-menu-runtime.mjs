@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const handlers={},dom={};let focused=0;
+const card={classList:{items:new Set(),add(x){this.items.add(x)},remove(x){this.items.delete(x)}}};
+const options={hidden:true};
+const trigger={attrs:{},setAttribute(k,v){this.attrs[k]=v},focus(){focused++},closest(s){return s==='.expense-menu'?menu:null}};
+const menu={querySelector(s){return s.includes('trigger')?trigger:options},closest(){return card}};
+function element(id){return dom[id]??=( {innerHTML:'',value:'',classList:{contains:()=>true,toggle(){}},addEventListener(){},querySelectorAll:()=>[]});}
+const document={getElementById:element,addEventListener:(name,fn)=>handlers[name]=fn,querySelectorAll:s=>s==='.expense-menu'?[menu]:[],querySelector:()=>({checked:false})};
+const state={activeVehicleId:'v',vehicles:[{id:'v'}],expenses:[{id:'e1',vehicleId:'v',category:'Bakım',amount:50,date:'2026-01-01'}],recurring:[]};
+const app={getState:()=>state};
+const window={YakitApp:app,OktanoteEscape:String,OktanoteDate:{todayKey:()=> '2026-01-01'}};
+const ctx={window,document,YakitApp:app,fmtDate:x=>x,formatCurrency:x=>String(x),console};
+runInNewContext(readFileSync(new URL('../expense-tools.js',import.meta.url),'utf8'),ctx);
+window.OktanoteExpenses.renderList();
+const markup=element('expenses-list-body').innerHTML;
+assert.match(markup,/data-expense-menu-trigger/);assert.match(markup,/data-expense-menu-options hidden/);assert.match(markup,/data-expense-detail="e1"/);assert.match(markup,/data-expense-edit="e1"/);assert.match(markup,/data-expense-delete="e1"/);
+handlers.DOMContentLoaded();
+const event={target:{closest:s=>s==='[data-expense-menu-trigger]'?trigger:null}};
+handlers.click(event);assert.equal(options.hidden,false);assert.equal(trigger.attrs['aria-expanded'],'true');assert(card.classList.items.has('expense-menu-open'));
+handlers.click(event);assert.equal(options.hidden,true);assert.equal(trigger.attrs['aria-expanded'],'false');
+handlers.click(event);handlers.keydown({key:'Escape'});assert.equal(options.hidden,true);assert.equal(focused,1);
+handlers.click(event);handlers.click({target:{closest:()=>null}});assert.equal(options.hidden,true);
+console.log('PASS expense menu: hidden by default, toggle, outside click and Escape');

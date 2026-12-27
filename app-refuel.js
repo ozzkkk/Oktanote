@@ -1,4 +1,4 @@
-/* Oktanote v12.9.41 — Dolum işlemleri; klasik scriptler ortak uygulama kapsamını paylaşır. */
+/* Oktanote v12.9.42 — Dolum işlemleri; klasik scriptler ortak uygulama kapsamını paylaşır. */
     // Dolumlar (eski ad: Kilometre Günlüğü) Kayıt Menüsü İşlemleri
     function toggleTimelineMenu(event, id) {
         event.stopPropagation();
